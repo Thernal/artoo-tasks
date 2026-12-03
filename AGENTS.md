@@ -17,8 +17,9 @@ wins).
 - **Before a commit:** `sh scripts/check.sh` passes — rustfmt, clippy with warnings as errors and the tests of the
   plugin, its contract and the example plugin, built with the same flags (a test needs the SDK and Rust's `std` on the
   library path, which it sets). CI runs it on every push to `main` (`.github/workflows/check.yml`).
-- **A release** is `sh scripts/package.sh <artoo-version> <target>`: `dist/<id>-<artoo-version>-<target>.zip`, the
-  name Artoo's Settings → Plugins looks for. Only a build for the Artoo version it was built against is installable.
+- **A release** is `sh scripts/package.sh <artoo-version> <target>`: `dist/<id>-sdk<N>-<target>.zip` for the plugin
+  SDK `N` that Artoo release ships (one build for every Artoo with that SDK), the name Artoo's Settings → Plugins
+  looks for; an older SDK that says no version gets `<id>-<artoo-version>-<target>.zip`.
 - **Real trackers are read, never written, while developing.** Writes are tried on the fixture alone
   (`ARTOO_TASKS_FIXTURE=fixtures`, written by `python3 scripts/fixture.py`; a write is recorded in its `writes.log`).
   Fixtures, tests, pictures and commits hold invented people and issues, never a real colleague, site or ticket.
