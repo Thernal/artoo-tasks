@@ -1,6 +1,8 @@
-//! ⌘K's Tasks tab: the issues read so far — every board's, every issue opened — found by their key or their words,
-//! and the boards by name, each opening its page. A key typed that is not read yet is read (one issue, on the site
-//! whose board has its project) and is the top hit meanwhile. All shows the first few, first among what is found.
+//! ⌘K's Tasks tab, and ⌘⇧F in the Tasks space: the issues read so far — every board's, every issue opened — found by
+//! their key or their words, and the boards by name, each opening its page. A key typed that is not read yet is read
+//! (one issue, on the site whose board has its project) and is the top hit meanwhile. Words typed are asked of the
+//! tracker itself too once they stay, as its own search finds them (the owner, 2026-12-03: a search like Jira's): what
+//! it finds beyond what was read comes under `In Jira`. All shows the first few, first among what is found.
 
 use crate::agents::issue_route;
 use crate::model::{Board, Row};
@@ -26,8 +28,22 @@ struct Looking {
     waiting: Option<String>,
 }
 
+/// Words asked of the tracker itself: those waiting to stay `SETTLE`, and the last asked with what each site found.
+#[derive(Default)]
+struct Far {
+    waiting: Option<String>,
+    found: Option<(String, Vec<(String, Row)>)>,
+}
+
+/// The fewest letters asked of the tracker: fewer find too much to be worth the wait.
+const FAR_FROM: usize = 3;
+
+/// The most issues each site answers words with.
+const FAR_MOST: usize = 25;
+
 pub fn scope(store: Entity<Store>, page: Entity<Page>) -> Search {
     let looking = Rc::new(RefCell::new(Looking::default()));
+    let far = Rc::new(RefCell::new(Far::default()));
     Search {
         id: SCOPE,
         label: "Tasks",
@@ -51,6 +67,23 @@ pub fn scope(store: Entity<Store>, page: Entity<Page>) -> Search {
             // A board opens as its row in the boards does: its own page.
             let open_board = |b: &Board| Opens::Route(crate::agents::board_route(&b.key()));
             let mut found = find(ask, store.read(cx), &boards, &open_board);
+            // What the tracker found beyond what was read, after it.
+            let s = store.read(cx);
+            let listed: std::collections::HashSet<String> =
+                found.iter().map(|f| f.label.clone()).collect();
+            for (site, row) in search_far(ask.text, &project, &store, &page, &far, cx) {
+                let f = issue_find(s, &site, &row);
+                if listed.contains(&f.label) {
+                    continue;
+                }
+                let tracker = s
+                    .site_of(&site)
+                    .map_or_else(|| "the tracker".into(), |x| x.tracker());
+                found.push(Find {
+                    group: format!("In {tracker}").into(),
+                    ..f
+                });
+            }
             if let Some((key, host)) = unread {
                 let open = Opens::Route(issue_route(&key, Some(&host)));
                 found.insert(
@@ -141,6 +174,73 @@ fn look_up(
     })
     .detach();
     Some((key, host))
+}
+
+/// What the tracker itself finds for words `text` in project `project`'s sites, once they stayed `SETTLE`: nothing
+/// while they wait or are asked, the open window found again once answered; nothing for a key or too few letters.
+fn search_far(
+    text: &str,
+    project: &str,
+    store: &Entity<Store>,
+    page: &Entity<Page>,
+    far: &Rc<RefCell<Far>>,
+    cx: &App,
+) -> Vec<(String, Row)> {
+    let words = text.trim().to_owned();
+    if words.chars().count() < FAR_FROM || is_key(&words.to_uppercase()) {
+        far.borrow_mut().waiting = None;
+        return Vec::new();
+    }
+    if let Some((asked, rows)) = &far.borrow().found
+        && *asked == words
+    {
+        return rows.clone();
+    }
+    if far.borrow().waiting.as_deref() == Some(words.as_str()) {
+        return Vec::new();
+    }
+    let sites = store.read(cx).sites_in(project);
+    if sites.is_empty() {
+        return Vec::new();
+    }
+    far.borrow_mut().waiting = Some(words.clone());
+    let (far, window) = (
+        far.clone(),
+        page.read(cx).frame.services().get::<Rc<dyn SearchWindow>>(),
+    );
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(SETTLE).await;
+        if far.borrow().waiting.as_deref() != Some(words.as_str()) {
+            return;
+        }
+        let asked = words.clone();
+        let rows = cx
+            .background_executor()
+            .spawn(async move {
+                (sites.iter())
+                    .flat_map(|site| {
+                        let host = site.key().to_owned();
+                        (crate::model::find(site, &asked, FAR_MOST).unwrap_or_default())
+                            .into_iter()
+                            .map(move |row| (host.clone(), row))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .await;
+        {
+            let mut f = far.borrow_mut();
+            if f.waiting.as_deref() != Some(words.as_str()) {
+                return;
+            }
+            f.waiting = None;
+            f.found = Some((words, rows));
+        }
+        if let Some(window) = window {
+            cx.update(|cx| window.again(cx));
+        }
+    })
+    .detach();
+    Vec::new()
 }
 
 /// Whether `text` is a project's issue key: letters, digits or `_` from a letter, `-`, a number (`PAY-427`).
