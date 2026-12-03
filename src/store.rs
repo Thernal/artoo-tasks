@@ -61,8 +61,16 @@ impl<T> Read<T> {
     }
 }
 
-/// Now, Unix seconds.
+/// Now, Unix seconds. A snapshot run of Artoo (`ARTOO_SNAPSHOT`) pins it to `ARTOO_SNAPSHOT_NOW`, as Artoo's own clock
+/// does, so its pictures say the same times; read here until the plugin builds against an Artoo whose SDK has that
+/// clock (`core::clock`, after 2.1.0).
 pub fn now() -> i64 {
+    if std::env::var_os("ARTOO_SNAPSHOT").is_some()
+        && let Some(at) =
+            (std::env::var("ARTOO_SNAPSHOT_NOW").ok()).and_then(|v| v.parse::<i64>().ok())
+    {
+        return at;
+    }
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64)
