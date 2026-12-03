@@ -4,8 +4,9 @@ An [Artoo](https://github.com/Thernal/artoo) plugin: your tracker's boards and i
 Inbox, Code, Branches and Merge requests. It reads and writes Jira (Cloud, Server and Data Center) and Trello, and any tracker another plugin adds (A tracker of
 your own).
 
-- **A board** (`⌃⌘5`): the side panel's boards under each site's host, filtered by name or key (`⌘P` in the Tasks
-  space, its boards beside; Search files elsewhere, an issue's page too), Drafts at its foot; a board's issues as a
+- **A board** (`⌃⌘5`): the space's own page lists the boards under each site's host, filtered by name or key (`⌘P`
+  in the Tasks space, from a board too; Search files elsewhere, an issue's page too), Drafts at its foot; a board opens
+  as a page of its own, staying under Tasks in the menu as a merge request does, nothing beside it; its issues as a
   list beside a preview, or as columns (List · Board, `V`), grouped by state, story or epic (`G`) — on the columns a
   lane across them for each story or epic, folding as the list's groups do —, `Mine · All` with
   the people's faces beside them, the filter (`⌘F`). Each row's state chip moves the issue (`⌥S`), its face assigns
@@ -61,8 +62,8 @@ your own).
 
 An account is kept once, for every project; each project reads the accounts it picks. A project that reads none
 yet shows `Connect a tracker` in the Tasks space: the accounts kept, each with Use, and Add… for a new one — its site,
-your email (Jira Cloud) or API key (Trello) and a token, in the same card; `+` beside Boards connects another later,
-and a host's menu in the side panel stops reading it there. Settings → Accounts → Trackers keeps the accounts: Test,
+your email (Jira Cloud) or API key (Trello) and a token, in the same card; `+` in the boards' bar connects another later,
+and a host's right click in the boards stops reading it there. Settings → Accounts → Trackers keeps the accounts: Test,
 Change, Remove, Add a tracker. The accounts are kept in
 `~/Library/Application Support/Artoo/plugins/artoo-tasks/accounts.txt`, one a line (a second account on the same site has an `id=` of its own; an older `trackers.txt` is carried over once), and which a project reads in
 `projects.txt` beside it (the project's folder, a tab, its accounts' hosts):

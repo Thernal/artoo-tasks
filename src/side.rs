@@ -1,318 +1,354 @@
-//! The space's side panel: the boards of every account the project reads, under its host, the one picked marked, a
-//! site not reached saying so with when its boards were read; `+` connecting another, a host's menu leaving it; a
-//! filter over them (⌘P); Drafts at the foot, with how many.
+//! The boards, the space's own page, as the requests' list is Requests' (the owner, 2026-12-03: inside a board, no
+//! boards and no filter again): the filter at its head (⌘P), every account's boards under its host — a site not
+//! reached saying so, with when its boards were read; a host's right click leaving it —, where each board was left;
+//! Drafts at the foot, with how many. A board opens as its own page, staying under the space as a request does.
 
 use crate::keep::KeptSlice;
-use crate::model::Board;
-use crate::page::{INPUT_BOARDS, Page, SPACE};
+use crate::model::{Board, BoardId};
+use crate::page::{INPUT_BOARDS, Page};
 use crate::store::{Read, Store};
 use crate::trackers::SiteExt;
 use artoo_plugin_sdk::core::textedit::TextEdit;
 use artoo_plugin_sdk::gpui::{
-    self, AnyElement, App, Context, Entity, FontWeight, KeyDownEvent, SharedString, div, prelude::*,
+    self, AnyElement, App, Context, FontWeight, KeyDownEvent, SharedString, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::{controls, icons, input, keys, px, theme};
 use artoo_plugin_sdk::shell::{MenuItem, Typed};
 
-/// The fold of the side panel's Boards.
-const BOARDS: &str = "side-boards";
-
-/// `None` while the project reads no tracker: the page alone, as wide as the window, says how to connect one.
-pub fn side(page: &Entity<Page>, width: f32, cx: &mut App) -> Option<AnyElement> {
-    let p = page.read(cx);
-    let project = p.project().to_owned();
-    let filter = filter_field(p, p.typing == Some(INPUT_BOARDS));
-    let typed = p.boards_filter.clone();
-    let (store, frame, drafts_on) = (
-        p.store.clone(),
-        p.frame.clone(),
-        p.drafts && p.issue_key().is_none(),
-    );
-    let s = store.read(cx);
-    let sites = s.sites_in(&project);
-    let unread = s.unread_in(&project);
-    // An island of its own, as Code's tree and the list beside it are (the owner, 2026-11-26, asked twice).
-    let mut list = artoo_plugin_sdk::kit::island()
-        .w(px(width))
-        .flex_none()
-        .min_w_0()
-        .h_full()
-        .min_h_0()
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .px(px(8.))
-        .py(px(8.));
-    // No tracker yet: no panel at all, not an empty one keeping its room.
-    if sites.is_empty() {
-        return None;
-    }
-    let (connects, folds) = (page.clone(), page.clone());
-    let folded = p.boards_folded;
-    // Boards folds and opens, moving, as the app's sections do; `+` beside it connects another account.
-    list = list.child(
-        div()
-            .id("tasks-boards-head")
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .px(px(8.))
-            .pb(px(6.))
-            .text_size(px(11.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme::muted())
-            .cursor_pointer()
-            .on_click(move |_, _, cx| {
-                folds.update(cx, |p, cx| {
-                    p.boards_folded = !p.boards_folded;
-                    p.moved(BOARDS, cx);
-                })
-            })
-            .child(crate::look::chevron("tasks-boards-turn", !folded, 11.))
-            .child(div().flex_1().child("BOARDS"))
-            .child(
-                div()
-                    .id("tasks-connect-more")
-                    .size(px(18.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .cursor_pointer()
-                    .hover(|d| d.bg(theme::hover()))
-                    .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
-                    .tip("Connect a tracker")
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        connects.update(cx, |p, cx| p.connect(cx))
-                    }),
-            ),
-    );
-    // What folds under Boards: the filter, each account's host and its boards.
-    let mut body = div().flex().flex_col().gap(px(2.)).child(filter);
-    match s.boards_in(&project) {
-        Some(Read::Done(boards)) => {
-            // As the tracker lists them: a board picked stays where it is (the owner, 2026-11-26).
-            let boards: Vec<Board> = boards.into_iter().filter(|b| matches(b, &typed)).collect();
-            if boards.is_empty() && !typed.trim().is_empty() {
-                body = body.child(
-                    div()
-                        .px(px(8.))
-                        .py(px(4.))
-                        .text_size(px(12.))
-                        .text_color(theme::faint())
-                        .child("No board matches"),
-                );
-            }
-            for site in &sites {
-                let host = site.key().to_owned();
-                let keys = site.caps().project_keys;
-                let bad = unread
-                    .iter()
-                    .find(|(h, _)| *h == host)
-                    .map(|(_, why)| why.clone());
-                // A board of it read before and not again: when it was read, as the board's line says.
-                let since = (s.stale.keys())
-                    .filter(|b| b.0 == host)
-                    .filter_map(|b| s.read_at.get(b).copied())
-                    .min()
-                    .map(artoo_plugin_sdk::kit::format::clock);
-                let unreached = bad.is_some() || since.is_some();
-                let mine: Vec<_> = boards.iter().filter(|b| b.site == host).collect();
-                // Filtered, a site none of whose boards is left is left out.
-                if mine.is_empty() && !typed.trim().is_empty() {
-                    continue;
-                }
-                let (leave_store, leave_project, leave_host, leave_frame) =
-                    (store.clone(), project.clone(), host.clone(), frame.clone());
-                body = body.child(
-                    div()
-                        .id(SharedString::from(format!("site-{host}")))
-                        .on_mouse_down(gpui::MouseButton::Right, move |e, _, cx| {
-                            let (store, project, host) = (
-                                leave_store.clone(),
-                                leave_project.clone(),
-                                leave_host.clone(),
-                            );
-                            let words = format!("Stop reading {host} in this project");
-                            // Each with its icon, as the design draws the menu (the owner, 2026-11-26).
-                            let item = MenuItem::new(words, move |_, cx| {
-                                store
-                                    .update(cx, |s, cx| s.link(&project, &host, false, cx))
-                                    .ok();
-                            })
-                            .icon("x");
-                            let frame = leave_frame.clone();
-                            let accounts = MenuItem::new("Settings → Accounts", move |_, cx| {
-                                frame.open_settings(artoo_plugin_sdk::hosts::connect::SETTINGS, cx)
-                            })
-                            .icon("settings");
-                            leave_frame.menu(e.position, vec![vec![item], vec![accounts]], cx);
-                        })
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .px(px(8.))
-                        .pt(px(6.))
-                        .pb(px(2.))
-                        .text_size(px(11.))
-                        .text_color(if unreached {
-                            theme::warning()
-                        } else {
-                            theme::faint()
-                        })
-                        .children(
-                            unreached
-                                .then(|| div().size(px(6.)).rounded_full().bg(theme::warning())),
-                        )
-                        .child(div().flex_1().truncate().child(site.named()))
-                        .children(since.clone().map(|at| div().flex_none().child(at)))
-                        .map(|d| {
-                            let unreached = || format!("Can’t reach {host}");
-                            match (&since, &bad) {
-                                (Some(at), _) => {
-                                    d.tip_two(unreached(), format!("Boards from {at}"))
-                                }
-                                (None, Some(why)) => d.tip_two(unreached(), why.clone()),
-                                (None, None) if site.cloud() => d.tip("Jira Cloud"),
-                                (None, None) => d.tip(site.tracker()),
-                            }
-                        }),
-                );
-                if mine.is_empty() && bad.is_none() {
+impl Page {
+    /// The boards, the space's own page.
+    pub fn boards_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let project = self.project().to_owned();
+        let filter = filter_field(self, self.typing == Some(INPUT_BOARDS));
+        let typed = self.boards_filter.clone();
+        let (store, frame) = (self.store.clone(), self.frame.clone());
+        let this = cx.entity();
+        let s = store.read(cx);
+        let sites = s.sites_in(&project);
+        let unread = s.unread_in(&project);
+        let picked = self.board_pick.clone().or_else(|| s.board.clone());
+        let mut body = div().flex().flex_col();
+        match s.boards_in(&project) {
+            Some(Read::Done(boards)) => {
+                // As the tracker lists them (the owner, 2026-11-26).
+                let boards: Vec<Board> =
+                    boards.into_iter().filter(|b| matches(b, &typed)).collect();
+                if boards.is_empty() && !typed.trim().is_empty() {
                     body = body.child(
                         div()
-                            .px(px(22.))
-                            .py(px(4.))
+                            .px(px(16.))
+                            .py(px(10.))
                             .text_size(px(12.))
                             .text_color(theme::faint())
-                            .child("No boards"),
+                            .child("No board matches"),
                     );
                 }
-                for b in mine {
-                    let (id, store, frame, page) =
-                        (b.key(), store.clone(), frame.clone(), page.clone());
-                    let on = !drafts_on && s.board.as_ref() == Some(&id);
-                    let key = b.project.clone().filter(|_| keys);
-                    let left = s.kept.slices.get(&id).and_then(left_on);
-                    let mut tip = b.name.clone();
-                    if let Some(k) = &key {
-                        tip = format!("{tip} · {k}");
+                for site in &sites {
+                    let host = site.key().to_owned();
+                    let keys = site.caps().project_keys;
+                    let bad = unread
+                        .iter()
+                        .find(|(h, _)| *h == host)
+                        .map(|(_, why)| why.clone());
+                    // A board of it read before and not again: when it was read.
+                    let since = (s.stale.keys())
+                        .filter(|b| b.0 == host)
+                        .filter_map(|b| s.read_at.get(b).copied())
+                        .min()
+                        .map(artoo_plugin_sdk::kit::format::clock);
+                    let unreached = bad.is_some() || since.is_some();
+                    let mine: Vec<_> = boards.iter().filter(|b| b.site == host).collect();
+                    // Filtered, a site none of whose boards is left is left out.
+                    if mine.is_empty() && !typed.trim().is_empty() {
+                        continue;
                     }
-                    if let Some(left) = &left {
-                        tip = format!("{tip} · {}", left.words());
+                    body = body.child(site_head(
+                        site,
+                        &host,
+                        &project,
+                        unreached,
+                        since,
+                        bad.clone(),
+                        mine.len(),
+                        &store,
+                        &frame,
+                    ));
+                    if mine.is_empty() && bad.is_none() {
+                        body = body.child(
+                            div()
+                                .px(px(16.))
+                                .py(px(6.))
+                                .text_size(px(12.))
+                                .text_color(theme::faint())
+                                .child("No boards"),
+                        );
                     }
-                    let name = div()
-                        .text_size(px(13.))
-                        .text_color(theme::text())
-                        .truncate()
-                        .child(b.name.clone());
-                    let row = artoo_plugin_sdk::kit::row(
-                        SharedString::from(format!("board-{}-{}", b.site, b.id)),
-                        on,
-                    )
-                    .gap(px(8.))
-                    .child(crate::look::board_glyph_in(14., theme::muted()));
-                    // One line, as the design has it (the owner, 2026-11-26): where the board was left is its tip's.
-                    let row = row.h(px(28.)).child(name.flex_1().min_w_0());
-                    body = body.child(
-                        row
-                            // A tracker without project keys (Trello: the board's own short link) shows none.
-                            .children(key.map(|k| {
-                                div().text_size(px(11.)).text_color(theme::faint()).child(k)
-                            }))
-                            .tip(tip)
-                            .on_click(move |_, _, cx| {
-                                page.update(cx, |p, cx| {
-                                    p.drafts = false;
-                                    cx.notify();
-                                });
-                                store.update(cx, |s, cx| s.pick_board(id.clone(), cx));
-                                frame.go_space(SPACE, cx);
-                            }),
-                    );
+                    for b in mine {
+                        let id = b.key();
+                        let on = picked.as_ref() == Some(&id);
+                        let key = b.project.clone().filter(|_| keys);
+                        let left = s.kept.slices.get(&id).and_then(left_on);
+                        body = body.child(board_row(b, id, on, key, left, &this));
+                    }
                 }
             }
+            Some(Read::Failed(why)) => {
+                body = body.child(
+                    div()
+                        .px(px(16.))
+                        .py(px(10.))
+                        .text_size(px(12.))
+                        .text_color(theme::muted())
+                        .child(why.clone()),
+                );
+            }
+            _ => {
+                body = body.child(
+                    div()
+                        .px(px(16.))
+                        .py(px(10.))
+                        .child(controls::skeleton("tasks-boards", 4)),
+                )
+            }
         }
-        Some(Read::Failed(why)) => {
-            body = body.child(
+        let n = s.kept.drafts.len();
+        let drafts = artoo_plugin_sdk::kit::row("tasks-drafts-row", false)
+            .h(px(32.))
+            .gap(px(10.))
+            .child(
+                icons::icon("pencil")
+                    .size(px(14.))
+                    .text_color(theme::muted()),
+            )
+            .child(
                 div()
+                    .flex_1()
+                    .text_size(px(13.))
+                    .text_color(theme::text())
+                    .child("Drafts"),
+            )
+            .when(n > 0, |d| {
+                d.child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(theme::muted())
+                        .child(n.to_string()),
+                )
+            })
+            .tip_two("Drafts", "Kept on this Mac until created")
+            .on_click(cx.listener(|p, _, _, cx| p.open_drafts(cx)));
+        artoo_plugin_sdk::kit::island()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex_none()
+                    .px(px(12.))
+                    .pt(px(12.))
+                    .pb(px(4.))
+                    .child(filter),
+            )
+            .child(
+                div()
+                    .id("tasks-boards-list")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.boards_scroll)
                     .px(px(8.))
-                    .text_size(px(12.))
-                    .text_color(theme::muted())
-                    .child(why.clone()),
-            );
-        }
-        None if sites.is_empty() => {}
-        _ => {
-            body = body.child(
+                    .pb(px(8.))
+                    .child(body),
+            )
+            .child(
                 div()
+                    .flex_none()
                     .px(px(8.))
                     .py(px(6.))
-                    .child(controls::skeleton("tasks-boards", 3)),
+                    .border_t_1()
+                    .border_color(theme::border())
+                    .child(drafts),
             )
+            .into_any_element()
+    }
+
+    /// ↑ ↓ on the boards: the next board picked.
+    pub fn step_board(&mut self, down: bool, cx: &mut Context<Self>) {
+        let project = self.project().to_owned();
+        let order: Vec<BoardId> = shown_boards(self.store.read(cx), &project, &self.boards_filter)
+            .iter()
+            .map(Board::key)
+            .collect();
+        let now = self
+            .board_pick
+            .clone()
+            .or_else(|| self.store.read(cx).board.clone());
+        let at = now.and_then(|id| order.iter().position(|x| *x == id));
+        let next = match (at, down) {
+            (Some(i), true) => (i + 1).min(order.len().saturating_sub(1)),
+            (Some(i), false) => i.saturating_sub(1),
+            (None, _) => 0,
+        };
+        if let Some(id) = order.get(next).cloned() {
+            self.board_pick = Some(id);
+            cx.notify();
         }
     }
-    // Only the boards scroll: as tall as they are while they fit, the panel's head and Drafts staying in sight.
-    let p = page.read(cx);
-    list = list.child(
-        div()
-            .id("tasks-side-boards")
-            .flex_shrink(1.)
-            .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&p.boards_scroll)
-            .children(p.folding(BOARDS, !folded, body)),
+}
+
+/// The first board the boards show, for ↵ with none picked.
+pub fn first_board(page: &Page, cx: &App) -> Option<BoardId> {
+    let project = page.project().to_owned();
+    shown_boards(page.store.read(cx), &project, &page.boards_filter)
+        .first()
+        .map(Board::key)
+}
+
+/// A host's head over its boards: its name, how many, whether it was reached; its right click leaves it.
+#[allow(clippy::too_many_arguments)]
+fn site_head(
+    site: &crate::model::Site,
+    host: &str,
+    project: &str,
+    unreached: bool,
+    since: Option<String>,
+    bad: Option<String>,
+    count: usize,
+    store: &gpui::Entity<Store>,
+    frame: &std::rc::Rc<dyn artoo_plugin_sdk::shell::Frame>,
+) -> impl IntoElement {
+    let (leave_store, leave_project, leave_host, leave_frame) = (
+        store.clone(),
+        project.to_owned(),
+        host.to_owned(),
+        frame.clone(),
     );
-    let n = s.kept.drafts.len();
-    if !sites.is_empty() {
-        let (page, frame) = (page.clone(), frame.clone());
-        // Drafts at the panel's foot, as the design has it (the owner, 2026-11-26).
-        list = list
-            .child(div().flex_1())
-            .child(
-                div()
-                    .mt(px(8.))
-                    .pt(px(6.))
-                    .border_t_1()
-                    .border_color(theme::border()),
-            )
-            .child(
-                artoo_plugin_sdk::kit::row("tasks-drafts-row", drafts_on)
-                    .h(px(28.))
-                    .gap(px(8.))
-                    .child(
-                        icons::icon("pencil")
-                            .size(px(14.))
-                            .text_color(theme::muted()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(13.))
-                            .text_color(theme::text())
-                            .child("Drafts"),
-                    )
-                    .when(n > 0, |d| {
-                        d.child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(theme::muted())
-                                .child(n.to_string()),
-                        )
-                    })
-                    .tip_two("Drafts", "Kept on this Mac until created")
-                    .on_click(move |_, _, cx| {
-                        page.update(cx, |p, cx| {
-                            p.drafts = true;
-                            cx.notify();
-                        });
-                        frame.go_space(SPACE, cx);
-                    }),
+    let host = host.to_owned();
+    div()
+        .id(SharedString::from(format!("site-{host}")))
+        .on_mouse_down(gpui::MouseButton::Right, move |e, _, cx| {
+            let (store, project, host) = (
+                leave_store.clone(),
+                leave_project.clone(),
+                leave_host.clone(),
             );
+            let words = format!("Stop reading {host} in this project");
+            let item = MenuItem::new(words, move |_, cx| {
+                store
+                    .update(cx, |s, cx| s.link(&project, &host, false, cx))
+                    .ok();
+            })
+            .icon("x");
+            let frame = leave_frame.clone();
+            let accounts = MenuItem::new("Settings → Accounts", move |_, cx| {
+                frame.open_settings(artoo_plugin_sdk::hosts::connect::SETTINGS, cx)
+            })
+            .icon("settings");
+            leave_frame.menu(e.position, vec![vec![item], vec![accounts]], cx);
+        })
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(8.))
+        .pt(px(12.))
+        .pb(px(4.))
+        .text_size(px(11.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(if unreached {
+            theme::warning()
+        } else {
+            theme::muted()
+        })
+        .children(unreached.then(|| div().size(px(6.)).rounded_full().bg(theme::warning())))
+        .child(div().truncate().child(site.named()))
+        .child(
+            div()
+                .font_weight(FontWeight::NORMAL)
+                .text_color(theme::faint())
+                .child(count.to_string()),
+        )
+        .child(div().flex_1())
+        .children(since.clone().map(|at| {
+            div()
+                .flex_none()
+                .font_weight(FontWeight::NORMAL)
+                .child(format!("Boards from {at}"))
+        }))
+        .map(|d| {
+            let unreached = || format!("Can’t reach {host}");
+            match (&since, &bad) {
+                (Some(at), _) => d.tip_two(unreached(), format!("Boards from {at}")),
+                (None, Some(why)) => d.tip_two(unreached(), why.clone()),
+                (None, None) if site.cloud() => d.tip("Jira Cloud"),
+                (None, None) => d.tip(site.tracker()),
+            }
+        })
+}
+
+/// A board's row: its glyph, its name, its project's key, where it was left; a click opens its page.
+fn board_row(
+    b: &Board,
+    id: BoardId,
+    on: bool,
+    key: Option<String>,
+    left: Option<Left>,
+    page: &gpui::Entity<Page>,
+) -> impl IntoElement {
+    let page = page.clone();
+    let mut tip = b.name.clone();
+    if let Some(k) = &key {
+        tip = format!("{tip} · {k}");
     }
-    Some(list.into_any_element())
+    if let Some(left) = &left {
+        tip = format!("{tip} · {}", left.words());
+    }
+    artoo_plugin_sdk::kit::row(SharedString::from(format!("board-{}-{}", b.site, b.id)), on)
+        .h(px(34.))
+        .gap(px(10.))
+        .child(crate::look::board_glyph_in(14., theme::muted()))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.))
+                        .text_color(theme::text())
+                        .child(b.name.clone()),
+                )
+                // A tracker without project keys (Trello: the board's own short link) shows none.
+                .children(key.map(|k| {
+                    div()
+                        .flex_none()
+                        .text_size(px(11.))
+                        .font_family(theme::code_font())
+                        .text_color(theme::faint())
+                        .child(k)
+                })),
+        )
+        .children(left.map(|left| {
+            div()
+                .flex_none()
+                .text_size(px(12.))
+                .text_color(theme::faint())
+                .child(left.short())
+        }))
+        .tip(tip)
+        .on_click(move |_, _, cx| {
+            page.update(cx, |p, cx| {
+                p.board_pick = Some(id.clone());
+                p.open_board(&id, cx);
+            })
+        })
 }
 
 /// The filter over the boards, as Design draws it at the head of Boards: `Filter boards ⌘P` until it is typed in.
@@ -383,6 +419,16 @@ struct Left {
 }
 
 impl Left {
+    /// Its words beside the board's name: `Sprint 34 · 78 issues`.
+    fn short(&self) -> String {
+        (!self.name.is_empty())
+            .then(|| self.name.clone())
+            .into_iter()
+            .chain(self.count.clone())
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
     /// The tooltip's part: the slice's whole name and its count.
     fn words(&self) -> String {
         let at = (!self.name.is_empty()).then(|| format!("opens on {}", self.name));
@@ -404,7 +450,7 @@ fn left_on(kept: &KeptSlice) -> Option<Left> {
     })
 }
 
-/// The boards the side panel shows for project `project` with `typed` in its filter, in its order: by site, as the
+/// The boards the boards' page shows for project `project` with `typed` in its filter, in its order: by site, as the
 /// sites are kept, each site's as the tracker lists them.
 fn shown_boards(s: &Store, project: &str, typed: &str) -> Vec<Board> {
     let Some(Read::Done(boards)) = s.boards_in(project) else {
@@ -418,20 +464,15 @@ fn shown_boards(s: &Store, project: &str, typed: &str) -> Vec<Board> {
 }
 
 impl Page {
-    /// ⌘P: the side panel's filter of the boards given the keyboard, Boards opened when folded. False where no side
-    /// panel is beside the page (an issue's page, no tracker yet): ⌘P goes on to Search files.
+    /// ⌘P: the boards' filter given the keyboard — from a board's page too, the boards shown for it. False where
+    /// there are none (an issue's page, no tracker yet): ⌘P goes on to Search files.
     pub fn filter_boards(&mut self, cx: &mut Context<Self>) -> bool {
         let project = self.project().to_owned();
         if self.issue_key().is_some() || self.store.read(cx).sites_in(&project).is_empty() {
             return false;
         }
-        if self.boards_folded {
-            self.boards_folded = false;
-            self.moved(BOARDS, cx);
-        }
-        // Hidden with ⌘J or folded into the menu, the panel comes back for the filter it holds.
-        if !self.frame.side_shown(cx) {
-            self.frame.show_side(cx);
+        if !self.on_boards() {
+            self.frame.go_space(crate::page::SPACE, cx);
         }
         // The filter heads the boards, so it is scrolled away with them.
         self.boards_scroll.set_offset(gpui::point(px(0.), px(0.)));
@@ -440,8 +481,16 @@ impl Page {
         true
     }
 
-    /// A key in the boards' filter: ↵ opens the first board it leaves, esc empties it; either lets the keyboard go.
+    /// A key in the boards' filter: ↵ opens the board picked, else the first it leaves; esc empties it; ↑ ↓ pick;
+    /// ↵ and esc let the keyboard go.
     pub fn boards_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> Typed {
+        match event.keystroke.key.as_str() {
+            "up" | "down" if !event.keystroke.modifiers.modified() => {
+                self.step_board(event.keystroke.key == "down", cx);
+                return Typed::Kept;
+            }
+            _ => {}
+        }
         let edit = input::edit(
             &mut self.boards_filter,
             &mut self.boards_filter_edit,
@@ -452,20 +501,23 @@ impl Page {
             input::Edit::Escape => None,
             input::Edit::Enter { .. } => {
                 let project = self.project().to_owned();
-                let first = shown_boards(self.store.read(cx), &project, &self.boards_filter);
-                first.into_iter().next()
+                let shown = shown_boards(self.store.read(cx), &project, &self.boards_filter);
+                (self.board_pick.clone())
+                    .filter(|id| shown.iter().any(|b| b.key() == *id))
+                    .or_else(|| shown.first().map(Board::key))
             }
             _ => {
+                // What is typed picks anew: the first board it leaves.
+                self.board_pick = None;
                 cx.notify();
                 return Typed::Kept;
             }
         };
         self.boards_filter.clear();
         self.boards_filter_edit = TextEdit::new(String::new());
-        if let Some(b) = left {
-            self.drafts = false;
-            self.store.update(cx, |s, cx| s.pick_board(b.key(), cx));
-            self.frame.go_space(SPACE, cx);
+        if let Some(id) = left {
+            self.board_pick = Some(id.clone());
+            self.open_board(&id, cx);
         }
         cx.notify();
         Typed::Leave

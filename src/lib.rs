@@ -341,8 +341,7 @@ fn install(cx: &mut App) {
         });
         let goes = frame.clone();
         let (path_store, row_store, link_store) = (store.clone(), store.clone(), store.clone());
-        let (side_view, shows, bar_view, here_view) =
-            (view.clone(), view.clone(), view.clone(), view.clone());
+        let (shows, bar_view, here_view) = (view.clone(), view.clone(), view.clone());
         let (note_frame, note_view) = (frame.clone(), view.clone());
         let (step_view, open_view) = (view.clone(), view.clone());
         let (accounts_rows, accounts_input, accounts) =
@@ -492,6 +491,23 @@ fn install(cx: &mut App) {
         let (snap_frame, snap_view) = (frame.clone(), view.clone());
         let snapshot: artoo_plugin_sdk::shell::Snap = Rc::new(move |arg, cx| {
             snap_frame.go_space(page::SPACE, cx);
+            // `tasks:board` the board the store picks, a page of its own, as everything on a board.
+            let on_board = arg == "board"
+                || arg == "columns"
+                || ["sel=", "drop="].iter().any(|p| arg.starts_with(p));
+            if on_board {
+                snap_view.update(cx, |p, cx| {
+                    let id = p
+                        .store
+                        .read(cx)
+                        .board
+                        .clone()
+                        .or_else(|| side::first_board(p, cx));
+                    if let Some(id) = id {
+                        p.open_board(&id, cx);
+                    }
+                });
+            }
             if let Some(key) = arg.strip_prefix("issue=") {
                 snap_view.update(cx, |p, cx| p.open_issue(key, cx));
             }
@@ -511,10 +527,7 @@ fn install(cx: &mut App) {
                 .detach();
             }
             if arg == "drafts" {
-                snap_view.update(cx, |p, cx| {
-                    p.drafts = true;
-                    cx.notify();
-                });
+                snap_view.update(cx, |p, cx| p.open_drafts(cx));
             }
             // `tasks:columns` the board in columns; `tasks:sel=<key>` that issue picked in the list.
             if arg == "columns" {
@@ -556,9 +569,7 @@ fn install(cx: &mut App) {
                 let id: crate::model::BoardId = (host.to_owned(), id.to_owned());
                 let parts: Vec<String> = parts.map(str::to_owned).collect();
                 let view = snap_view.clone();
-                snap_view.update(cx, |p, cx| {
-                    p.store.update(cx, |s, cx| s.pick_board(id, cx));
-                });
+                snap_view.update(cx, |p, cx| p.open_board(&id, cx));
                 cx.spawn(async move |cx| {
                     let wait = cx.background_executor().clone();
                     let wait = move || wait.timer(std::time::Duration::from_millis(1500));
@@ -630,13 +641,42 @@ fn install(cx: &mut App) {
             searches: vec![search::scope(store.clone(), view.clone())],
             pages: Some(Pages {
                 space: page::SPACE,
-                kinds: &[agents::ISSUE],
-                parent: |_| None,
-                item: |route| Some(route.clone()),
+                kinds: &[agents::ISSUE, agents::BOARD, agents::DRAFTS],
+                // An issue's page is one down from the board shown last; a board's and the drafts' from the boards.
+                parent: |route| match route.kind.as_str() {
+                    agents::ISSUE => agents::last_board(),
+                    _ => None,
+                },
+                // A board stays open under the space as a request does, and an issue; the drafts do not.
+                item: |route| (route.kind != agents::DRAFTS).then(|| route.clone()),
                 path: Rc::new(move |route: &Route, _, cx: &App| {
-                    let key = agents::key_of(route)?;
                     let s = path_store.read(cx);
-                    let board = s.picked().map(|b| PathUp::new(b.name.clone(), None));
+                    if route.kind == agents::DRAFTS {
+                        return Some(PagePath {
+                            up: vec![PathUp::new("Tasks", None)],
+                            name: "Drafts".into(),
+                            mono: false,
+                            hover: None,
+                            count: Some(s.kept.drafts.len().to_string()),
+                            title: None,
+                        });
+                    }
+                    if let Some(id) = agents::board_of(route) {
+                        return Some(PagePath {
+                            up: vec![PathUp::new("Tasks", None)],
+                            name: s
+                                .board_named(&id)
+                                .map_or_else(|| "Board".into(), |b| b.name.clone()),
+                            mono: false,
+                            hover: None,
+                            count: None,
+                            title: None,
+                        });
+                    }
+                    let key = agents::key_of(route)?;
+                    let board = s
+                        .picked()
+                        .map(|b| PathUp::new(b.name.clone(), Some(agents::board_route(&b.key()))));
                     Some(PagePath {
                         up: std::iter::once(PathUp::new("Tasks", None))
                             .chain(board)
@@ -648,16 +688,26 @@ fn install(cx: &mut App) {
                         title: s.issue(&key).map(|i| i.row.summary.clone()),
                     })
                 }),
-                screen: |route| {
-                    if route.is_none() {
-                        Screen::List
-                    } else {
-                        Screen::Own
-                    }
+                screen: |route| match route.map(|r| r.kind.as_str()) {
+                    Some(agents::ISSUE) => Screen::Own,
+                    _ => Screen::List,
                 },
                 row: Rc::new(move |item: &Route, _: &Route, cx: &App| {
-                    let key = agents::key_of(item)?;
                     let s = row_store.read(cx);
+                    if let Some(id) = agents::board_of(item) {
+                        let name = s
+                            .board_named(&id)
+                            .map_or_else(|| "Board".into(), |b| b.name.clone());
+                        return Some(ItemRow {
+                            icon: crate::look::board_glyph_in(14., theme::muted())
+                                .into_any_element(),
+                            label: name.clone(),
+                            mono: false,
+                            tip: name,
+                            news: false,
+                        });
+                    }
+                    let key = agents::key_of(item)?;
                     let summary = s
                         .issue(&key)
                         .map(|i| i.row.summary.clone())
@@ -673,23 +723,32 @@ fn install(cx: &mut App) {
                         news: false,
                     })
                 }),
-                called: |route| {
-                    if route.is_some() {
-                        "this issue"
-                    } else {
-                        "this board"
-                    }
+                called: |route| match route.map(|r| r.kind.as_str()) {
+                    Some(agents::ISSUE) => "this issue",
+                    Some(agents::BOARD) => "this board",
+                    _ => "these boards",
                 },
                 link: Rc::new(move |route: Option<&Route>, _, _, cx: &App| {
                     let s = link_store.read(cx);
                     let Some(route) = route else {
-                        let board = s.picked().ok_or("No board is open")?;
-                        let site = s.site_of(&board.site).ok_or("No tracker is connected")?;
+                        // The boards: the tracker's own home.
+                        let project = s.here.clone().unwrap_or_default();
+                        let site = (s.sites_in(&project).into_iter().next())
+                            .ok_or("No tracker is connected")?;
                         return Ok(Link {
-                            url: model::board_url(&site, &board.id),
-                            what: board.name.clone(),
+                            what: crate::trackers::SiteExt::named(&site),
+                            url: site.url,
                         });
                     };
+                    if let Some(id) = agents::board_of(route) {
+                        let site = s.site_of(&id.0).ok_or("No tracker is connected")?;
+                        return Ok(Link {
+                            url: model::board_url(&site, &id.1),
+                            what: s
+                                .board_named(&id)
+                                .map_or_else(|| id.1.clone(), |b| b.name.clone()),
+                        });
+                    }
                     let key = agents::key_of(route).ok_or("This page has no link")?;
                     let url = match s.issue(&key) {
                         Some(issue) => issue.url.clone(),
@@ -703,17 +762,9 @@ fn install(cx: &mut App) {
                     Ok(Link { url, what: key })
                 }),
                 view: view.clone().into(),
-                side: Some(Rc::new(
-                    move |route: Option<&Route>, width: f32, cx: &mut App| {
-                        // The boards beside the board; an issue's page, and the first run with no tracker, have
-                        // the window's width.
-                        if route.is_none() {
-                            side::side(&side_view, width, cx)
-                        } else {
-                            None
-                        }
-                    },
-                )),
+                // No panel beside: the boards are the space's own page, a board a page of its own (the owner,
+                // 2026-12-03).
+                side: None,
                 show: Rc::new(move |route: Option<&Route>, fresh: bool, cx: &mut App| {
                     shows.update(cx, |p, cx| p.show(route, fresh, cx))
                 }),
@@ -741,8 +792,8 @@ fn here_of(page: &Entity<Page>, route: Option<&Route>, cx: &App) -> Vec<&'static
     if p.store.read(cx).sites_in(p.project()).is_empty() {
         return vec!["tasks.new"];
     }
-    match route {
-        Some(_) => vec![
+    match route.map(|r| r.kind.as_str()) {
+        Some(agents::ISSUE) => vec![
             "tasks.move",
             "tasks.assign",
             "tasks.assign-me",
@@ -753,8 +804,8 @@ fn here_of(page: &Entity<Page>, route: Option<&Route>, cx: &App) -> Vec<&'static
             "tasks.tracker",
             "tasks.copy-branch",
         ],
-        None if p.drafts => vec!["tasks.new"],
-        None => vec![
+        Some(agents::DRAFTS) | None => vec!["tasks.new"],
+        Some(_) => vec![
             "tasks.new",
             "tasks.move",
             "tasks.assign",
@@ -767,9 +818,11 @@ fn here_of(page: &Entity<Page>, route: Option<&Route>, cx: &App) -> Vec<&'static
 }
 
 impl Page {
-    /// ↑ ↓ on the space's own page: the board's rows, or the drafts.
+    /// ↑ ↓ on the space's pages that are lists: the boards, a board's rows, or the drafts.
     fn list_step(&mut self, down: bool, cx: &mut Context<Self>) {
-        if self.drafts {
+        if self.on_boards() {
+            self.step_board(down, cx)
+        } else if self.drafts {
             self.step_draft(down, cx)
         } else {
             self.step(down, cx)

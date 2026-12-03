@@ -4,7 +4,7 @@
 
 use crate::agents::issue_route;
 use crate::model::{Board, Row};
-use crate::page::{Page, SPACE};
+use crate::page::Page;
 use crate::store::{Read, Store};
 use crate::trackers::SiteExt;
 use artoo_plugin_sdk::gpui::{App, Entity};
@@ -48,19 +48,8 @@ pub fn scope(store: Entity<Store>, page: Entity<Page>) -> Search {
                 Some(Read::Done(boards)) => boards,
                 _ => Vec::new(),
             };
-            // A board opens as the side panel's row does: picked, in the space.
-            let open_board = |b: &Board| {
-                let (id, store, page) = (b.key(), store.clone(), page.clone());
-                Opens::Run(Rc::new(move |cx: &mut App| {
-                    let frame = page.read(cx).frame.clone();
-                    page.update(cx, |p, cx| {
-                        p.drafts = false;
-                        cx.notify();
-                    });
-                    store.update(cx, |s, cx| s.pick_board(id.clone(), cx));
-                    frame.go_space(SPACE, cx);
-                }))
-            };
+            // A board opens as its row in the boards does: its own page.
+            let open_board = |b: &Board| Opens::Route(crate::agents::board_route(&b.key()));
             let mut found = find(ask, store.read(cx), &boards, &open_board);
             if let Some((key, host)) = unread {
                 let open = Opens::Route(issue_route(&key, Some(&host)));

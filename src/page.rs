@@ -1,9 +1,9 @@
-//! The Tasks space in one tab: its own page — the board picked, as a list beside a preview or as columns, or the
-//! drafts —, an issue's page, the popovers both open, a note for an agent (#212) on a paragraph or on the board as it
-//! is filtered, in the app's composer. Drawn in `board.rs`, `issue.rs`, `pop.rs`, `sheet.rs`; the side panel and the
+//! The Tasks space in one tab: its own page, the boards; a board's page, as a list beside a preview or as columns; the
+//! drafts' page; an issue's page, the popovers both open, a note for an agent (#212) on a paragraph or on the board as it
+//! is filtered, in the app's composer. Drawn in `board.rs`, `issue.rs`, `pop.rs`, `sheet.rs`; the boards and the
 //! page bar in `side.rs` and `bar.rs`.
 
-use crate::agents::{self as places_of, ISSUE};
+use crate::agents::{self as places_of, BOARD, DRAFTS, ISSUE};
 use crate::board::row_line;
 use crate::keep::{Group, View};
 use crate::lines::Lines;
@@ -45,7 +45,7 @@ pub const INPUT_DESC: &str = "tasks.description";
 pub const INPUT_SUB: &str = "tasks.subtask";
 /// The summary being edited.
 pub const INPUT_TITLE: &str = "tasks.title";
-/// The side panel's filter of the boards.
+/// The boards' filter.
 pub const INPUT_BOARDS: &str = "tasks.boards";
 
 /// Where a popover hangs: a row of the board, the preview, the issue page's facts, a sub-task, a detail, the
@@ -187,15 +187,13 @@ pub struct Page {
     pub unfolded: HashSet<String>,
     /// When the slice shown was last read whole, once `Read 78 of 78` was said for it a moment.
     pub read_told: Option<i64>,
-    /// The side panel's Boards folded.
-    pub boards_folded: bool,
-    /// What the side panel's filter of the boards has typed in it (⌘P).
+    /// What the boards' filter has typed in it (⌘P).
     pub boards_filter: String,
     pub boards_filter_edit: TextEdit,
     /// The input that has the keyboard, as the page last drew it: what the tab draws of the page (the side panel,
     /// the bar's faces and their popover) runs inside the tab's update, so it may not ask the tab (`Frame::typing`).
     pub typing: Option<&'static str>,
-    /// Where the side panel's boards are scrolled to: back at the top for the filter (⌘P).
+    /// Where the boards are scrolled to: back at the top for the filter (⌘P).
     pub boards_scroll: ScrollHandle,
     /// The kind whose form the connect card had open when last drawn: its folds move when it changes.
     pub connect_open: Option<String>,
@@ -209,8 +207,10 @@ pub struct Page {
     pub refused_to: Option<String>,
     /// The workflow of an issue shown over the page.
     pub workflow: Option<String>,
-    /// The drafts on screen in place of the board, the one picked.
+    /// The drafts' page on screen (`tasks.drafts`), the one picked.
     pub drafts: bool,
+    /// The board picked in the boards, the space's own page, with ↑ ↓.
+    pub board_pick: Option<crate::model::BoardId>,
     pub draft_pick: Option<u64>,
     /// The list's lines, the swimlanes' and each column's cards (by the column's name), each drawn as far as seen.
     pub list_lines: Lines,
@@ -286,7 +286,6 @@ impl Page {
             folded_ids: HashSet::new(),
             unfolded: HashSet::new(),
             read_told: None,
-            boards_folded: false,
             boards_filter: String::new(),
             boards_filter_edit: TextEdit::new(String::new()),
             typing: None,
@@ -300,6 +299,7 @@ impl Page {
             refused_to: None,
             workflow: None,
             drafts: false,
+            board_pick: None,
             draft_pick: None,
             list_lines: Lines::default(),
             lane_lines: Lines::default(),
@@ -362,7 +362,6 @@ impl Page {
     /// The connect card on screen, over the board: another tracker for the project.
     pub fn connect(&mut self, cx: &mut Context<Self>) {
         self.connecting = Some(self.store.read(cx).sites_in(&self.here).len());
-        self.drafts = false;
         cx.notify();
     }
 
@@ -381,6 +380,26 @@ impl Page {
             .as_ref()
             .filter(|r| r.kind == ISSUE)
             .and_then(places_of::key_of)
+    }
+
+    /// Whether a board's page is on screen.
+    pub fn on_board(&self) -> bool {
+        self.route.as_ref().is_some_and(|r| r.kind == BOARD)
+    }
+
+    /// Whether the boards, the space's own page, are on screen.
+    pub fn on_boards(&self) -> bool {
+        self.route.is_none()
+    }
+
+    /// Board `id`'s page opened, as a request's is: it stays open under the space.
+    pub fn open_board(&mut self, id: &crate::model::BoardId, cx: &mut Context<Self>) {
+        self.frame.open(places_of::board_route(id), cx);
+    }
+
+    /// The drafts' page opened.
+    pub fn open_drafts(&mut self, cx: &mut Context<Self>) {
+        self.frame.open(places_of::drafts_route(), cx);
     }
 
     /// The tab's window come to the front (`front`) or gone behind another: what is on screen is read again as it
@@ -442,6 +461,11 @@ impl Page {
             self.workflow = None;
         }
         self.route = route.cloned();
+        self.drafts = route.is_some_and(|r| r.kind == DRAFTS);
+        let board = route.and_then(places_of::board_of);
+        if board.is_some() {
+            places_of::set_last_board(route.cloned());
+        }
         let key = self.issue_key();
         if self
             .arriving
@@ -451,9 +475,6 @@ impl Page {
             self.arriving = None;
         }
         let site = route.and_then(places_of::site_of);
-        if key.is_some() {
-            self.drafts = false;
-        }
         let project = self.here.clone();
         if !project.is_empty() {
             self.store.update(cx, |s, cx| s.show_project(&project, cx));
@@ -465,7 +486,11 @@ impl Page {
             }
             None => {
                 s.read_boards(cx);
-                s.read_board(if fresh { Ask::Refresh } else { Ask::Show }, cx);
+                match board {
+                    Some(id) if s.board.as_ref() != Some(&id) => s.pick_board(id, cx),
+                    Some(_) => s.read_board(if fresh { Ask::Refresh } else { Ask::Show }, cx),
+                    None => {}
+                }
             }
         });
         cx.notify();
@@ -517,6 +542,16 @@ impl Page {
 
     /// ↵ on the board: the picked issue opened.
     pub fn open_picked(&mut self, cx: &mut Context<Self>) {
+        if self.on_boards() {
+            let id = self
+                .board_pick
+                .clone()
+                .or_else(|| crate::side::first_board(self, cx));
+            if let Some(id) = id {
+                self.open_board(&id, cx);
+            }
+            return;
+        }
         if self.drafts {
             if let Some(id) = self.draft_pick {
                 self.open_draft(id, cx);
@@ -530,7 +565,7 @@ impl Page {
 
     /// The issue a key acts on: the page's, else the one picked on the board.
     pub fn acted_on(&self) -> Option<String> {
-        self.issue_key().or_else(|| self.pick.clone())
+        (self.issue_key()).or_else(|| self.pick.clone().filter(|_| self.on_board()))
     }
 
     /// Where a key's popover hangs: the issue page's facts, else the picked row.
@@ -1097,6 +1132,9 @@ impl Page {
             None if sites.is_empty() => return self.connect_page(&project, false, cx),
             None => {}
         }
+        if self.drafts {
+            return self.drafts_page(cx);
+        }
         let s = self.store.read(cx);
         let boards = s.boards_in(&project);
         // The board picked is another project's, in a window behind: this one's is picked once it is in front.
@@ -1111,7 +1149,7 @@ impl Page {
                 ))
                 .into_any_element();
         }
-        if elsewhere {
+        if elsewhere && !self.on_boards() {
             return (self.page_frame_own())
                 .child(crate::board::skeleton_in_page("tasks-board-elsewhere", 6))
                 .into_any_element();
@@ -1159,8 +1197,8 @@ impl Page {
                 )
                 .into_any_element();
         }
-        if self.drafts {
-            return self.drafts_page(cx);
+        if self.on_boards() {
+            return self.boards_page(cx);
         }
         self.board(cx)
     }
@@ -1275,6 +1313,13 @@ impl Render for Page {
         if window.is_window_active() && self.store.read(cx).here.as_deref() != Some(&project) {
             let store = self.store.clone();
             cx.defer(move |cx| store.update(cx, |s, cx| s.show_project(&project, cx)));
+        } else if window.is_window_active()
+            && let Some(id) = self.route.as_ref().and_then(places_of::board_of)
+            && self.store.read(cx).board.as_ref() != Some(&id)
+        {
+            // A board's page reads its own board, whatever the store picked meanwhile.
+            let store = self.store.clone();
+            cx.defer(move |cx| store.update(cx, |s, cx| s.pick_board(id, cx)));
         }
         self.watch_notes(cx);
         let page = match self.issue_key() {

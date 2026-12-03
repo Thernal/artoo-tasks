@@ -35,6 +35,25 @@ fn in_jira(url: String) -> BarAction {
     .fold_order(2)
 }
 
+/// Connect another tracker to the project.
+fn connect(page: &Entity<Page>) -> BarAction {
+    let (p1, p2) = (page.clone(), page.clone());
+    BarAction::new(
+        "tasks-connect",
+        controls::bar_button("tasks-connect", "", "", false)
+            .w(px(28.))
+            .px_0()
+            .justify_center()
+            .child(icons::icon("plus").size(px(14.)).text_color(theme::muted()))
+            .tip("Connect a tracker")
+            .on_click(move |_, _, cx| p1.update(cx, |p, cx| p.connect(cx))),
+    )
+    .folds(MenuItem::new("Connect a tracker", move |_, cx| {
+        p2.update(cx, |p, cx| p.connect(cx))
+    }))
+    .fold_order(3)
+}
+
 /// New task, ⌥⌘N.
 fn new_task(page: &Entity<Page>) -> BarAction {
     let (p1, p2) = (page.clone(), page.clone());
@@ -64,10 +83,7 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         });
     }
     let board = s.picked().cloned();
-    // The board's name once its boards are read; before, the path is Tasks alone, never "Tasks › Tasks".
-    let board_name = board.as_ref().map(|b| b.name.clone());
-    if let Some(route) = route {
-        let key = crate::agents::key_of(route)?;
+    if let Some(key) = route.and_then(crate::agents::key_of) {
         let url = match s.issue(&key) {
             Some(i) => i.url.clone(),
             None => s
@@ -77,13 +93,14 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         };
         // The key alone: the page's head under the bar has its title (the owner, 2026-11-26).
         let mut parts = BarParts {
-            path: Some(path(
-                std::iter::once("Tasks".to_owned())
-                    .chain(board_name)
+            path: Some(PagePath {
+                up: std::iter::once(PathUp::new("Tasks", None))
+                    .chain(board.as_ref().map(|b| {
+                        PathUp::new(b.name.clone(), Some(crate::agents::board_route(&b.key())))
+                    }))
                     .collect(),
-                &key,
-                None,
-            )),
+                ..path(Vec::new(), &key, None)
+            }),
             ..Default::default()
         };
         parts.more = Page::more_items(page, cx);
@@ -98,6 +115,20 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
             path: Some(path(vec!["Tasks".into()], "Drafts", Some(n.to_string()))),
             ..Default::default()
         };
+        parts.actions.push(new_task(page));
+        return Some(parts);
+    }
+    if route.is_none() {
+        // The boards: how many, Connect beside New task.
+        let n = match s.boards_in(p.project()) {
+            Some(crate::store::Read::Done(b)) => Some(b.len().to_string()),
+            _ => None,
+        };
+        let mut parts = BarParts {
+            path: Some(path(Vec::new(), "Tasks", n)),
+            ..Default::default()
+        };
+        parts.actions.push(connect(page));
         parts.actions.push(new_task(page));
         return Some(parts);
     }

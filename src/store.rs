@@ -1384,6 +1384,14 @@ impl Store {
         }
     }
 
+    /// Board `id`, as the boards were read or are kept.
+    pub fn board_named(&self, id: &BoardId) -> Option<&Board> {
+        match &self.boards {
+            Some(Read::Done(boards)) => boards.iter().find(|b| b.key() == *id),
+            _ => self.kept_boards().find(|b| b.key() == *id),
+        }
+    }
+
     /// Issue `key`, when it was read.
     pub fn issue(&self, key: &str) -> Option<&Issue> {
         self.issues.get(key).and_then(Read::done)

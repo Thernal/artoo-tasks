@@ -26,6 +26,53 @@ pub fn issue_route(key: &str, site: Option<&str>) -> Route {
     }
 }
 
+/// A board's page: `tasks.board`, its site's host and its id. It opens from the boards, the space's own page, and
+/// stays open under the space as a request does (the owner, 2026-12-03: inside a board, no boards again).
+pub const BOARD: &str = "tasks.board";
+
+/// The drafts of new issues kept on this Mac, a page of the space's own.
+pub const DRAFTS: &str = "tasks.drafts";
+
+pub fn board_route(id: &model::BoardId) -> Route {
+    Route {
+        kind: BOARD.into(),
+        args: json!({ "site": id.0, "board": id.1 }).to_string(),
+    }
+}
+
+pub fn drafts_route() -> Route {
+    Route {
+        kind: DRAFTS.into(),
+        args: String::new(),
+    }
+}
+
+/// A board page's board.
+pub fn board_of(route: &Route) -> Option<model::BoardId> {
+    if route.kind != BOARD {
+        return None;
+    }
+    let v: Value = serde_json::from_str(&route.args).ok()?;
+    Some((
+        v["site"].as_str()?.to_owned(),
+        v["board"].as_str()?.to_owned(),
+    ))
+}
+
+std::thread_local! {
+    /// The board page shown last: an issue's page is one down from it, where esc and the bar's path go.
+    static LAST_BOARD: std::cell::RefCell<Option<Route>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The board page shown last, as `Pages::parent` asks it of an issue's page.
+pub fn last_board() -> Option<Route> {
+    LAST_BOARD.with(|b| b.borrow().clone())
+}
+
+pub fn set_last_board(route: Option<Route>) {
+    LAST_BOARD.with(|b| *b.borrow_mut() = route);
+}
+
 /// An issue page's site, when it says.
 pub fn site_of(route: &Route) -> Option<String> {
     let v: Value = serde_json::from_str(&route.args).ok()?;
@@ -34,6 +81,9 @@ pub fn site_of(route: &Route) -> Option<String> {
 
 /// An issue page's key.
 pub fn key_of(route: &Route) -> Option<String> {
+    if route.kind != ISSUE {
+        return None;
+    }
     let v: Value = serde_json::from_str(&route.args).ok()?;
     v["key"].as_str().map(str::to_owned)
 }

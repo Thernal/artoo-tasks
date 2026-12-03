@@ -209,14 +209,14 @@ impl Page {
 
     /// M: Move to of the issue picked on the board, under its row.
     pub fn key_move_sprint(&mut self, cx: &mut Context<Self>) {
-        if let Some(key) = self.pick.clone().filter(|_| self.issue_key().is_none()) {
+        if let Some(key) = self.pick.clone().filter(|_| self.on_board()) {
             self.open_move_to(Anchor::Row(key.clone()), &key, cx);
         }
     }
 
     /// ⌥M: the preview's Sprint field, opened.
     pub fn key_sprint_field(&mut self, cx: &mut Context<Self>) {
-        if let Some(key) = self.pick.clone().filter(|_| self.issue_key().is_none()) {
+        if let Some(key) = self.pick.clone().filter(|_| self.on_board()) {
             self.open_move_to(Anchor::Preview, &key, cx);
         }
     }
