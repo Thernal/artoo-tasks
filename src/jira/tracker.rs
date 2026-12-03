@@ -60,9 +60,9 @@ fn epic(v: &Value) -> Option<Epic> {
     let key = v["key"].as_str()?;
     Some(Epic {
         key: key.to_owned(),
-        name: v["name"]
-            .as_str()
-            .or(v["summary"].as_str())
+        // Cloud's team-managed epics say an empty name: their summary is the name.
+        name: (v["name"].as_str().filter(|n| !n.trim().is_empty()))
+            .or(v["summary"].as_str().filter(|n| !n.trim().is_empty()))
             .unwrap_or(key)
             .to_owned(),
         color: color(v),
@@ -90,7 +90,9 @@ fn row(v: &Value) -> Row {
     let epic = epic(&f["epic"]).or_else(|| {
         parent_is_epic.then(|| Epic {
             key: text(&parent["key"]),
-            name: text(&parent["fields"]["summary"]),
+            name: Some(text(&parent["fields"]["summary"]))
+                .filter(|n| !n.trim().is_empty())
+                .unwrap_or_else(|| text(&parent["key"])),
             color: 0,
             done: parent["fields"]["status"]["statusCategory"]["key"] == "done",
         })

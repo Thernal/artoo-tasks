@@ -174,8 +174,13 @@ pub fn epic_color(epic: &Epic) -> Hsla {
 /// long hover.
 pub fn epic_lozenge(epic: &Epic) -> Stateful<Div> {
     let c = epic_color(epic);
+    let id = SharedString::from(format!("epic-{}", epic.key));
+    // A name kept from before it was read whole may be empty: no tint drawn round nothing.
+    if epic.name.trim().is_empty() {
+        return div().id(id).flex_none();
+    }
     div()
-        .id(SharedString::from(format!("epic-{}", epic.key)))
+        .id(id)
         .tip(format!("Epic {} {}", epic.key, epic.name))
         .min_w_0()
         .max_w(px(200.))

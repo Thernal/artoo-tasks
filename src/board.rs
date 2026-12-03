@@ -2922,8 +2922,8 @@ impl Page {
                     .items_center()
                     .gap(px(6.))
                     .child(look::kind_mark("Epic", false))
-                    .child(look::epic_lozenge(e))
                     .child(self.issue_link("pv-epic", &e.key, look::key(&e.key), cx))
+                    .child(look::epic_lozenge(e))
                     .into_any_element(),
             ));
         }
@@ -3284,10 +3284,17 @@ impl Page {
             out = out.child(
                 div()
                     .id(SharedString::from(format!("face-{id}")))
-                    .p(px(2.))
                     .rounded_full()
                     .cursor_pointer()
-                    .when(on, |d| d.bg(theme::accent()))
+                    // Picked: a ring in the accent, its face kept whole (the owner, 2026-12-03: a border, not a fill);
+                    // the ring takes the padding's room, so nothing moves.
+                    .map(|d| {
+                        if on {
+                            d.border_2().border_color(theme::accent())
+                        } else {
+                            d.p(px(2.))
+                        }
+                    })
                     .hover(|s| s.bg(theme::hover()))
                     .child(face)
                     .tip(format!(
