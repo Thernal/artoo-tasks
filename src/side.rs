@@ -148,9 +148,9 @@ impl Page {
             .child(
                 div()
                     .flex_none()
-                    .px(px(12.))
-                    .pt(px(12.))
-                    .pb(px(4.))
+                    .px(px(8.))
+                    .pt(px(8.))
+                    .pb(px(6.))
                     .child(filter),
             )
             .child(
@@ -351,19 +351,18 @@ fn board_row(
         })
 }
 
-/// The filter over the boards, as Design draws it at the head of Boards: `Filter boards ⌘P` until it is typed in.
+/// The filter over the boards, as Design draws it at the head of Boards: `Filter boards ⌘P` until it is typed in. As
+/// Code's Go to file has it, in line with the rows under it (the owner, 2026-12-05: as the other pages' fields).
 fn filter_field(p: &Page, typing: bool) -> AnyElement {
     let shown = p.boards_filter.clone();
     let row = div()
         .id("tasks-boards-filter")
         .flex()
         .items_center()
-        .gap(px(6.))
+        .gap(px(8.))
         .h(px(28.))
-        .mx(px(2.))
-        .mb(px(6.))
         .px(px(8.))
-        .rounded(px(6.))
+        .rounded(px(artoo_plugin_sdk::kit::ROW_RADIUS))
         .bg(theme::base())
         .text_size(px(13.))
         .text_color(theme::faint())
