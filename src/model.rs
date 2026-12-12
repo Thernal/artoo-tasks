@@ -149,9 +149,18 @@ pub fn write(site: &Site, w: &Write) -> Result<Value, String> {
 pub fn paragraphs(text: &str) -> Vec<String> {
     let md = wiki::to_markdown(text);
     let lines: Vec<&str> = md.lines().collect();
-    (markdown::parse_lines(&md).into_iter())
-        .filter_map(|(_, (first, last))| lines.get(first as usize - 1..last as usize))
-        .map(|lines| lines.join("\n"))
+    // Each block runs to the next one's first line, so a line no block's range covers stays with the block before
+    // it: none is dropped from the page (artoo-reports #17: the page showed part of what the agent tool reads whole).
+    let mut starts: Vec<usize> = (markdown::parse_lines(&md).into_iter())
+        .map(|(_, (first, _))| (first as usize).saturating_sub(1))
+        .chain([0])
+        .collect();
+    starts.sort_unstable();
+    starts.dedup();
+    let ends = starts.iter().skip(1).copied().chain([lines.len()]);
+    (starts.iter().zip(ends))
+        .filter_map(|(&first, end)| lines.get(first..end))
+        .map(|lines| lines.join("\n").trim_end().to_owned())
         .filter(|p| !p.trim().is_empty())
         .collect()
 }
@@ -290,6 +299,17 @@ pub fn ago(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_descriptions_paragraphs_keep_every_line() {
+        // artoo-reports #17: headings, a list with a nested level under an item ending in ':', code, '–' and '×'.
+        let text = "h2. Why\n\nThe splash runs once – then never.\n\nh2. What\n\n* Change the timing:\n** fade in 300 ms\n** fade out {{FADE_OUT}} ms\n* Scale 2× on tablets\n\nh2. Done when\n\nIt shows once.";
+        let md = wiki::to_markdown(text);
+        let kept = paragraphs(text).join("\n");
+        for line in md.lines().filter(|l| !l.trim().is_empty()) {
+            assert!(kept.contains(line), "{line:?} is lost from {kept:?}");
+        }
+    }
+
     #[test]
     fn a_creation_date_drops_its_weekday() {
         assert_eq!(super::day_month("2026-11-03T09:00:00.000+0000"), "3 Nov");
