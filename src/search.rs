@@ -59,6 +59,16 @@ pub fn scope(store: Entity<Store>, page: Entity<Page>) -> Search {
         },
         find: Rc::new(move |ask, cx| {
             let project = page.read(cx).project().to_owned();
+            // A pasted link is asked as the key it names (artoo-reports #31).
+            let linked = key_in(ask.text);
+            let ask = if linked != ask.text.trim().to_uppercase() && is_key(&linked) {
+                Ask {
+                    text: &linked,
+                    ..ask
+                }
+            } else {
+                ask
+            };
             let unread = look_up(ask.text, &project, &store, &page, &looking, cx);
             let boards = match store.read(cx).boards_in(&project) {
                 Some(Read::Done(boards)) => boards,
@@ -109,6 +119,8 @@ fn look_up(
     cx: &App,
 ) -> Option<(String, String)> {
     let text = text.trim();
+    // Typed anew, not the window finding the same text again: a key whose read failed is read once more.
+    let anew = looking.borrow().asked != text;
     looking.borrow_mut().asked = text.to_owned();
     let key = text.to_uppercase();
     let s = store.read(cx);
@@ -125,9 +137,11 @@ fn look_up(
         .any(|r| r.key.to_uppercase() == key);
     match s.issues.get(&key) {
         _ if known => return None,
-        Some(Read::Done(_) | Read::Failed(_)) => return None,
+        Some(Read::Done(_)) => return None,
+        // A failed read is not final: typed again, the key is read again (artoo-reports #31).
+        Some(Read::Failed(_)) if !anew => return None,
         Some(Read::Reading) => return Some((key, host)),
-        None => {}
+        Some(Read::Failed(_)) | None => {}
     }
     if looking.borrow().waiting.as_deref() == Some(key.as_str()) {
         return Some((key, host));
@@ -149,6 +163,9 @@ fn look_up(
             let window = page.read(cx).frame.services().get::<Rc<dyn SearchWindow>>();
             let key = wanted.clone();
             store.update(cx, |s, cx| {
+                if matches!(s.issues.get(&key), Some(Read::Failed(_))) {
+                    s.issues.remove(&key);
+                }
                 s.look_up(
                     &key,
                     &on,
@@ -187,7 +204,7 @@ fn search_far(
     cx: &App,
 ) -> Vec<(String, Row)> {
     let words = text.trim().to_owned();
-    if words.chars().count() < FAR_FROM || is_key(&words.to_uppercase()) {
+    if words.chars().count() < FAR_FROM || is_key(&key_in(&words)) {
         far.borrow_mut().waiting = None;
         return Vec::new();
     }
@@ -244,6 +261,21 @@ fn search_far(
 }
 
 /// Whether `text` is a project's issue key: letters, digits or `_` from a letter, `-`, a number (`PAY-427`).
+/// The key a text names, upper case: a link's (`…/browse/PAY-427`, `…?selectedIssue=PAY-427`), else the text's.
+fn key_in(text: &str) -> String {
+    let text = text.trim();
+    if let Some((_, rest)) = text.split_once("selectedIssue=") {
+        return rest.split(['&', '#']).next().unwrap_or(rest).to_uppercase();
+    }
+    if text.contains("://") {
+        let path = text.split(['?', '#']).next().unwrap_or(text);
+        return (path.trim_end_matches('/').rsplit('/').next())
+            .unwrap_or(path)
+            .to_uppercase();
+    }
+    text.to_uppercase()
+}
+
 fn is_key(text: &str) -> bool {
     let Some((project, n)) = text.split_once('-') else {
         return false;
@@ -375,6 +407,29 @@ fn issue_find(s: &Store, site: &str, row: &Row) -> Find {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pasted_link_is_the_key_it_names() {
+        // artoo-reports #31: the link split at the host's first '-' and was no key.
+        assert_eq!(
+            key_in("https://iba-dit.atlassian.net/browse/DCT-65364"),
+            "DCT-65364"
+        );
+        assert_eq!(
+            key_in("https://x.atlassian.net/browse/dct-7/?focused=1#c"),
+            "DCT-7"
+        );
+        assert_eq!(
+            key_in(
+                "https://x.atlassian.net/jira/software/c/projects/DCT/boards/1?selectedIssue=DCT-9&a=b"
+            ),
+            "DCT-9"
+        );
+        assert_eq!(key_in(" pay-427 "), "PAY-427");
+        assert!(is_key(&key_in(
+            "https://iba-dit.atlassian.net/browse/DCT-65364"
+        )));
+    }
 
     #[test]
     fn a_key_finds_its_issue_first_then_boards_then_words() {
