@@ -1239,7 +1239,23 @@ impl Page {
                     .text_color(theme::text())
                     .child(sprint.name.clone()),
             )
-            .children(span.map(|span| div().flex_none().child(span)))
+            // Each of All active sprints tells its dates by the calendar, as its days by the clock (Design round 80,
+            // A4); the sprint shown alone in words (A3).
+            .children(span.map(|span| {
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .when(fold.is_some(), |d| {
+                        d.child(
+                            icons::icon("calendar")
+                                .size(px(12.))
+                                .text_color(theme::muted()),
+                        )
+                    })
+                    .child(span)
+            }))
             .children(when)
             .child(div().flex_1())
             .child(how_far);

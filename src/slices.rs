@@ -262,12 +262,13 @@ pub fn grouped(n: usize) -> String {
 pub enum Fact {
     /// A glyph and its number (`square-check` 136, `clock` 9d), in the warning's colour when it says so.
     Glyph(&'static str, String, bool),
-    /// Words alone: a day (`Tue 2 Dec`), which has no glyph in the SDK the plugin builds with yet.
+    /// Words alone: a closed sprint's `ended 14 Nov`.
     Words(String),
 }
 
 /// A sprint's facts on its second line in the sprint picker and Move to, a glyph and a number each (Design round
-/// 80, A1 and A2): its issues, the day it ends (a future one: starts), the days left. A closed one: the day it ended.
+/// 80, A1 and A2): its issues, the day it ends (a future one: starts) by the calendar, the days left. A closed one:
+/// the day it ended.
 pub fn sprint_facts(sprint: &Sprint, count: Option<usize>, now: i64) -> Vec<Fact> {
     if sprint.state == "closed" {
         return (sprint.end.as_deref())
@@ -279,7 +280,10 @@ pub fn sprint_facts(sprint: &Sprint, count: Option<usize>, now: i64) -> Vec<Fact
     out.extend(count.map(|n| Fact::Glyph("square-check", grouped(n), false)));
     let future = sprint.state == "future";
     let day = if future { &sprint.start } else { &sprint.end };
-    out.extend(day.as_deref().map(|d| Fact::Words(day_words(d))));
+    out.extend(
+        day.as_deref()
+            .map(|d| Fact::Glyph("calendar", day_words(d), false)),
+    );
     if !future
         && let Some((left, few)) = sprint.end.as_deref().and_then(|e| days_left_short(e, now))
     {
@@ -1011,12 +1015,12 @@ mod tests {
         let mut future = sprint(35, "future", None);
         future.start = Some("2026-12-03T09:00:00.000Z".into());
         let closed = sprint(33, "closed", Some("2026-11-14T17:00:00.000Z"));
-        // In a menu: a glyph and a number each, the day in words.
+        // In a menu: a glyph and a number or a day each.
         assert_eq!(
             sprint_facts(&active, Some(2123), now),
             vec![
                 Fact::Glyph("square-check", "2,123".into(), false),
-                Fact::Words("Sat 28 Nov".into()),
+                Fact::Glyph("calendar", "Sat 28 Nov".into(), false),
                 Fact::Glyph("clock", "5d".into(), false),
             ]
         );
@@ -1024,7 +1028,7 @@ mod tests {
             sprint_facts(&future, Some(0), now),
             vec![
                 Fact::Glyph("square-check", "0".into(), false),
-                Fact::Words("Thu 3 Dec".into()),
+                Fact::Glyph("calendar", "Thu 3 Dec".into(), false),
             ]
         );
         assert_eq!(

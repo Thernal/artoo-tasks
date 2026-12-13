@@ -683,6 +683,7 @@ fn install(cx: &mut App) {
                             _ => None,
                         };
                         return Some(PagePath {
+                            lead: None,
                             up: vec![PathUp::new("Tasks", None)],
                             name: "Boards".into(),
                             mono: false,
@@ -693,6 +694,7 @@ fn install(cx: &mut App) {
                     }
                     if route.kind == agents::DRAFTS {
                         return Some(PagePath {
+                            lead: None,
                             up: vec![PathUp::new("Tasks", None)],
                             name: "Drafts".into(),
                             mono: false,
@@ -703,6 +705,7 @@ fn install(cx: &mut App) {
                     }
                     if let Some(id) = agents::board_of(route) {
                         return Some(PagePath {
+                            lead: None,
                             up: vec![PathUp::new("Tasks", None)],
                             name: s
                                 .board_named(&id)
@@ -721,6 +724,10 @@ fn install(cx: &mut App) {
                         up: std::iter::once(PathUp::new("Tasks", None))
                             .chain(board)
                             .collect(),
+                        // Its kind's glyph before its key, as the board's rows have it (Design round 75, A3).
+                        lead: s.issue(&key).map(|i| {
+                            crate::look::kind_mark(&i.row.kind, i.row.subtask).into_any_element()
+                        }),
                         name: key.clone(),
                         mono: false,
                         hover: None,

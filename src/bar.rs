@@ -94,6 +94,10 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         // The key alone: the page's head under the bar has its title (the owner, 2026-11-26).
         let mut parts = BarParts {
             path: Some(PagePath {
+                // Its kind's glyph before its key, as the board's rows have it (Design round 75, A3).
+                lead: s
+                    .issue(&key)
+                    .map(|i| look::kind_mark(&i.row.kind, i.row.subtask).into_any_element()),
                 up: std::iter::once(PathUp::new("Tasks", None))
                     .chain(board.as_ref().map(|b| {
                         PathUp::new(b.name.clone(), Some(crate::agents::board_route(&b.key())))
@@ -332,6 +336,7 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
 
 fn path(up: Vec<String>, name: &str, count: Option<String>) -> PagePath {
     PagePath {
+        lead: None,
         up: up.into_iter().map(|u| PathUp::new(u, None)).collect(),
         name: name.to_owned(),
         mono: false,
