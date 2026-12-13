@@ -202,6 +202,23 @@ pub struct Issue {
     pub url: String,
     /// Every field by its id, as the edit screen's fields name them: what Details shows of each.
     pub fields: Value,
+    /// What was done to it, the oldest first (Jira's changelog); empty where the tracker gives none.
+    pub history: Vec<Change>,
+}
+
+/// A change to an issue, as its Activity says it (Design round 75, A1): who changed which field, to what, when.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(crate = "artoo_plugin_sdk::serde", default)]
+pub struct Change {
+    pub who: Option<Person>,
+    /// The field as the tracker names it: `status`, `assignee`, `priority`, `Sprint`, `labels`.
+    pub field: String,
+    /// What it became, in words (`In Progress`); empty when it was cleared.
+    pub to: String,
+    /// The id of what it became, when that is someone (an assignee's account).
+    pub to_id: String,
+    /// When, as the tracker writes it.
+    pub at: String,
 }
 
 /// A move the workflow allows from an issue's state, and the fields it asks for (Done's resolution).

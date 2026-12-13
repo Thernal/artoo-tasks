@@ -413,5 +413,81 @@
     "thumbnail": "https://acme.atlassian.net/rest/api/2/attachment/thumbnail/54122"
    }
   ]
+ },
+ "changelog": {
+  "startAt": 0,
+  "maxResults": 3,
+  "total": 3,
+  "histories": [
+   {
+    "id": "9101",
+    "author": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "created": "2026-11-03T09:20:00.000+0000",
+    "items": [
+     {
+      "field": "priority",
+      "fieldtype": "jira",
+      "from": "3",
+      "fromString": "Medium",
+      "to": "2",
+      "toString": "High"
+     }
+    ]
+   },
+   {
+    "id": "9102",
+    "author": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "created": "2026-11-10T08:15:00.000+0000",
+    "items": [
+     {
+      "field": "assignee",
+      "fieldtype": "jira",
+      "from": null,
+      "fromString": null,
+      "to": "u-you",
+      "toString": "Avery Quinn"
+     }
+    ]
+   },
+   {
+    "id": "9103",
+    "author": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "created": "2026-11-11T09:30:00.000+0000",
+    "items": [
+     {
+      "field": "status",
+      "fieldtype": "jira",
+      "from": "1",
+      "fromString": "To Do",
+      "to": "3",
+      "toString": "In Progress"
+     }
+    ]
+   }
+  ]
  }
 }

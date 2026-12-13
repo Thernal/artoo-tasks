@@ -3,8 +3,8 @@
 
 use super as jira;
 use crate::model::{
-    Ask, Attachment, Board, BoardInfo, Brief, Column, Comment, Epic, Field, Issue, Kind, Link,
-    Move, News, Page, Person, Row, Site, Sprint, State, Told, Tracker, Write, stamp,
+    Ask, Attachment, Board, BoardInfo, Brief, Change, Column, Comment, Epic, Field, Issue, Kind,
+    Link, Move, News, Page, Person, Row, Site, Sprint, State, Told, Tracker, Write, stamp,
 };
 use crate::trackers::SiteExt;
 use crate::wiki;
@@ -192,8 +192,29 @@ fn issue(site: &Site, v: &Value) -> Issue {
             })
             .collect(),
         fields: f.clone(),
+        history: changes(&v["changelog"]),
         row: head,
     }
+}
+
+/// An issue's changelog as its Activity reads it: each item of each history, the oldest first.
+fn changes(log: &Value) -> Vec<Change> {
+    let mut out: Vec<Change> = Vec::new();
+    for h in log["histories"].as_array().into_iter().flatten() {
+        let who = person(&h["author"]);
+        for i in h["items"].as_array().into_iter().flatten() {
+            out.push(Change {
+                who: who.clone(),
+                field: text(&i["field"]),
+                to: text(&i["toString"]),
+                to_id: text(&i["to"]),
+                at: text(&h["created"]),
+            });
+        }
+    }
+    // Cloud gives the newest first, Server the oldest.
+    out.sort_by(|a, b| a.at.cmp(&b.at));
+    out
 }
 
 fn comment(c: &Value) -> Comment {
@@ -474,7 +495,10 @@ fn slice(read: Read, cloud: bool, board: &str, ask: &Ask) -> Result<Page, String
 fn read_issue(site: &Site, key: &str) -> Result<Issue, String> {
     let v = jira::get(
         site,
-        &format!("/rest/agile/1.0/issue/{}", jira::encode(key)),
+        &format!(
+            "/rest/agile/1.0/issue/{}?expand=changelog",
+            jira::encode(key)
+        ),
     )?;
     Ok(issue(site, &v))
 }

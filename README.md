@@ -29,7 +29,9 @@ your own).
   the description edited in place, kept on this Mac until saved, a change someone else saved meanwhile compared before
   yours goes; sub-tasks with an empty row (`N`), linked issues (`L`) and attachments, shown while there are none too
   (a file dropped on the page is attached), pictures where they stand in the description and the comments (a click
-  opens one whole in Artoo's viewer), details from the edit screen. Comments: yours to everyone, edited and deleted, a reply mentioning who wrote last
+  opens one whole in Artoo's viewer), details from the edit screen; under them Development (the branches and merge
+  requests of the tab that name the issue's key, each opening its page) and Activity (who moved, assigned or changed
+  it lately, and who made it, from Jira's changelog). Comments: yours to everyone, edited and deleted, a reply mentioning who wrote last
   (`R`), people mentioned by name (`@Juniper.Hale`); `⇥` sends it to your agent instead. Every composer of Tasks has
   Artoo's emoji picker (☺, or `⌃⌘E` on macOS).
 - **Someone else's change**: what is on screen is read again as the window comes to the front, and each minute while

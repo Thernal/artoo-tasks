@@ -13,6 +13,9 @@ use crate::page::{
 use crate::store::Read;
 use crate::trackers::SiteExt;
 use crate::wiki::{self, handle};
+use artoo_plugin_sdk::branches::{BranchRoute, Branches};
+use artoo_plugin_sdk::core::mr::{Mr, MrState};
+use artoo_plugin_sdk::core::route::Place;
 use artoo_plugin_sdk::core::textedit::TextEdit;
 use artoo_plugin_sdk::gpui::{
     self, AnyElement, App, Bounds, ClickEvent, Context, Div, ExternalPaths, FontWeight,
@@ -23,6 +26,7 @@ use artoo_plugin_sdk::images::{Image, Picture, Viewer};
 use artoo_plugin_sdk::kit::composer::{Compose, ComposeAct, Look, Target, Typed as Written};
 use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::{controls, icons, input, markdown, px, theme};
+use artoo_plugin_sdk::requests::{RequestRoute, Requests};
 use artoo_plugin_sdk::serde_json::{Value, json};
 use artoo_plugin_sdk::shell::{MenuItem, Typed};
 use std::cell::Cell;
@@ -284,6 +288,8 @@ impl Page {
             })
             .child(self.comments(&issue, cx));
         let details = self.details(&issue, cx);
+        let development = self.development(&issue, cx);
+        let activity = self.activity(&issue, cx);
         let attaches = caps.attachments;
         frame()
             // A file dropped on the page is attached to the issue; on a composer, to what is written there.
@@ -321,7 +327,17 @@ impl Page {
                             .px(px(20.))
                             .pb(px(24.))
                             .child(main)
-                            .child(div().w(px(260.)).flex_none().child(details)),
+                            .child(
+                                div()
+                                    .w(px(260.))
+                                    .flex_none()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(16.))
+                                    .child(details)
+                                    .children(development)
+                                    .children(activity),
+                            ),
                     ),
             )
             .into_any_element()
@@ -3189,6 +3205,174 @@ impl Page {
         section("Details").child(dl).child(when).into_any_element()
     }
 
+    /// Development, under Details (Design round 75, A1): the branches whose names hold the issue's key and the merge
+    /// requests that name it, as the tab knows them, each a row that opens it; none when it knows of neither.
+    fn development(&mut self, issue: &Issue, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let key = issue.row.key.as_str();
+        let services = self.frame.services();
+        let mut branches: Vec<String> = Vec::new();
+        if let Some(b) = services.get::<Rc<dyn Branches>>() {
+            for r in b.list(cx).iter() {
+                let name = r.name.strip_prefix("origin/").unwrap_or(&r.name).to_owned();
+                if names(&name, key) && !branches.contains(&name) {
+                    branches.push(name);
+                }
+            }
+        }
+        let requests: Vec<Mr> = (services.get::<Rc<dyn Requests>>())
+            .map(|r| {
+                (r.list(cx).into_iter())
+                    .filter(|m| {
+                        names(&m.title, key) || names(&m.source, key) || names(&m.description, key)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        // A request's branch is said on its row.
+        branches.retain(|b| !requests.iter().any(|m| m.source == *b));
+        if branches.is_empty() && requests.is_empty() {
+            return None;
+        }
+        let row = |id: SharedString| {
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .min_w_0()
+                .h(px(28.))
+                .px(px(8.))
+                .mx(px(-8.))
+                .rounded(px(6.))
+                .text_size(px(12.))
+                .cursor_pointer()
+                .hover(|s| s.bg(theme::hover()))
+        };
+        let mut body = div().flex().flex_col().gap(px(2.)).p(px(14.));
+        for b in branches {
+            let refname = format!("refs/heads/{b}");
+            body = body.child(
+                row(SharedString::from(format!("dev-branch-{b}")))
+                    .child(
+                        icons::icon("branch")
+                            .size(px(13.))
+                            .text_color(theme::muted()),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .font_family(theme::code_font())
+                            .text_color(theme::text())
+                            .child(b.clone()),
+                    )
+                    .tip_two(b, "Open the branch")
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        let route = BranchRoute {
+                            refname: refname.clone(),
+                        }
+                        .route();
+                        this.frame.open(route, cx);
+                    })),
+            );
+        }
+        for m in requests {
+            let (state, color) = match m.state {
+                MrState::Opened if m.draft => ("Draft", theme::muted()),
+                MrState::Opened => ("Open", theme::added()),
+                MrState::Merged => ("Merged", theme::accent()),
+                MrState::Closed => ("Closed", theme::removed()),
+            };
+            let number = m.iid;
+            body = body.child(
+                row(SharedString::from(format!("dev-request-{number}")))
+                    .child(
+                        icons::icon("merge")
+                            .size(px(13.))
+                            .text_color(theme::muted()),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(theme::muted())
+                            .child(format!("!{number}")),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(theme::text())
+                            .child(m.title.clone()),
+                    )
+                    .child(div().flex_none().size(px(6.)).rounded_full().bg(color))
+                    .tip_two(
+                        format!("!{number} {}", m.title),
+                        format!("{state} · {}", m.source),
+                    )
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.frame.open(RequestRoute { number }.route(), cx);
+                    })),
+            );
+        }
+        Some(section("Development").child(body).into_any_element())
+    }
+
+    /// Activity, under Details (Design round 75, A1): who did what to the issue lately, the newest first, and who made
+    /// it; none when the tracker gives no history.
+    fn activity(&mut self, issue: &Issue, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if issue.history.is_empty() {
+            return None;
+        }
+        let s = self.store.read(cx);
+        let site = issue.site.as_str();
+        let who_words = |p: Option<&Person>| match p {
+            Some(p) if s.is_me(site, Some(p)) => ("You".to_owned(), true, p.name.clone()),
+            Some(p) => (p.first().to_owned(), false, p.name.clone()),
+            None => ("Someone".to_owned(), false, String::new()),
+        };
+        let mut lines: Vec<(String, bool, String, String, String)> = Vec::new();
+        for c in issue.history.iter().rev().take(ACTIVITY) {
+            let to_me = s.is_me(
+                site,
+                Some(&Person {
+                    id: c.to_id.clone(),
+                    name: c.to.clone(),
+                }),
+            );
+            let (who, me, name) = who_words(c.who.as_ref());
+            lines.push((who, me, name, change_words(c, to_me), model::ago(&c.at)));
+        }
+        let (who, me, name) = who_words(issue.reporter.as_ref());
+        lines.push((
+            who,
+            me,
+            name,
+            "made it".into(),
+            model::day_month(&issue.created),
+        ));
+        let mut body = div().flex().flex_col().gap(px(10.)).p(px(14.));
+        for (who, me, name, what, when) in lines {
+            body = body.child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(8.))
+                    .text_size(px(12.))
+                    .child(div().pt(px(1.)).child(look::face(&name, me, 16.)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(theme::muted())
+                            .child(format!("{who} {what}")),
+                    )
+                    .child(div().flex_none().text_color(theme::faint()).child(when)),
+            );
+        }
+        Some(section("Activity").child(body).into_any_element())
+    }
+
     /// An issue's workflow over the page: the board's states in order, the one it is in ringed, the moves from it
     /// numbered as Move to numbers them.
     /// The workflow over the whole window, its middle, the window dimmed (the owner, 2026-11-26: centred, as the
@@ -3799,8 +3983,96 @@ fn attached_markdown(answer: &Value, sent: &str) -> String {
     }
 }
 
+/// How many changes Activity says, the newest.
+const ACTIVITY: usize = 5;
+
+/// Whether `text` names issue `key`: `PAY-412` in `fix/PAY-412-rounding` or `Closes pay-412`, not in `PAY-4121`.
+fn names(text: &str, key: &str) -> bool {
+    let (text, key) = (text.to_lowercase(), key.to_lowercase());
+    let mut from = 0;
+    while let Some(at) = text[from..].find(&key) {
+        let start = from + at;
+        let end = start + key.len();
+        let before = text[..start].chars().next_back();
+        let after = text[end..].chars().next();
+        if !before.is_some_and(|c| c.is_alphanumeric())
+            && !after.is_some_and(|c| c.is_ascii_digit())
+        {
+            return true;
+        }
+        from = end;
+    }
+    false
+}
+
+/// What a change did, as Activity says it after who did it: `moved it to In progress`, `assigned it to you`.
+fn change_words(c: &model::Change, to_me: bool) -> String {
+    let to = c.to.as_str();
+    match c.field.as_str() {
+        "status" => format!("moved it to {}", look::display_state(to)),
+        "assignee" if to.is_empty() => "unassigned it".into(),
+        "assignee" if to_me => "assigned it to you".into(),
+        "assignee" => format!(
+            "assigned it to {}",
+            to.split_whitespace().next().unwrap_or(to)
+        ),
+        "priority" => format!("set its priority to {to}"),
+        "summary" => "renamed it".into(),
+        "description" => "edited its description".into(),
+        "Sprint" if to.is_empty() => "took it out of its sprint".into(),
+        "Sprint" => format!("put it in {to}"),
+        "labels" => "changed its labels".into(),
+        "resolution" if to.is_empty() => "reopened it".into(),
+        "resolution" => format!("resolved it as {to}"),
+        "Epic Link" | "Parent" | "IssueParentAssociation" if !to.is_empty() => {
+            format!("put it under {to}")
+        }
+        "Attachment" if to.is_empty() => "removed an attachment".into(),
+        "Attachment" => format!("attached {to}"),
+        "Link" => "changed its links".into(),
+        "duedate" if to.is_empty() => "cleared its due date".into(),
+        "duedate" => format!("set its due date to {}", model::day_month(to)),
+        field => format!("changed {}", field.to_lowercase()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_key_is_named_whole_in_a_branch_or_a_title() {
+        assert!(names("fix/PAY-412-rounding", "PAY-412"));
+        assert!(names("Closes pay-412.", "PAY-412"));
+        assert!(!names("fix/PAY-4121", "PAY-412"));
+        assert!(!names("XPAY-412", "PAY-412"));
+        assert!(!names("refund rounding", "PAY-412"));
+    }
+
+    #[test]
+    fn a_change_is_said_as_activity_says_it() {
+        let c = |field: &str, to: &str| model::Change {
+            field: field.into(),
+            to: to.into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            change_words(&c("status", "In Progress"), false),
+            "moved it to In progress"
+        );
+        assert_eq!(
+            change_words(&c("assignee", "Avery Quinn"), true),
+            "assigned it to you"
+        );
+        assert_eq!(
+            change_words(&c("assignee", "Avery Quinn"), false),
+            "assigned it to Avery"
+        );
+        assert_eq!(change_words(&c("assignee", ""), false), "unassigned it");
+        assert_eq!(
+            change_words(&c("Sprint", "Sprint 34"), false),
+            "put it in Sprint 34"
+        );
+    }
+
     #[test]
     fn details_rows_use_the_designs_words() {
         let f = |id: &str, name: &str| Field {

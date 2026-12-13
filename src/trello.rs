@@ -278,6 +278,7 @@ fn read_issue(site: &Site, key: &str) -> Result<Issue, String> {
         description,
         due,
         comments,
+        history: Vec::new(),
         attachments: (c["attachments"].as_array().into_iter().flatten())
             .map(|a| Attachment {
                 id: text(&a["id"]),
