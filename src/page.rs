@@ -3,7 +3,7 @@
 //! is filtered, in the app's composer. Drawn in `board.rs`, `issue.rs`, `pop.rs`, `sheet.rs`; the boards and the
 //! page bar in `side.rs` and `bar.rs`.
 
-use crate::agents::{self as places_of, BOARD, DRAFTS, ISSUE};
+use crate::agents::{self as places_of, BOARD, BOARDS, DRAFTS, ISSUE};
 use crate::board::row_line;
 use crate::keep::{Group, View};
 use crate::lines::Lines;
@@ -389,7 +389,12 @@ impl Page {
 
     /// Whether the boards, the space's own page, are on screen.
     pub fn on_boards(&self) -> bool {
-        self.route.is_none()
+        self.route.as_ref().is_some_and(|r| r.kind == BOARDS)
+    }
+
+    /// Every board of the project's trackers, a page of its own.
+    pub fn open_boards(&mut self, cx: &mut Context<Self>) {
+        self.frame.open(places_of::boards_route(), cx);
     }
 
     /// Board `id`'s page opened, as a request's is: it stays open under the space.
@@ -447,8 +452,10 @@ impl Page {
     fn read_shown(&mut self, ask: Ask, cx: &mut Context<Self>) {
         let key = self.issue_key();
         let site = self.route.as_ref().and_then(places_of::site_of);
+        let (work, project) = (self.on_work(), self.project().to_owned());
         self.store.update(cx, |s, cx| match key {
             Some(key) => s.read_issue(&key, site.as_deref(), true, cx),
+            None if work => s.read_work(&project, cx),
             None => s.read_board(ask, cx),
         });
     }
@@ -521,7 +528,11 @@ impl Page {
 
     /// ↑ ↓ on the board: the next row picked.
     pub fn step(&mut self, down: bool, cx: &mut Context<Self>) {
-        let Some(shown) = self.board_shown(cx) else {
+        let shown = match self.on_work() {
+            true => self.work_shown(cx),
+            false => self.board_shown(cx),
+        };
+        let Some(shown) = shown else {
             return;
         };
         let order = shown.order(&|id| self.folded(id));
@@ -1149,7 +1160,7 @@ impl Page {
                 ))
                 .into_any_element();
         }
-        if elsewhere && !self.on_boards() {
+        if elsewhere && !self.on_boards() && !self.on_work() {
             return (self.page_frame_own())
                 .child(crate::board::skeleton_in_page("tasks-board-elsewhere", 6))
                 .into_any_element();
@@ -1199,6 +1210,9 @@ impl Page {
         }
         if self.on_boards() {
             return self.boards_page(cx);
+        }
+        if self.on_work() {
+            return self.work_page(cx);
         }
         self.board(cx)
     }

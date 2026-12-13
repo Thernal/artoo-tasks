@@ -40,6 +40,17 @@ pub fn board_route(id: &model::BoardId) -> Route {
     }
 }
 
+/// Every board the project's trackers hold, a page of the space's own: Tasks' own page lists the open work
+/// (Design round 78, A1b).
+pub const BOARDS: &str = "tasks.boards";
+
+pub fn boards_route() -> Route {
+    Route {
+        kind: BOARDS.into(),
+        args: String::new(),
+    }
+}
+
 pub fn drafts_route() -> Route {
     Route {
         kind: DRAFTS.into(),

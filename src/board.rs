@@ -109,6 +109,8 @@ pub enum Head {
         done: usize,
         all: usize,
     },
+    /// A board on Tasks' own page: its head opens it (Design round 78, A1b).
+    Board { board: model::Board },
 }
 
 /// Whether row `r` is someone's in `faces` (`NONE` Unassigned).
@@ -1764,7 +1766,7 @@ impl Page {
             .collect()
     }
 
-    fn list_frame(&self) -> Div {
+    pub(crate) fn list_frame(&self) -> Div {
         artoo_plugin_sdk::kit::island()
             .size_full()
             .min_w_0()
@@ -1775,7 +1777,7 @@ impl Page {
     }
 
     /// The list's groups, each with its head and rows: of them, what is on screen.
-    fn list_body(&mut self, shown: Rc<Shown>, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn list_body(&mut self, shown: Rc<Shown>, cx: &mut Context<Self>) -> AnyElement {
         let lines = list_lines(&shown, &|id| self.folded(id), &|key| {
             self.motion.recent(key)
         });
@@ -1901,6 +1903,30 @@ impl Page {
             };
         let chevron = look::chevron(SharedString::from(format!("shelf-turn-{id}")), !folded, 12.);
         let head = match &shelf.head {
+            // A board's head opens the board, its chevron saying so; its issues never fold.
+            Head::Board { board } => {
+                let open = board.key();
+                return head
+                    .child(look::board_glyph(14.))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme::text())
+                            .child(board.name.clone()),
+                    )
+                    .child(count(shelf.rows.len().to_string()))
+                    .child(div().flex_1())
+                    .child(
+                        icons::icon("chevron-right")
+                            .size(px(12.))
+                            .text_color(theme::muted()),
+                    )
+                    .tip(format!("Open {}", board.name))
+                    .on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| this.open_board(&open, cx)),
+                    )
+                    .into_any_element();
+            }
             Head::State { name, state } => head
                 .child(look::state_mark(state, 14.))
                 .child(
@@ -2757,6 +2783,10 @@ impl Page {
                 .child(chevron)
                 .child(title(name.clone()))
                 .child(faint(shelf.rows.len().to_string())),
+            Head::Board { board } => head
+                .child(chevron)
+                .child(title(board.name.clone()))
+                .child(faint(shelf.rows.len().to_string())),
         };
         head.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.fold(&id, cx)))
             .into_any_element()
@@ -2921,7 +2951,7 @@ impl Page {
 
     /// The picked issue beside the list: its kind and key, its title, its facts, its description's first part,
     /// Open and Open in Jira.
-    fn preview(&mut self, shown: &Shown, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn preview(&mut self, shown: &Shown, cx: &mut Context<Self>) -> AnyElement {
         let frame = || {
             artoo_plugin_sdk::kit::island()
                 .size_full()

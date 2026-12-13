@@ -35,6 +35,7 @@ mod slices;
 mod store;
 mod trackers;
 mod trello;
+mod work;
 
 /// The model's text: Jira's wiki markup, and markdown.
 use artoo_tasks_api::wiki;
@@ -529,6 +530,9 @@ fn install(cx: &mut App) {
             if arg == "drafts" {
                 snap_view.update(cx, |p, cx| p.open_drafts(cx));
             }
+            if arg == "boards" {
+                snap_view.update(cx, |p, cx| p.open_boards(cx));
+            }
             // `tasks:columns` the board in columns; `tasks:sel=<key>` that issue picked in the list.
             if arg == "columns" {
                 snap_view.update(cx, |p, cx| p.set_columns(true, cx));
@@ -641,16 +645,33 @@ fn install(cx: &mut App) {
             searches: vec![search::scope(store.clone(), view.clone())],
             pages: Some(Pages {
                 space: page::SPACE,
-                kinds: &[agents::ISSUE, agents::BOARD, agents::DRAFTS],
+                kinds: &[agents::ISSUE, agents::BOARD, agents::DRAFTS, agents::BOARDS],
                 // An issue's page is one down from the board shown last; a board's and the drafts' from the boards.
                 parent: |route| match route.kind.as_str() {
                     agents::ISSUE => agents::last_board(),
                     _ => None,
                 },
-                // A board stays open under the space as a request does, and an issue; the drafts do not.
-                item: |route| (route.kind != agents::DRAFTS).then(|| route.clone()),
+                // A board stays open under the space as a request does, and an issue; the drafts and the boards do not.
+                item: |route| {
+                    (route.kind != agents::DRAFTS && route.kind != agents::BOARDS)
+                        .then(|| route.clone())
+                },
                 path: Rc::new(move |route: &Route, _, cx: &App| {
                     let s = path_store.read(cx);
+                    if route.kind == agents::BOARDS {
+                        let n = match s.boards_in(s.here.as_deref().unwrap_or_default()) {
+                            Some(store::Read::Done(b)) => Some(b.len().to_string()),
+                            _ => None,
+                        };
+                        return Some(PagePath {
+                            up: vec![PathUp::new("Tasks", None)],
+                            name: "Boards".into(),
+                            mono: false,
+                            hover: None,
+                            count: n,
+                            title: None,
+                        });
+                    }
                     if route.kind == agents::DRAFTS {
                         return Some(PagePath {
                             up: vec![PathUp::new("Tasks", None)],

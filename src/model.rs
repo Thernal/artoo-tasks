@@ -84,6 +84,35 @@ pub fn search(site: &Site, query: &str, max: usize) -> Result<Vec<Row>, String> 
     tracker(site).search(query, max)
 }
 
+/// Jira answers at most this many issues at once: Tasks' own page reads one answer.
+const MOST_WORK: usize = 100;
+
+/// The open issues on `boards` of `site`, everyone's, the latest changed first: Tasks' own page (Design round 78,
+/// A1b). Jira is asked once for the boards' projects; a tracker with no query of its own reads each board.
+pub fn work(site: &Site, boards: &[Board]) -> Result<Vec<Row>, String> {
+    if site.kind == trackers::JIRA {
+        let mut projects: Vec<&str> = boards.iter().filter_map(|b| b.project.as_deref()).collect();
+        projects.sort_unstable();
+        projects.dedup();
+        if projects.is_empty() {
+            return Ok(Vec::new());
+        }
+        let quoted: Vec<String> = projects.iter().map(|p| format!("\"{p}\"")).collect();
+        let jql = format!(
+            "project in ({}) AND statusCategory != Done ORDER BY updated DESC",
+            quoted.join(", ")
+        );
+        return tracker(site).search(&jql, MOST_WORK);
+    }
+    let tracker = tracker(site);
+    let mut rows = Vec::new();
+    for board in boards {
+        let open = tracker.board_issues(&board.id)?.into_iter();
+        rows.extend(open.filter(|r| r.state.category != "done"));
+    }
+    Ok(rows)
+}
+
 /// The issues `words` find, by key or words, at most `max`: a link's picker.
 pub fn find(site: &Site, words: &str, max: usize) -> Result<Vec<Row>, String> {
     tracker(site).find(words, max)

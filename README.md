@@ -4,8 +4,12 @@ An [Artoo](https://github.com/Thernal/artoo) plugin: your tracker's boards and i
 Inbox, Code, Branches and Merge requests. It reads and writes Jira (Cloud, Server and Data Center) and Trello, and any tracker another plugin adds (A tracker of
 your own).
 
-- **A board** (`⌃⌘5`): the space's own page lists the boards under each site's host, filtered by name or key (`⌘P`
-  in the Tasks space, from a board too; Search files elsewhere, an issue's page too), Drafts at its foot; a board opens
+- **Your work** (`⌃⌘5`): the space's own page lists the open issues on every board of the project, yours or
+  everyone's (`Mine · All`), a group a board in the boards' order, its head opening the board; the issue picked
+  previewed beside them, as a board's. Jira is asked once a site, for the boards' projects; Trello reads each board.
+- **A board**: the Boards page (the board glyph in Tasks' bar) lists the boards under each site's host, filtered by
+  name or key (`⌘P` in the Tasks space, from a board too; Search files elsewhere, an issue's page too), Drafts at its
+  foot; a board opens
   as a page of its own, staying under Tasks in the menu as a merge request does, nothing beside it; its issues as a
   list beside a preview, or as columns (List · Board, `V`), grouped by state, story or epic (`G`) — on the columns a
   lane across them for each story or epic, folding as the list's groups do —, `Mine · All` with

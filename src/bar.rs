@@ -118,19 +118,22 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         parts.actions.push(new_task(page));
         return Some(parts);
     }
-    if route.is_none() {
+    if p.on_boards() {
         // The boards: how many, Connect beside New task.
         let n = match s.boards_in(p.project()) {
             Some(crate::store::Read::Done(b)) => Some(b.len().to_string()),
             _ => None,
         };
         let mut parts = BarParts {
-            path: Some(path(Vec::new(), "Tasks", n)),
+            path: Some(path(vec!["Tasks".into()], "Boards", n)),
             ..Default::default()
         };
         parts.actions.push(connect(page));
         parts.actions.push(new_task(page));
         return Some(parts);
+    }
+    if route.is_none() {
+        return Some(work_bar(page, cx));
     }
     let board = board?;
     let me = s.me.get(&board.site).cloned();
@@ -259,6 +262,58 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     }
     parts.actions.push(new_task(page));
     Some(parts)
+}
+
+/// Tasks' own page's bar (Design round 78, A1b): Mine · All with their counts, the filter, the boards, New task.
+fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
+    let p = page.read(cx);
+    let counts = p.work_counts(cx);
+    let mine = p.store.read(cx).mine;
+    let count = |n: Option<usize>| n.map(|n| format!(" {n}")).unwrap_or_default();
+    let (m1, m2, b1, b2) = (page.clone(), page.clone(), page.clone(), page.clone());
+    let tabs = controls::group()
+        .child(
+            controls::chip(
+                "tasks-mine",
+                format!("Mine{}", count(counts.map(|c| c.0))),
+                mine,
+            )
+            .tip("Your issues  ⌃⇥")
+            .on_click(move |_, _, cx| m1.update(cx, |p, cx| p.set_mine(true, cx))),
+        )
+        .child(
+            controls::chip(
+                "tasks-all",
+                format!("All{}", count(counts.map(|c| c.1))),
+                !mine,
+            )
+            .tip("Everyone’s issues  ⌃⇥")
+            .on_click(move |_, _, cx| m2.update(cx, |p, cx| p.set_mine(false, cx))),
+        );
+    let boards = controls::bar_button("tasks-boards", "", "", false)
+        .w(px(28.))
+        .px_0()
+        .justify_center()
+        .child(look::board_glyph(14.))
+        .tip("All boards")
+        .on_click(move |_, _, cx| b1.update(cx, |p, cx| p.open_boards(cx)));
+    let mut parts = BarParts {
+        path: Some(path(Vec::new(), "Tasks", None)),
+        view: Some(tabs.into_any_element()),
+        filter: Some("Filter issues"),
+        filter_on_keys: true,
+        ..Default::default()
+    };
+    parts.actions.push(
+        BarAction::new("tasks-boards", boards)
+            .folds(MenuItem::new("All boards", move |_, cx| {
+                b2.update(cx, |p, cx| p.open_boards(cx))
+            }))
+            .fold_order(1),
+    );
+    parts.more = Page::more_items(page, cx);
+    parts.actions.push(new_task(page));
+    parts
 }
 
 fn path(up: Vec<String>, name: &str, count: Option<String>) -> PagePath {

@@ -471,7 +471,7 @@ impl Page {
             return false;
         }
         if !self.on_boards() {
-            self.frame.go_space(crate::page::SPACE, cx);
+            self.open_boards(cx);
         }
         // The filter heads the boards, so it is scrolled away with them.
         self.boards_scroll.set_offset(gpui::point(px(0.), px(0.)));

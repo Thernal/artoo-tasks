@@ -112,6 +112,11 @@ pub struct Store {
     pub mine: bool,
     /// The people picked beside Mine · All: their issues alone.
     pub faces: Vec<String>,
+    /// The open issues on each project's boards, by project, each with its site's host: Tasks' own page (Design round
+    /// 78, A1b).
+    pub work: HashMap<String, Read<Vec<(String, Row)>>>,
+    /// The projects whose work is being read.
+    work_reading: HashSet<String>,
     pub info: HashMap<BoardId, Read<BoardInfo>>,
     /// Each board's issues, sub-tasks among them.
     pub rows: HashMap<BoardId, Read<Vec<Row>>>,
@@ -272,6 +277,8 @@ impl Store {
             changed: HashMap::new(),
             kept,
             news: Vec::new(),
+            work: HashMap::new(),
+            work_reading: HashSet::new(),
             news_known: HashSet::new(),
             news_read: HashSet::new(),
             news_fresh: Vec::new(),
@@ -511,6 +518,58 @@ impl Store {
                 if let Ok(read) = read {
                     this.take_news(read);
                 }
+            },
+        );
+    }
+
+    /// The open issues on project `project`'s boards, every site's at once: Tasks' own page. What was read stays on
+    /// screen while it is read again; a site that does not answer leaves the others'.
+    pub fn read_work(&mut self, project: &str, cx: &mut Context<Self>) {
+        let Some(Read::Done(boards)) = self.boards_in(project) else {
+            return;
+        };
+        if !self.work_reading.insert(project.to_owned()) {
+            return;
+        }
+        let asks: Vec<(Site, Vec<Board>)> = (self.sites_in(project).into_iter())
+            .map(|site| {
+                let on: Vec<Board> = (boards.iter())
+                    .filter(|b| b.site == site.key())
+                    .cloned()
+                    .collect();
+                (site, on)
+            })
+            .filter(|(_, on)| !on.is_empty())
+            .collect();
+        self.work.entry(project.to_owned()).or_insert(Read::Reading);
+        let project = project.to_owned();
+        spawn_read(
+            cx,
+            move || {
+                let (mut rows, mut why) = (Vec::new(), Vec::new());
+                for (site, boards) in &asks {
+                    match model::work(site, boards) {
+                        Ok(got) => rows.extend(got.into_iter().map(|r| (site.key().to_owned(), r))),
+                        Err(e) => why.push(e),
+                    }
+                }
+                match rows.is_empty() && !why.is_empty() {
+                    true => Err(why.join(" · ")),
+                    false => Ok(rows),
+                }
+            },
+            move |this, read, cx| {
+                this.work_reading.remove(&project);
+                match read {
+                    Ok(rows) => {
+                        this.work.insert(project, Read::Done(rows));
+                    }
+                    Err(why) if !matches!(this.work.get(&project), Some(Read::Done(_))) => {
+                        this.work.insert(project, Read::Failed(why));
+                    }
+                    Err(_) => {}
+                }
+                cx.notify();
             },
         );
     }

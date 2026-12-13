@@ -345,7 +345,9 @@ fn fixture_purpose(path: &str) -> &'static str {
         return "closed";
     }
     let jql = param(path, "jql").unwrap_or_default();
-    if jql.contains("currentUser()") {
+    if jql.contains("statusCategory != Done") {
+        "work"
+    } else if jql.contains("currentUser()") {
         "mine"
     } else if jql.contains("text ~") || jql.contains("key =") {
         "words"
@@ -982,6 +984,10 @@ mod tests {
             "mine"
         );
         assert_eq!(ask("text ~ \"refund\""), "words");
+        assert_eq!(
+            ask("project in (\"PAY\") AND statusCategory != Done ORDER BY updated DESC"),
+            "work"
+        );
         assert_eq!(ask("key = PAY-412"), "words");
         assert_eq!(ask("parent = PAY-400"), "epic");
         assert_eq!(ask("\"Epic Link\" = PAY-400"), "epic");
