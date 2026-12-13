@@ -651,11 +651,15 @@ impl Page {
                 move_rows(s, &keys)
             }
             PopKind::People => {
-                let play = s
-                    .board_rows()
-                    .map(|r| crate::board::in_play(r))
-                    .unwrap_or_default();
-                let all = crate::board::team(&play, me.as_ref());
+                let people = self.people(cx);
+                let (all, me, on) = match people {
+                    Some(p) => (p.all, p.me, p.on),
+                    None => (Vec::new(), me, "this board"),
+                };
+                let board = match on {
+                    "this board" => board,
+                    _ => on.to_owned(),
+                };
                 let mut rows: Vec<PopRow> = (all.iter())
                     .filter(|(p, _)| fits(p.as_ref().map_or("Unassigned", |p| &p.name)))
                     .map(|(p, n)| {
@@ -991,8 +995,8 @@ impl Page {
                     .child("Reading…"),
             );
         }
-        // The picked one's check at the row's left, as a menu's (the owner, 2026-11-26): a column of its own while
-        // one is picked, so the names line up.
+        // The picked one's check at the row's end, as Design's menus (the owner, 2026-12-13; it was at the left from
+        // 2026-11-26): a column of its own while one is picked, so the hints line up.
         let marks = body.rows.iter().any(|r| r.checked);
         let mut list = div()
             .id("tasks-pop-rows")
@@ -1157,17 +1161,7 @@ impl Page {
                         d.cursor_pointer().hover(|s| s.bg(theme::hover()))
                     })
                     .when(!enabled && !r.checked, |d| d.text_color(theme::faint()))
-                    .when(marks, |d| {
-                        d.child(div().flex_none().w(px(13.)).when(r.checked, |d| {
-                            d.child(
-                                icons::icon("check")
-                                    .size(px(13.))
-                                    .text_color(theme::accent()),
-                            )
-                        }))
-                    })
-                    // The check's column stands in for an empty lead.
-                    .when(!(marks && matches!(r.lead, Lead::None)), |d| d.child(lead))
+                    .child(lead)
                     .child(
                         div()
                             .flex_1()
@@ -1201,6 +1195,11 @@ impl Page {
                                     .child(n)
                             }),
                     )
+                    .when(marks, |d| {
+                        d.child(div().flex_none().w(px(13.)).when(r.checked, |d| {
+                            d.child(icons::icon("check").size(px(13.)).text_color(theme::text()))
+                        }))
+                    })
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.pop_pick(act.clone(), cx)
                     })),
