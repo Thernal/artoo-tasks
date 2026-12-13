@@ -2261,7 +2261,8 @@ impl Page {
         cx.notify();
     }
 
-    /// Under the list while issues are checked: `2 selected`, their keys, Move to ▾, and × to let them go.
+    /// Under the list while issues are checked, a small floating bar in its middle: `2 selected` (their keys in its
+    /// tooltip), Move to ▾, and × to let them go (Design round 80, B2).
     fn selection_bar(&mut self, shown: &Shown, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.selected.is_empty() || shown.slice.is_none() {
             return None;
@@ -2269,72 +2270,91 @@ impl Page {
         let (count, keys) = slices::selection_words(&self.selected);
         let open = self.pop_at(&Anchor::Selection, PopKind::MoveTo);
         let movable = self.can_move(&self.selected, cx);
+        let rule = || div().flex_none().w(px(1.)).h(px(16.)).bg(theme::border());
+        let bar = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .h(px(36.))
+            .pl(px(10.))
+            .pr(px(6.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(theme::island_border())
+            .bg(theme::panel())
+            .shadow_lg()
+            .text_size(px(12.))
+            .text_color(theme::muted())
+            .whitespace_nowrap()
+            .child(
+                div()
+                    .id("tasks-selection-count")
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        icons::icon("square-check")
+                            .size(px(14.))
+                            .text_color(theme::accent()),
+                    )
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(theme::text())
+                            .child(count),
+                    )
+                    .tip(keys),
+            )
+            .child(rule())
+            .child(
+                div()
+                    .relative()
+                    .child(
+                        look::small_button("tasks-selection-move", "")
+                            .when(open, |d| d.border_1().border_color(theme::accent()))
+                            .when(!movable, |d| d.opacity(0.5))
+                            .child("Move to")
+                            .child(
+                                icons::icon("chevron")
+                                    .size(px(12.))
+                                    .text_color(theme::muted()),
+                            )
+                            .tip(if movable {
+                                "Move them to a sprint or the Backlog"
+                            } else {
+                                "A past sprint’s issues are read only"
+                            })
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.open_selection_move(cx)
+                            })),
+                    )
+                    .children(self.pop_here(&Anchor::Selection, PopKind::MoveTo, cx)),
+            )
+            .child(rule())
+            .child(
+                div()
+                    .id("tasks-selection-clear")
+                    .size(px(20.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(4.))
+                    .hover(|s| s.bg(theme::hover()))
+                    .child(icons::icon("x").size(px(12.)).text_color(theme::muted()))
+                    .tip("Let them go")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.selected.clear();
+                        cx.notify();
+                    })),
+            );
         Some(
             div()
                 .flex_none()
                 .flex()
-                .items_center()
-                .gap(px(8.))
-                .h(px(40.))
-                .mx(px(8.))
-                .mb(px(8.))
-                .px(px(12.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(theme::island_border())
-                .bg(theme::panel())
-                .shadow_lg()
-                .text_size(px(12.))
-                .text_color(theme::muted())
-                .whitespace_nowrap()
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme::text())
-                        .child(count),
-                )
-                .child(div().min_w_0().truncate().child(keys))
-                .child(div().flex_1())
-                .child(
-                    div()
-                        .relative()
-                        .child(
-                            look::small_button("tasks-selection-move", "")
-                                .when(open, |d| d.border_1().border_color(theme::accent()))
-                                .when(!movable, |d| d.opacity(0.5))
-                                .child("Move to")
-                                .child(
-                                    icons::icon("chevron")
-                                        .size(px(12.))
-                                        .text_color(theme::muted()),
-                                )
-                                .tip(if movable {
-                                    "Move them to a sprint or the Backlog"
-                                } else {
-                                    "A past sprint’s issues are read only"
-                                })
-                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                    this.open_selection_move(cx)
-                                })),
-                        )
-                        .children(self.pop_here(&Anchor::Selection, PopKind::MoveTo, cx)),
-                )
-                .child(
-                    div()
-                        .id("tasks-selection-clear")
-                        .size(px(20.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(4.))
-                        .hover(|s| s.bg(theme::hover()))
-                        .child(icons::icon("x").size(px(12.)).text_color(theme::muted()))
-                        .tip("Let them go")
-                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.selected.clear();
-                            cx.notify();
-                        })),
-                )
+                .justify_center()
+                .pt(px(4.))
+                .pb(px(10.))
+                .child(bar)
                 .into_any_element(),
         )
     }
