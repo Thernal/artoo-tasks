@@ -1605,7 +1605,7 @@ impl Page {
                 .child(controls::empty_state(
                     "pencil",
                     "No drafts".into(),
-                    "New task's Save as draft ⌘S keeps one here, and so does your agent".into(),
+                    "New task's Save as draft keeps one here, and so does your agent".into(),
                     None,
                 ))
                 .into_any_element();

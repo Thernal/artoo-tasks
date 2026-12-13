@@ -495,6 +495,7 @@ fn install(cx: &mut App) {
             // `tasks:board` the board the store picks, a page of its own, as everything on a board.
             let on_board = arg == "board"
                 || arg == "columns"
+                || arg == "new"
                 || ["sel=", "drop=", "group="]
                     .iter()
                     .any(|p| arg.starts_with(p));
@@ -534,6 +535,10 @@ fn install(cx: &mut App) {
             }
             if arg == "boards" {
                 snap_view.update(cx, |p, cx| p.open_boards(cx));
+            }
+            // `tasks:new` New task's sheet over the board.
+            if arg == "new" {
+                snap_view.update(cx, |p, cx| p.open_sheet(None, None, cx));
             }
             // `tasks:group=epic` the board grouped by epic, `tasks:group=story` by story.
             if let Some(word) = arg.strip_prefix("group=") {
