@@ -2009,9 +2009,30 @@ impl Page {
                     ),
                     None => format!("{}: {all} {here}; its whole count is being read", e.name),
                 };
-                head.child(look::kind_mark("Epic", false))
-                    .child(self.issue_link("head", &e.key, look::key(&e.key), cx))
-                    .child(look::epic_lozenge(&e))
+                // The epic's chip, how many it holds here and how far they have got, a bar and its words (Design
+                // round 78, A3); its key in the chip's tooltip.
+                const BAR: f32 = 48.;
+                let bar = div()
+                    .flex_none()
+                    .w(px(BAR))
+                    .h(px(4.))
+                    .rounded_full()
+                    .overflow_hidden()
+                    .bg(theme::border())
+                    .child(
+                        div()
+                            .h_full()
+                            .w(px(BAR * *done as f32 / (*all).max(1) as f32))
+                            .bg(look::epic_color(&e)),
+                    );
+                head.child(look::epic_lozenge(&e))
+                    .child(count(shelf.rows.len().to_string()))
+                    .child(bar)
+                    .child(
+                        div()
+                            .text_color(theme::muted())
+                            .child(format!("{done} of {all} done")),
+                    )
                     .child(div().flex_1())
                     .child(
                         div()
@@ -2023,7 +2044,6 @@ impl Page {
                             )
                             .tip(where_else),
                     )
-                    .child(look::count_chip(format!("{done} of {all} done")))
                     .child(add(cx, e.name.clone(), Some(e.key.clone()), None))
                     .child(chevron)
             }

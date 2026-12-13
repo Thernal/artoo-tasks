@@ -495,7 +495,9 @@ fn install(cx: &mut App) {
             // `tasks:board` the board the store picks, a page of its own, as everything on a board.
             let on_board = arg == "board"
                 || arg == "columns"
-                || ["sel=", "drop="].iter().any(|p| arg.starts_with(p));
+                || ["sel=", "drop=", "group="]
+                    .iter()
+                    .any(|p| arg.starts_with(p));
             if on_board {
                 snap_view.update(cx, |p, cx| {
                     let id = p
@@ -532,6 +534,15 @@ fn install(cx: &mut App) {
             }
             if arg == "boards" {
                 snap_view.update(cx, |p, cx| p.open_boards(cx));
+            }
+            // `tasks:group=epic` the board grouped by epic, `tasks:group=story` by story.
+            if let Some(word) = arg.strip_prefix("group=") {
+                let group = match word {
+                    "epic" => keep::Group::Epic,
+                    "story" => keep::Group::Story,
+                    _ => keep::Group::State,
+                };
+                snap_view.update(cx, |p, cx| p.set_group(group, cx));
             }
             // `tasks:columns` the board in columns; `tasks:sel=<key>` that issue picked in the list.
             if arg == "columns" {
