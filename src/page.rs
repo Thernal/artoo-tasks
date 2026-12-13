@@ -211,6 +211,8 @@ pub struct Page {
     pub workflow: Option<String>,
     /// The drafts' page on screen (`tasks.drafts`), the one picked.
     pub drafts: bool,
+    /// Tasks' own page grouped by state, not by board (Group ▾ there, Design round 78, A1b).
+    pub work_by_state: bool,
     /// The board picked in the boards, the space's own page, with ↑ ↓.
     pub board_pick: Option<crate::model::BoardId>,
     pub draft_pick: Option<u64>,
@@ -302,6 +304,7 @@ impl Page {
             refused_to: None,
             workflow: None,
             drafts: false,
+            work_by_state: false,
             board_pick: None,
             draft_pick: None,
             list_lines: Lines::default(),
@@ -686,6 +689,26 @@ impl Page {
 
     /// G, or Group ▾: State, Story, Epic.
     pub fn group_menu(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        let at = at.unwrap_or_else(|| gpui::point(px(600.), px(120.)));
+        // Tasks' own page: by board or by state.
+        if self.on_work() {
+            let page = cx.entity().downgrade();
+            let items = [("Board", false), ("State", true)]
+                .into_iter()
+                .map(|(word, by_state)| {
+                    let page = page.clone();
+                    MenuItem::new(word, move |_, cx| {
+                        page.update(cx, |p, cx| {
+                            p.work_by_state = by_state;
+                            cx.notify();
+                        })
+                        .ok();
+                    })
+                    .checked(self.work_by_state == by_state)
+                })
+                .collect();
+            return self.frame.menu(at, vec![items], cx);
+        }
         let now = {
             let s = self.store.read(cx);
             s.board
@@ -704,7 +727,6 @@ impl Page {
                 .checked(g == now)
             })
             .collect();
-        let at = at.unwrap_or_else(|| gpui::point(px(600.), px(120.)));
         self.frame.menu(at, vec![items], cx);
     }
 

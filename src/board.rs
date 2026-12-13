@@ -114,7 +114,7 @@ pub enum Head {
 }
 
 /// Whether row `r` is someone's in `faces` (`NONE` Unassigned).
-fn picked(r: &Row, faces: &[String]) -> bool {
+pub(crate) fn picked(r: &Row, faces: &[String]) -> bool {
     let id = r.assignee.as_ref().map_or(NONE, |p| p.id.as_str());
     faces.iter().any(|f| f == id)
 }
@@ -433,6 +433,15 @@ pub fn team(rows: &[&Row], me: Option<&Person>) -> Vec<(Option<Person>, usize)> 
             .then(b.1.cmp(&a.1))
     });
     out
+}
+
+/// The people beside Mine · All (`Page::people`): each with how many issues, you first; your own self on the site
+/// read; the site, for its word for an issue; where they are, for the tooltip.
+pub struct People {
+    pub all: Vec<(Option<Person>, usize)>,
+    pub me: Option<Person>,
+    pub host: String,
+    pub on: &'static str,
 }
 
 /// Everything the board draws, read from the store once per drawing.
@@ -1960,7 +1969,10 @@ impl Page {
                 )
                 .child(div().flex_1())
                 .child(count(shelf.rows.len().to_string()))
-                .child(add(cx, name.clone(), None, Some(state.clone())))
+                // A new one in it on a board; Tasks' own page holds every board's.
+                .when(!self.on_work(), |d| {
+                    d.child(add(cx, name.clone(), None, Some(state.clone())))
+                })
                 .child(chevron),
             Head::Story { row, done, all } => {
                 // The story is a row of its own: a click picks it, its chevron folds it.
@@ -2142,9 +2154,10 @@ impl Page {
             facts = facts.child(div().flex_none().child(short_ago(&r.updated)));
         }
         let who = self.who_control(r, me, anchor.clone(), who_open, cx);
-        // Its state only where its group does not say it (Design round 78, A1); the row's menu and S change it.
-        let chip =
-            (shown.group != Group::State).then(|| self.state_control(r, anchor.clone(), true, cx));
+        // Its state only where its group does not say it (Design round 78, A1), its glyph before the title; it, the
+        // row's menu and S change it.
+        let ring =
+            (shown.group != Group::State).then(|| self.state_ring_control(r, anchor.clone(), cx));
         let (more_key, menu_key) = (key.clone(), key.clone());
         let more = div()
             .id(SharedString::from(format!("row-more-{}", r.key)))
@@ -2251,6 +2264,7 @@ impl Page {
                             .items_center()
                             .gap(px(8.))
                             .h(px(20.))
+                            .children(ring)
                             .child(
                                 div()
                                     .flex_1()
@@ -2261,7 +2275,6 @@ impl Page {
                                     .child(r.summary.clone()),
                             )
                             .children(glyph)
-                            .children(chip)
                             .child(more)
                             // Its person at the title's end, as Linear's list has it (Design round 78, A1).
                             .child(div().flex_none().child(who)),
@@ -2447,14 +2460,7 @@ impl Page {
         small: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let key = r.key.clone();
-        let open = self.pop_at(&anchor, PopKind::Move) || self.pop_at(&anchor, PopKind::Ask);
-        let refused = self
-            .store
-            .read(cx)
-            .refused
-            .contains_key(&(r.key.clone(), "state".into()));
-        let a = anchor.clone();
+        let (open, refused) = self.state_open(r, &anchor, cx);
         let chip = look::state_chip(
             format!("st-{}-{}", anchor.id(), r.key),
             &r.state,
@@ -2462,8 +2468,54 @@ impl Page {
             refused,
             small,
         )
-        .tip("Move  ⌥S")
-        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+        .tip("Move  ⌥S");
+        self.state_opener(r, anchor, chip, cx)
+    }
+
+    /// Issue `r`'s state as its glyph alone, before a row's title, as Design's rows (the owner, 2026-12-13: what a
+    /// chevron stood for an icon): a click opening Move to as the chip's does, its name the tooltip.
+    pub fn state_ring_control(
+        &mut self,
+        r: &Row,
+        anchor: Anchor,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (open, refused) = self.state_open(r, &anchor, cx);
+        let ring = div()
+            .id(SharedString::from(format!("st-{}-{}", anchor.id(), r.key)))
+            .flex_none()
+            .size(px(20.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(4.))
+            .cursor_pointer()
+            .hover(|s| s.bg(theme::hover()))
+            .when(open, |d| d.bg(theme::hover()))
+            .when(refused, |d| d.border_1().border_color(theme::removed()))
+            .child(look::state_mark(&r.state, 14.))
+            .tip(format!("{} · Move  ⌥S", look::display_state(&r.state.name)));
+        self.state_opener(r, anchor, ring, cx)
+    }
+
+    /// Whether issue `r`'s Move to (or what a move asks) is open at `anchor`, and whether the tracker refused its move.
+    fn state_open(&self, r: &Row, anchor: &Anchor, cx: &Context<Self>) -> (bool, bool) {
+        let open = self.pop_at(anchor, PopKind::Move) || self.pop_at(anchor, PopKind::Ask);
+        let refused = (self.store.read(cx).refused).contains_key(&(r.key.clone(), "state".into()));
+        (open, refused)
+    }
+
+    /// What opens issue `r`'s Move to at `anchor`, with the menu, what the move asks and the refusal under it.
+    fn state_opener(
+        &mut self,
+        r: &Row,
+        anchor: Anchor,
+        opener: gpui::Stateful<gpui::Div>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let key = r.key.clone();
+        let a = anchor.clone();
+        let opener = opener.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
             cx.stop_propagation();
             this.pick_row(&key, cx);
             this.open_pop(PopKind::Move, a.clone(), &key, cx);
@@ -2477,7 +2529,7 @@ impl Page {
         div()
             .relative()
             .flex_none()
-            .child(chip)
+            .child(opener)
             .children(pops)
             .into_any_element()
     }
@@ -2884,11 +2936,24 @@ impl Page {
         if let Some(p) = &r.priority {
             meta = meta.child(look::priority_fact(&r.key, p));
         }
-        // A card says its key, priority and what blocks it, as the design's cards do: no counts (the owner,
-        // 2026-11-26: no comment count on the cards).
+        // A card says its key, priority and what blocks it; its sub-tasks and comments counted at its end, before the
+        // face, as Design's cards (the owner, 2026-12-13; none from 2026-11-26).
         if let Some(b) = r.blocked_by.first() {
             meta = meta.child(look::blocked_fact(&r.key, b));
         }
+        let counts = (r.subtasks.1 > 0 || r.comments > 0).then(|| {
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .when(r.subtasks.1 > 0, |d| {
+                    d.child(look::subtasks_fact(&r.key, r.subtasks.0, r.subtasks.1))
+                })
+                .when(r.comments > 0, |d| {
+                    d.child(look::comments_fact(&r.key, r.comments))
+                })
+        });
         let meta = div()
             .flex()
             .items_center()
@@ -2896,6 +2961,7 @@ impl Page {
             .text_size(px(12.))
             .text_color(theme::muted())
             .child(meta)
+            .children(counts)
             .child(
                 div()
                     .id(SharedString::from(format!("face-{}", r.key)))
@@ -3410,17 +3476,42 @@ impl Page {
             .into_any_element()
     }
 
+    /// The people of the page shown, by how many issues: the board's, or on Tasks' own page the open work's on every
+    /// board (Design round 78, A1b, as the owner had it 2026-12-13); `None` until they are read.
+    pub fn people(&self, cx: &App) -> Option<People> {
+        let s = self.store.read(cx);
+        if self.on_work() {
+            let rows = s.work.get(self.project())?.done()?;
+            let host = (s.sites_in(self.project()).first()).map(|x| x.key().to_owned())?;
+            let me = s.me.get(&host).cloned();
+            let play: Vec<&Row> = (rows.iter())
+                .map(|(_, r)| r)
+                .filter(|r| r.kind != "Epic")
+                .collect();
+            return Some(People {
+                all: team(&play, me.as_ref()),
+                me,
+                host,
+                on: "every board",
+            });
+        }
+        let board = s.picked()?;
+        let me = s.me.get(&board.site).cloned();
+        Some(People {
+            all: team(&in_play(s.board_rows()?), me.as_ref()),
+            me,
+            host: board.site.clone(),
+            on: "this board",
+        })
+    }
+
     /// The people beside Mine · All: you and the board's people by how many issues, five fitting, past five you and
     /// three more and `+N` holding everyone; a face picks that person's issues, several add up.
     pub fn faces(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let People { all, me, host, on } = self.people(cx)?;
         let s = self.store.read(cx);
-        let board = s.picked()?.clone();
-        let rows = s.board_rows()?;
-        let me = s.me.get(&board.site).cloned();
-        let play = in_play(rows);
-        let all = team(&play, me.as_ref());
         let picked: HashSet<String> = s.faces.iter().cloned().collect();
-        let unit = item_word(&board.site);
+        let unit = item_word(&host);
         let id_of = |p: &Option<Person>| p.as_ref().map_or(NONE.to_owned(), |p| p.id.clone());
         let many = all.len() > 5;
         let mut row: Vec<&(Option<Person>, usize)> = Vec::new();
@@ -3544,7 +3635,7 @@ impl Page {
                                 .child(hidden.to_string()),
                         )
                     })
-                    .tip(format!("Everyone on this board · {}", all.len()))
+                    .tip(format!("Everyone on {on} · {}", all.len()))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.open_pop(PopKind::People, Anchor::Faces, "", cx)
                     }))

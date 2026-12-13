@@ -23,6 +23,39 @@ fn home<'a>(boards: &'a [Board], host: &str, r: &Row) -> Option<&'a Board> {
     })
 }
 
+/// The rows kept, grouped by their state's kind across the boards — To do, In progress, then Done — each kind's rows
+/// in the order read; a kind with none is left out.
+pub fn by_state(rows: &[(String, Row)]) -> Vec<Shelf> {
+    [
+        ("new", "To do"),
+        ("indeterminate", "In progress"),
+        ("done", "Done"),
+    ]
+    .into_iter()
+    .filter_map(|(category, name)| {
+        let on: Vec<Row> = (rows.iter())
+            .filter(|(_, r)| match category {
+                "new" => !matches!(r.state.category.as_str(), "indeterminate" | "done"),
+                c => r.state.category == c,
+            })
+            .map(|(_, r)| r.clone())
+            .collect();
+        (!on.is_empty()).then(|| Shelf {
+            id: format!("work-state-{category}"),
+            head: Head::State {
+                name: name.to_owned(),
+                state: crate::model::State {
+                    name: name.to_owned(),
+                    category: category.to_owned(),
+                    ..Default::default()
+                },
+            },
+            rows: on,
+        })
+    })
+    .collect()
+}
+
 /// The rows kept, grouped by the board each is on, in the boards' order; a board with none of them is left out.
 pub fn shelves(boards: &[Board], rows: &[(String, Row)]) -> Vec<Shelf> {
     (boards.iter())
@@ -67,8 +100,13 @@ impl Page {
         };
         let rows = s.work.get(project)?.done()?;
         let words = self.frame.filter(cx);
+        // Mine · All, the faces picked and the filter's words, as on a board.
         let kept: Vec<(String, Row)> = (rows.iter())
-            .filter(|(h, r)| (!s.mine || yours(s, h, r)) && (words.is_empty() || r.matches(&words)))
+            .filter(|(h, r)| {
+                (!s.mine || yours(s, h, r))
+                    && (s.faces.is_empty() || crate::board::picked(r, &s.faces))
+                    && (words.is_empty() || r.matches(&words))
+            })
             .cloned()
             .collect();
         let host = (s.sites_in(project).first()).map_or_else(String::new, |x| x.key().to_owned());
@@ -81,11 +119,18 @@ impl Page {
             empty: None,
             board_name: "Tasks".into(),
             info: Default::default(),
-            shelves: shelves(&boards, &kept),
+            shelves: match self.work_by_state {
+                true => by_state(&kept),
+                false => shelves(&boards, &kept),
+            },
             count: kept.len(),
             all: kept.into_iter().map(|(_, r)| r).collect(),
-            // Grouped by board: neither by state nor by epic, so a row says both (Design round 78, A1).
-            group: Group::Story,
+            // Grouped by board: neither by state nor by epic, so a row says both (Design round 78, A1); by state, its
+            // group says it.
+            group: match self.work_by_state {
+                true => Group::State,
+                false => Group::Story,
+            },
             columns: false,
             subtasks: 0,
             people_picked: Vec::new(),
@@ -239,5 +284,37 @@ mod tests {
             ("kZ3".to_owned(), vec!["#31".to_owned()]),
         ];
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn by_state_the_work_is_to_do_then_in_progress_across_the_boards() {
+        let at = |key: &str, category: &str| {
+            let mut r = row(key, "PAY");
+            r.state.category = category.into();
+            ("acme.atlassian.net".to_owned(), r)
+        };
+        let rows = vec![
+            at("PAY-1", "indeterminate"),
+            at("LED-2", "new"),
+            at("PAY-3", ""),
+            at("LED-4", "indeterminate"),
+        ];
+        let got: Vec<(String, Vec<String>)> = by_state(&rows)
+            .into_iter()
+            .map(|s| {
+                let Head::State { name, .. } = s.head else {
+                    panic!("a state's head")
+                };
+                (name, s.rows.into_iter().map(|r| r.key).collect())
+            })
+            .collect();
+        let keys = |k: &[&str]| k.iter().map(|k| (*k).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            got,
+            vec![
+                ("To do".to_owned(), keys(&["LED-2", "PAY-3"])),
+                ("In progress".to_owned(), keys(&["PAY-1", "LED-4"])),
+            ]
+        );
     }
 }

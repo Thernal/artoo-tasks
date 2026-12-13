@@ -7,7 +7,9 @@ use crate::look;
 use crate::model;
 use crate::page::Page;
 use artoo_plugin_sdk::core::route::Route;
-use artoo_plugin_sdk::gpui::{self, App, Entity, IntoElement, Stateful, div, prelude::*};
+use artoo_plugin_sdk::gpui::{
+    self, App, Entity, FontWeight, IntoElement, Stateful, div, prelude::*,
+};
 use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::{controls, fresh, icons, px, theme};
 use artoo_plugin_sdk::shell::bar::BarAction;
@@ -268,8 +270,8 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     Some(parts)
 }
 
-/// Tasks' own page's bar (Design round 78, A1b): Mine · All with their counts, the filter, the boards, New task —
-/// off when the token reads no board (B4).
+/// Tasks' own page's bar (Design round 78, A1b): Mine · All with their counts and the faces, the filter, Group ▾, the
+/// boards, New task — off when the token reads no board (B4).
 fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
     let p = page.read(cx);
     let boardless = matches!(
@@ -306,13 +308,40 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
         .child(look::board_glyph(14.))
         .tip("All boards")
         .on_click(move |_, _, cx| b1.update(cx, |p, cx| p.open_boards(cx)));
+    let faces = page.update(cx, |p, cx| p.faces(cx));
+    let view = div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .child(tabs)
+        .children(faces)
+        .into_any_element();
+    let by_state = page.read(cx).work_by_state;
+    let g = page.clone();
+    let group = look::small_button("tasks-group", "")
+        .h(px(28.))
+        .child("Group:")
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme::text())
+                .child(if by_state { "State" } else { "Board" }),
+        )
+        .child(
+            icons::icon("chevron")
+                .size(px(12.))
+                .text_color(theme::muted()),
+        )
+        .tip("Group by board or state  G")
+        .on_click(move |e, _, cx| g.update(cx, |p, cx| p.group_menu(Some(e.position()), cx)));
     let mut parts = BarParts {
         path: Some(path(Vec::new(), "Tasks", None)),
-        view: Some(tabs.into_any_element()),
+        view: Some(view),
         filter: Some("Filter issues"),
         filter_on_keys: true,
         ..Default::default()
     };
+    parts.actions.push(BarAction::new("tasks-group", group));
     parts.actions.push(
         BarAction::new("tasks-boards", boards)
             .folds(MenuItem::new("All boards", move |_, cx| {
