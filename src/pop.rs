@@ -99,6 +99,10 @@ pub struct PopRow {
     pub head: Option<String>,
     /// A second line under its text, faint: `78 issues · 12d over`.
     pub under: Option<String>,
+    /// A second line of facts, a glyph and a number each, in `under`'s place: a sprint's (Design round 80, A1).
+    pub facts: Vec<slices::Fact>,
+    /// Your issues in it, at the facts' end: your name (for the face) and how many.
+    pub yours: Option<(String, usize)>,
     /// Its tooltip: where its key is said.
     pub tip: Option<String>,
     pub act: Act,
@@ -116,6 +120,8 @@ impl PopRow {
             rule: false,
             head: None,
             under: None,
+            facts: Vec::new(),
+            yours: None,
             tip: None,
             act,
         }
@@ -1076,6 +1082,47 @@ impl Page {
                     .child(self.issue_link("pop", &e.key, look::key(&e.key), cx))
                     .child(look::epic_lozenge(&self.store.read(cx).epic(e)))
                     .into_any_element(),
+                _ if !r.facts.is_empty() || r.yours.is_some() => div()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(div().truncate().child(r.text.clone()))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .text_size(px(11.))
+                            .text_color(theme::faint())
+                            .children(r.facts.iter().map(|f| {
+                                match f {
+                                    slices::Fact::Glyph(glyph, words, warn) => div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(4.))
+                                        .when(*warn, |d| d.text_color(theme::warning()))
+                                        .child(icons::icon(glyph).size(px(12.)).text_color(
+                                            if *warn {
+                                                theme::warning()
+                                            } else {
+                                                theme::faint()
+                                            },
+                                        ))
+                                        .child(words.clone()),
+                                    slices::Fact::Words(words) => div().child(words.clone()),
+                                }
+                            }))
+                            .children(r.yours.clone().map(|(name, n)| {
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .child(look::face(&name, true, 12.))
+                                    .child(n.to_string())
+                            })),
+                    )
+                    .into_any_element(),
                 _ if r.under.is_some() => div()
                     .min_w_0()
                     .flex()
@@ -1090,7 +1137,7 @@ impl Page {
                     .into_any_element(),
                 _ => div().truncate().child(r.text.clone()).into_any_element(),
             };
-            let two = r.under.is_some();
+            let two = r.under.is_some() || !r.facts.is_empty() || r.yours.is_some();
             let tip = r.tip.clone();
             let enabled = !matches!(act, Act::Nothing);
             list = list.child(
@@ -1764,9 +1811,10 @@ fn move_rows(s: &Store, keys: &[String]) -> Body {
                 let Some(sprint) = info.sprints.iter().find(|s| s.id == *id) else {
                     continue;
                 };
-                let count = (counts.and_then(|c| c.reads.get(&t.slice))).and_then(|r| r.count);
-                let mut r = PopRow::new(Lead::None, sprint.name.clone(), act);
-                r.under = Some(slices::sprint_words(sprint, count, unit, now));
+                let read = counts.and_then(|c| c.reads.get(&t.slice));
+                let mut r = PopRow::new(Lead::Icon("flag"), sprint.name.clone(), act);
+                r.facts = slices::sprint_facts(sprint, read.and_then(|r| r.count), now);
+                r.yours = yours(s, read.and_then(|r| r.mine));
                 r.tip = slices::sprint_dates(sprint);
                 r
             }
@@ -1776,7 +1824,7 @@ fn move_rows(s: &Store, keys: &[String]) -> Body {
                 r.tip = Some("The Backlog, first in its rank".into());
                 r
             }
-            _ => PopRow::new(Lead::Icon("list"), "Backlog", act),
+            _ => PopRow::new(Lead::Icon("archive"), "Backlog", act),
         };
         r.checked = t.here;
         out.push(r);
@@ -1822,13 +1870,9 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
     let sprint_row = |sprint: &model::Sprint| {
         let slice = SliceId::Sprint(sprint.id);
         let read = sl.reads.get(&slice);
-        let mut r = PopRow::new(Lead::None, sprint.name.clone(), Act::Nothing);
-        r.under = Some(slices::sprint_words(
-            sprint,
-            read.and_then(|r| r.count),
-            unit,
-            now,
-        ));
+        let mut r = PopRow::new(Lead::Icon("flag"), sprint.name.clone(), Act::Nothing);
+        r.facts = slices::sprint_facts(sprint, read.and_then(|r| r.count), now);
+        r.yours = yours(s, read.and_then(|r| r.mine));
         r.tip = slices::sprint_dates(sprint);
         r.checked = view == Some(&slice);
         r.act = Act::Slice(slice);
@@ -1846,17 +1890,27 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
         r.checked = view == Some(&SliceId::All);
         rows.push(r);
     }
-    for (state, title) in [("active", "Active"), ("future", "Future")] {
+    // Active · 2 when more than one runs, then Next (Design round 80, A2).
+    for (state, title) in [("active", "Active"), ("future", "Next")] {
         let mut first = true;
+        let many = (info.sprints.iter()).filter(|x| x.state == state).count();
+        let title = match (state, many) {
+            ("active", 2..) => format!("{title} · {many}"),
+            _ => title.to_owned(),
+        };
         for sprint in (info.sprints.iter()).filter(|x| x.state == state && fits(&x.name)) {
             let mut r = sprint_row(sprint);
-            r.head = first.then(|| title.to_owned());
+            r.head = first.then(|| title.clone());
             first = false;
             rows.push(r);
         }
     }
     if !finding {
-        let mut r = PopRow::new(Lead::Icon("list"), "Backlog", Act::Slice(SliceId::Backlog));
+        let mut r = PopRow::new(
+            Lead::Icon("archive"),
+            "Backlog",
+            Act::Slice(SliceId::Backlog),
+        );
         r.hint = (sl.reads.get(&SliceId::Backlog))
             .and_then(|r| r.count)
             .map(|n| plural(n, unit));
@@ -1894,6 +1948,13 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
         reading: false,
         link: None,
     }
+}
+
+/// Your issues in a sprint, for its row's facts: your name and how many, when there are any.
+fn yours(s: &Store, mine: Option<usize>) -> Option<(String, usize)> {
+    let host = &s.board.as_ref()?.0;
+    let me = s.me.get(host)?;
+    mine.filter(|n| *n > 0).map(|n| (me.name.clone(), n))
 }
 
 /// A menu item running `run`.

@@ -502,6 +502,8 @@ impl Page {
             rule: false,
             head: None,
             under: None,
+            facts: Vec::new(),
+            yours: None,
             tip: None,
             act: Act::Sheet(id.to_owned(), value, words),
         };
