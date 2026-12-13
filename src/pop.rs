@@ -11,8 +11,7 @@ use crate::trackers::SiteExt;
 use artoo_plugin_sdk::core::textedit::TextEdit;
 use artoo_plugin_sdk::gpui;
 use artoo_plugin_sdk::gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, Hsla, KeyDownEvent, SharedString, div,
-    prelude::*,
+    AnyElement, ClickEvent, Context, Div, FontWeight, KeyDownEvent, SharedString, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::{icons, input, px, theme};
@@ -23,7 +22,8 @@ use artoo_plugin_sdk::shell::{Toast, Typed};
 #[derive(Clone)]
 pub enum Lead {
     None,
-    Dot(Hsla),
+    /// A state's glyph, as the board's rows draw it (Design round 79, A1).
+    State(model::State),
     Face(String, bool),
     NoOne,
     Kind(String),
@@ -453,7 +453,7 @@ impl Page {
                     for m in moves.iter().filter(|m| m.to.id != current) {
                         n += 1;
                         let mut r = PopRow::new(
-                            Lead::Dot(look::state_color(&m.to)),
+                            Lead::State(m.to.clone()),
                             look::display_state(&m.to.name),
                             Act::Move(m.clone()),
                         );
@@ -468,7 +468,7 @@ impl Page {
                     }
                     if let Some(r) = &row {
                         let mut cur = PopRow::new(
-                            Lead::Dot(look::state_color(&r.state)),
+                            Lead::State(r.state.clone()),
                             look::display_state(&r.state.name),
                             Act::Nothing,
                         );
@@ -974,11 +974,12 @@ impl Page {
             let act = r.act.clone();
             let lead: AnyElement = match &r.lead {
                 Lead::None => div().w(px(14.)).into_any_element(),
-                Lead::Dot(c) => div()
-                    .size(px(8.))
-                    .mx(px(3.))
-                    .rounded_full()
-                    .bg(*c)
+                Lead::State(state) => div()
+                    .flex_none()
+                    .w(px(14.))
+                    .flex()
+                    .justify_center()
+                    .child(look::state_mark(state, 13.))
                     .into_any_element(),
                 Lead::Face(name, me) => look::face(name, *me, 16.).into_any_element(),
                 Lead::NoOne => div()
