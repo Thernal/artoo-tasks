@@ -1151,9 +1151,48 @@ impl Page {
             .text_color(theme::muted())
             .whitespace_nowrap();
         let line = || div().flex().items_center().gap(px(8.)).min_w_0();
+        // The sprint shown alone: its name, its dates, how long is left and how far it is, its goal on a line of its
+        // own under them (Design round 80, A3).
         let Some(folded) = fold else {
+            let span = (sprint.end.as_deref()).map(|end| span_words(sprint.start.as_deref(), end));
+            let goal = sprint.goal.trim().to_owned();
             return head
-                .child(line().children(when).child(div().flex_1()).child(how_far))
+                .child(
+                    line()
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(theme::text())
+                                .child(sprint.name.clone()),
+                        )
+                        .children(span.map(|span| div().flex_none().child(span)))
+                        .children(when)
+                        .child(div().flex_1())
+                        .child(how_far),
+                )
+                .when(!goal.is_empty(), |head| {
+                    head.child(
+                        line()
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(10.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(theme::faint())
+                                    .child("GOAL"),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_color(theme::muted())
+                                    .child(goal),
+                            ),
+                    )
+                })
                 .into_any_element();
         };
         let fold_id = part_id(id);
