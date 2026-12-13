@@ -1077,7 +1077,15 @@ impl Page {
             .cursor_pointer()
             .hover(|s| s.bg(theme::hover()))
             .when(open, |d| d.bg(theme::hover()))
-            .child(icons::icon("flag").size(px(14.)).text_color(theme::muted()))
+            // The Backlog's glyph is the archive's, as its row in the menu (Design round 80, A5).
+            .child(
+                icons::icon(match slice.id {
+                    SliceId::Backlog => "archive",
+                    _ => "flag",
+                })
+                .size(px(14.))
+                .text_color(theme::muted()),
+            )
             .child(
                 div()
                     .max_w(px(280.))
