@@ -10,10 +10,10 @@ use artoo_plugin_sdk::gpui::{
     self, AnyElement, Context, FontWeight, SharedString, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::hover::Hover;
-use artoo_plugin_sdk::kit::{controls, motion, px, theme};
+use artoo_plugin_sdk::kit::{motion, px, theme};
 
-/// The card's width, as the design system's cards are drawn in the middle of a page.
-const WIDTH: f32 = 480.;
+/// The column's width, its words and its two groups (Design round 81, A1 and A2).
+const WIDTH: f32 = 520.;
 
 /// The mark set as a form opens or closes in the card.
 const MOVING: &str = "connect-form";
@@ -43,21 +43,23 @@ fn capital(word: &str) -> String {
         .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
 }
 
-/// A row of the card: a mark, its name and what it is, and its button.
+/// A row of a group: a mark, its name and what it is, and its button; a hairline over it after the first.
 fn row(
     id: SharedString,
     mark: AnyElement,
     name: String,
     about: String,
     end: Option<AnyElement>,
+    first: bool,
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
         .items_center()
         .gap(px(12.))
-        .px(px(16.))
-        .py(px(10.))
+        .px(px(14.))
+        .py(px(9.))
+        .when(!first, |d| d.border_t_1().border_color(theme::border()))
         .child(mark)
         .child(
             div()
@@ -68,7 +70,6 @@ fn row(
                 .child(
                     div()
                         .text_size(px(13.))
-                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(theme::text())
                         .truncate()
                         .child(name),
@@ -84,15 +85,26 @@ fn row(
         .children(end)
 }
 
-/// A group's heading in the card: `YOUR ACCOUNTS`, `ADD AN ACCOUNT`; ruled above when a group is over it.
-fn heading(text: &str, ruled: bool) -> gpui::Div {
+/// A group of the column, framed, its name heading it: `Your accounts`, `Add an account` (Design round 81, A2).
+fn group(text: &str) -> gpui::Div {
     div()
-        .px(px(16.))
-        .pt(px(14.))
-        .when(ruled, |d| {
-            d.border_t_1().border_color(theme::island_border())
-        })
-        .child(controls::rows_heading(text))
+        .w_full()
+        .flex()
+        .flex_col()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(theme::island_border())
+        .bg(theme::panel())
+        .overflow_hidden()
+        .child(
+            div()
+                .px(px(14.))
+                .pt(px(10.))
+                .pb(px(4.))
+                .text_size(px(12.))
+                .text_color(theme::muted())
+                .child(text.to_owned()),
+        )
 }
 
 impl Page {
@@ -118,23 +130,10 @@ impl Page {
         };
         // While an account is being added, the card is its form alone, so Connect stays in sight.
         let kept = self.store.read(cx).sites_not_in(project);
-        let ruled = !kept.is_empty() && opened.is_none();
-        let mut card = div()
-            .w(px(WIDTH))
-            .max_w_full()
-            .flex()
-            .flex_col()
-            .rounded(px(12.))
-            .border_1()
-            .border_color(theme::island_border())
-            .bg(theme::panel())
-            .overflow_hidden();
+        let mut card = div().w_full().flex().flex_col().gap(px(16.));
         if !kept.is_empty() {
-            let mut yours = div()
-                .flex()
-                .flex_col()
-                .child(heading("Your accounts", false));
-            for site in kept {
+            let mut yours = group("Your accounts");
+            for (n, site) in kept.into_iter().enumerate() {
                 let host = site.key().to_owned();
                 let kind = trackers::kind(&site.kind);
                 // Jira Cloud's user is an email, said; another kind's (Trello's API key) is not.
@@ -165,22 +164,23 @@ impl Page {
                     site.named(),
                     about,
                     Some(end),
+                    n == 0,
                 ));
             }
             let yours = yours.into_any_element();
             card = card.children(fold(self, "connect-yours".into(), opened.is_none(), yours));
         }
-        card = card.child(heading("Add an account", ruled));
+        let mut adds = group("Add an account");
         let mut form = form;
         // Jira first, as the most asked for; the others as they claim hosts.
         let mut kinds = trackers::kinds();
         kinds.sort_by_key(|k| k.id != trackers::JIRA);
-        for kind in kinds {
+        for (n, kind) in kinds.into_iter().enumerate() {
             let open = opened.as_deref() == Some(kind.id.as_str());
             let end = (!open).then(|| {
                 let (accounts, id, project) =
                     (accounts.clone(), kind.id.clone(), project.to_owned());
-                crate::look::small_button(format!("tasks-add-{}", kind.id), "Connect")
+                crate::look::small_button(format!("tasks-add-{}", kind.id), "Add…")
                     .h(px(28.))
                     .on_click(move |_, _, cx| {
                         if let Some(a) = &accounts {
@@ -195,15 +195,17 @@ impl Page {
                 kind.name.clone(),
                 asks(&kind),
                 end,
+                n == 0 || opened.is_some(),
             )
             .into_any_element();
             // Another kind folds away while one's form is open.
             let shown = opened.is_none() || open;
-            card = card.children(fold(self, format!("connect-kind-{}", kind.id), shown, line));
+            adds = adds.children(fold(self, format!("connect-kind-{}", kind.id), shown, line));
             if open && let Some(form) = form.take() {
-                card = card.children(fold(self, format!("connect-form-{}", kind.id), true, form));
+                adds = adds.children(fold(self, format!("connect-form-{}", kind.id), true, form));
             }
         }
+        card = card.child(adds);
         let back = more.then(|| {
             div().pt(px(4.)).child(
                 crate::look::small_button("tasks-connect-back", "Back to the boards")
@@ -223,27 +225,34 @@ impl Page {
                     .items_center()
                     .px(px(24.))
                     .py(px(40.))
-                    .gap(px(10.))
+                    // A column of its own, its words left as a page's (Design round 81, A2).
                     .child(
                         div()
-                            .text_size(px(16.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme::text())
-                            .child("Connect a tracker"),
-                    )
-                    .child(
-                        div()
-                            .max_w(px(WIDTH))
-                            .text_center()
-                            .text_size(px(13.))
-                            .text_color(theme::muted())
+                            .w(px(WIDTH))
+                            .max_w_full()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
                             .child(
-                                "Its boards and issues show here, beside the code and the merge \
-                                 requests that do them. An account is kept once, for every project.",
-                            ),
-                    )
-                    .child(div().pt(px(10.)).child(card))
-                    .children(back),
+                                div()
+                                    .text_size(px(16.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(theme::text())
+                                    .child("Connect a tracker"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .text_color(theme::muted())
+                                    .child(
+                                        "Its boards and issues show here, beside the code and the merge \
+                                         requests that touch them. An account is kept once, for every \
+                                         project.",
+                                    ),
+                            )
+                            .child(div().pt(px(14.)).child(card))
+                            .children(back),
+                    ),
             )
             .into_any_element()
     }
