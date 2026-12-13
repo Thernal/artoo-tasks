@@ -194,11 +194,15 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
             on_slot.update(cx, |p, cx| p.slot_clicked(action, cx))
         })
     });
+    // The sprint shown a pill after Mine · All (Design round 80, A1).
+    let lead = page.update(cx, |p, cx| p.bar_lead(cx));
+    let group = page.update(cx, |p, cx| p.bar_group(cx));
     let view = div()
         .flex()
         .items_center()
         .gap(px(10.))
         .child(tabs)
+        .children(lead)
         .children(faces)
         .into_any_element();
     let (v1, v2, v3) = (page.clone(), page.clone(), page.clone());
@@ -234,6 +238,10 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     // How current the board is, at the bar's right as the requests' list has it (the owner, 2026-11-26).
     if let Some(slot) = slot {
         parts.actions.push(BarAction::new("tasks-fresh", slot));
+    }
+    // Group ▾ before List · Board, as Linear's bar has it (Design round 80, A1).
+    if let Some(group) = group {
+        parts.actions.push(BarAction::new("tasks-group", group));
     }
     parts.actions.push(
         BarAction::new("tasks-layout", layout)

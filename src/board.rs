@@ -315,15 +315,15 @@ pub fn span_words(start: Option<&str>, end: &str) -> String {
     }
 }
 
-/// What leads the facts line: the slice shown as the sprint picker, or the board's own name (a board without
-/// sprints: no picker, no count, not its kind).
+/// What leads the bar after Mine · All: the slice shown as the sprint picker, or the board's own name (a board without
+/// sprints: No sprints in the picker's place).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Lead {
     Picker(String),
     Board(String),
 }
 
-/// What leads the facts line of board `board` as `info` lists it, its slice shown named `slice` when it is read by
+/// What leads the bar of board `board` as `info` lists it, its slice shown named `slice` when it is read by
 /// slice.
 pub fn lead_words(board: &str, info: &BoardInfo, slice: Option<&str>) -> Lead {
     match slice {
@@ -794,8 +794,83 @@ impl Page {
         self.moved(&format!("shelf-{id}"), cx);
     }
 
-    /// The board's line of facts: its sprint and when it ends, how many issues; the people picked; Group ▾.
-    fn facts_line(&mut self, shown: &Shown, cx: &mut Context<Self>) -> Div {
+    /// The sprint shown as the bar's pill, Linear's (Design round 80, A1); a board with no sprints says so in its place
+    /// (C2). `None` for a board that is no sprints' (Trello's).
+    /// The bar is drawn while the window is: what it shows is read from the store alone, never through the frame.
+    pub fn bar_lead(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (slice, info) = self.bar_slice(cx)?;
+        let board = self.store.read(cx).picked()?.name.clone();
+        let name = slice.as_ref().map(|sl| sl.name.clone());
+        match (lead_words(&board, &info, name.as_deref()), slice) {
+            (Lead::Picker(_), Some(slice)) => Some(self.sprint_picker(&slice, cx)),
+            (Lead::Board(board), _) if info.sprintless => Some(
+                div()
+                    .id("tasks-no-sprints")
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .h(px(28.))
+                    .px(px(10.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(theme::border())
+                    .text_size(px(13.))
+                    .text_color(theme::muted())
+                    .child(icons::icon("flag").size(px(14.)).text_color(theme::faint()))
+                    .child("No sprints")
+                    .tip(format!(
+                        "{board} has no sprint: its issues as the tracker lists them"
+                    ))
+                    .into_any_element(),
+            ),
+            _ => None,
+        }
+    }
+
+    /// Group ▾ in the bar (Design round 80, A1), or the Backlog's Epic ▾ where Group stands.
+    pub fn bar_group(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (slice, info) = self.bar_slice(cx)?;
+        if let Some(epic) = self.backlog_epic(slice.as_ref(), &info, cx) {
+            return Some(epic);
+        }
+        let s = self.store.read(cx);
+        let group = s.kept.view(&s.picked()?.key()).group;
+        Some(
+            look::small_button("tasks-group", "")
+                .h(px(28.))
+                .child("Group:")
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme::text())
+                        .child(group.word()),
+                )
+                .child(
+                    icons::icon("chevron")
+                        .size(px(12.))
+                        .text_color(theme::muted()),
+                )
+                .tip("Group by state, story or epic  G")
+                .on_click(cx.listener(|this, e: &ClickEvent, _, cx| {
+                    this.group_menu(Some(e.position()), cx)
+                }))
+                .into_any_element(),
+        )
+    }
+
+    /// The slice shown of the board picked and the board's facts, as the store has them.
+    fn bar_slice(&self, cx: &App) -> Option<(Option<SliceShown>, BoardInfo)> {
+        let s = self.store.read(cx);
+        s.picked()?;
+        let info = s.board_info().cloned().unwrap_or_default();
+        let slice = s.board_slices().and_then(|sl| slice_shown(sl, &info));
+        Some((slice, info))
+    }
+
+    /// The board's line of facts under the bar, when it has one: how far the slice is read, the count when the filters
+    /// keep none, the people picked. Its sprint and Group ▾ are the bar's (Design round 80, A1).
+    fn facts_line(&mut self, shown: &Shown) -> Option<Div> {
         let line = div()
             .flex_none()
             .flex()
@@ -808,19 +883,8 @@ impl Page {
             .text_size(px(12.))
             .text_color(theme::muted())
             .whitespace_nowrap();
-        let slice_name = shown.slice.as_ref().map(|sl| sl.name.as_str());
-        let mut line = match (
-            lead_words(&shown.board_name, &shown.info, slice_name),
-            &shown.slice,
-        ) {
-            (Lead::Picker(_), Some(slice)) => line.child(self.sprint_picker(slice, cx)),
-            (Lead::Picker(name) | Lead::Board(name), _) => line.child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme::text())
-                    .child(name),
-            ),
-        };
+        let mut line = line;
+        let mut said = false;
         let unit = item_word(&shown.host);
         let all = shown.all.iter().filter(|r| r.parent.is_none()).count();
         let nothing = shown.count == 0 && all > 0;
@@ -842,6 +906,7 @@ impl Page {
                     ))
                     .tip(tip),
             );
+            said = true;
         }
         if !shown.people_picked.is_empty() {
             let names: Vec<String> = (shown.people_picked.iter())
@@ -863,37 +928,16 @@ impl Page {
                 format!("{} people", names.len())
             };
             line = line
-                .child(sep())
+                .when(said, |l| l.child(sep()))
                 .child(div().id("tasks-picked").child(words).tip(names.join(", ")));
+            said = true;
         }
         if nothing {
-            return line.child(div().flex_1()).child(shown.host.clone());
+            return Some(line.child(div().flex_1()).child(shown.host.clone()));
         }
-        let group = shown.group;
-        let line = line.children(self.read_words(shown));
-        // The Backlog is in the tracker's rank, ungrouped: its epic filter stands where Group does.
-        if let Some(epic) = self.backlog_epic(shown, cx) {
-            return line.child(div().flex_1()).child(epic);
-        }
-        line.child(div().flex_1()).child(
-            look::small_button("tasks-group", "")
-                .child("Group:")
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme::text())
-                        .child(group.word()),
-                )
-                .child(
-                    icons::icon("chevron")
-                        .size(px(12.))
-                        .text_color(theme::muted()),
-                )
-                .tip("Group by state, story or epic  G")
-                .on_click(cx.listener(|this, e: &ClickEvent, _, cx| {
-                    this.group_menu(Some(e.position()), cx)
-                })),
-        )
+        let read = self.read_words(shown);
+        said |= read.is_some();
+        said.then(|| line.children(read))
     }
 
     /// How far the slice shown is read: `Reading 31 of 78 issues…`, then `Read 78 of 78` a moment.
@@ -926,14 +970,19 @@ impl Page {
     }
 
     /// The Backlog's epic filter, asked of the tracker: `Epic: All ▾`.
-    fn backlog_epic(&mut self, shown: &Shown, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if shown.slice.as_ref()?.id != SliceId::Backlog {
+    fn backlog_epic(
+        &mut self,
+        slice: Option<&SliceShown>,
+        info: &BoardInfo,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if slice?.id != SliceId::Backlog {
             return None;
         }
         let s = self.store.read(cx);
         let picked = s.board_slices().and_then(|sl| sl.filter.epic.clone());
         let name = match &picked {
-            Some(key) => (shown.info.epics.iter())
+            Some(key) => (info.epics.iter())
                 .find(|e| &e.key == key)
                 .map_or(key.clone(), |e| e.name.clone()),
             None => "All".into(),
@@ -1009,25 +1058,28 @@ impl Page {
     /// The facts line's sprint picker: the slice shown and ▾, its menu the board's slices.
     fn sprint_picker(&mut self, slice: &SliceShown, cx: &mut Context<Self>) -> AnyElement {
         let open = self.pop_at(&Anchor::Picker, PopKind::Sprints);
+        // A pill in the bar, its flag before its name (Design round 80, A1).
         div()
             .id("tasks-picker")
             .relative()
             .flex()
             .items_center()
-            .gap(px(4.))
-            .h(px(24.))
+            .gap(px(6.))
+            .h(px(28.))
             .min_w_0()
-            .px(px(8.))
-            .ml(px(-8.))
-            .rounded(px(5.))
+            .px(px(10.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(theme::border())
+            .text_size(px(13.))
             .cursor_pointer()
             .hover(|s| s.bg(theme::hover()))
             .when(open, |d| d.bg(theme::hover()))
+            .child(icons::icon("flag").size(px(14.)).text_color(theme::muted()))
             .child(
                 div()
-                    .max_w(px(320.))
+                    .max_w(px(280.))
                     .truncate()
-                    .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme::text())
                     .child(slice.name.clone()),
             )
@@ -1267,16 +1319,16 @@ impl Page {
         let banner = self.slice_banner(&shown, cx);
         let unreached = self.unreached_band(&shown, cx);
         if let Some(empty) = shown.empty.clone() {
-            let facts = self.facts_line(&shown, cx);
+            let facts = self.facts_line(&shown);
             match empty {
-                Empty::Reading => return self.loading_page(Some(facts), true, cx),
-                Empty::Failed(why) => return self.cant_read(Some(facts), why, cx),
+                Empty::Reading => return self.loading_page(facts, true, cx),
+                Empty::Failed(why) => return self.cant_read(facts, why, cx),
                 _ => {}
             }
             let body = self.empty_body(&empty, &shown, cx);
             return (self.page_frame())
                 .relative()
-                .child(facts)
+                .children(facts)
                 .children(banner)
                 .child(body)
                 .child(self.fresh.hairline(cx))
@@ -1308,7 +1360,7 @@ impl Page {
             return (self.page_frame())
                 .relative()
                 .children(unreached)
-                .child(self.facts_line(&shown, cx))
+                .children(self.facts_line(&shown))
                 .children(head)
                 .children(banner)
                 .children(note)
@@ -1331,7 +1383,7 @@ impl Page {
         let list = (self.list_frame())
             .relative()
             .children(unreached)
-            .child(self.facts_line(&shown, cx))
+            .children(self.facts_line(&shown))
             .children(head)
             .children(banner)
             .children(note)
