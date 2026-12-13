@@ -636,7 +636,7 @@ impl Page {
                     })
                     .collect();
                 if !s.faces.is_empty() {
-                    let mut clear = PopRow::new(Lead::Icon("x"), "Clear", Act::Face(None));
+                    let mut clear = PopRow::new(Lead::Icon("eraser"), "Clear", Act::Face(None));
                     clear.rule = true;
                     rows.push(clear);
                 }
