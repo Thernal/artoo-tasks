@@ -719,10 +719,15 @@ fn install(cx: &mut App) {
                         let name = s
                             .board_named(&id)
                             .map_or_else(|| "Board".into(), |b| b.name.clone());
+                        // `Payments Board`: what it is beside its name (Design round 78, A1).
+                        let label = match name.to_lowercase().ends_with("board") {
+                            true => name.clone(),
+                            false => format!("{name} Board"),
+                        };
                         return Some(ItemRow {
                             icon: crate::look::board_glyph_in(14., theme::muted())
                                 .into_any_element(),
-                            label: name.clone(),
+                            label,
                             mono: false,
                             tip: name,
                             news: false,

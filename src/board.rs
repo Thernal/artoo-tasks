@@ -2843,8 +2843,12 @@ impl Page {
                         None => "Unassigned".to_owned(),
                     }),
             );
+        // In a row of its own, as wide as its words: a column stretches what it holds.
         let lozenge = (shown.group != Group::Epic)
-            .then(|| epic.as_ref().map(look::epic_lozenge))
+            .then(|| {
+                epic.as_ref()
+                    .map(|e| div().flex().child(look::epic_lozenge(e)))
+            })
             .flatten();
         div()
             .id(SharedString::from(format!("card-{}", r.key)))
