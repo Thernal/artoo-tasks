@@ -14,6 +14,7 @@ use artoo_plugin_sdk::gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, KeyDownEvent, SharedString, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::hover::Hover;
+use artoo_plugin_sdk::kit::toast::Tone;
 use artoo_plugin_sdk::kit::{icons, input, px, theme};
 use artoo_plugin_sdk::serde_json::{Value, json};
 use artoo_plugin_sdk::shell::{Toast, Typed};
@@ -233,7 +234,8 @@ impl Page {
     }
 
     /// Issues `keys` moved to `to` (its top with `top`), shown at once; once the tracker took them, a toast says
-    /// where, with Undo (⌘Z while it shows). One refused stays where it was, its reason on its row.
+    /// where, with Undo (⌘Z while it shows). One refused stays where it was, as it was: a toast of its own says why
+    /// over the move's, Show it picking it (Design round 80, B3b).
     pub fn move_issues(
         &mut self,
         keys: Vec<String>,
@@ -255,6 +257,8 @@ impl Page {
             _ => None,
         };
         let unit = crate::board::item_word(&board.0);
+        let tracker = crate::trackers::tracker_of(&format!("https://{}", board.0));
+        let asked = keys.clone();
         let (frame, page) = (self.frame.clone(), cx.entity().downgrade());
         self.selected.clear();
         let held = board.clone();
@@ -264,24 +268,50 @@ impl Page {
                 keys,
                 to,
                 top,
-                move |_, moved, cx| {
+                move |store, moved, cx| {
+                    // A refused issue's reason leaves its row, back as it was, for its toast.
+                    let refused: Vec<(String, String)> = (asked.iter())
+                        .filter(|k| !moved.placed.iter().any(|p| &p.key == *k))
+                        .filter_map(|k| {
+                            let why = store.refused.remove(&(k.clone(), "sprint".into()))?;
+                            Some((k.clone(), why))
+                        })
+                        .collect();
                     // One issue: its key and summary say which under `Moved to …`, said once.
                     let says = match (moved.placed.as_slice(), &summary) {
-                        ([], _) => return,
-                        ([_], Some(_)) => format!("Moved to {name}"),
-                        ([one], None) => format!("{} moved to {name}", one.key),
-                        (many, _) => format!("{} {unit}s moved to {name}", many.len()),
+                        ([], _) => None,
+                        ([_], Some(_)) => Some(format!("Moved to {name}")),
+                        ([one], None) => Some(format!("{} moved to {name}", one.key)),
+                        (many, _) => Some(format!("{} {unit}s moved to {name}", many.len())),
                     };
-                    let about = match (moved.placed.as_slice(), summary) {
-                        ([one], Some(summary)) => Some(format!("{} {summary}", one.key)),
-                        _ => None,
+                    if let Some(says) = says {
+                        let about = match (moved.placed.as_slice(), summary) {
+                            ([one], Some(summary)) => Some(format!("{} {summary}", one.key)),
+                            _ => None,
+                        };
+                        page.update(cx, |p, _| p.undo_sprint = Some((held, moved)))
+                            .ok();
+                        frame.toast(
+                            Toast {
+                                about,
+                                ..Toast::new(says).button("Undo", crate::UndoSprint)
+                            },
+                            cx,
+                        );
+                    }
+                    let Some((first, why)) = refused.first().cloned() else {
+                        return;
                     };
-                    page.update(cx, |p, _| p.undo_sprint = Some((held, moved)))
-                        .ok();
+                    let says = match refused.len() {
+                        1 => format!("{first} not moved"),
+                        n => format!("{n} {unit}s not moved"),
+                    };
+                    page.update(cx, |p, _| p.refused_move = Some(first)).ok();
                     frame.toast(
                         Toast {
-                            about,
-                            ..Toast::new(says).button("Undo", crate::UndoSprint)
+                            about: Some(format!("{tracker}: {why}")),
+                            tone: Some(Tone::Error),
+                            ..Toast::new(says).button("Show it", crate::ShowRefused)
                         },
                         cx,
                     );
@@ -290,6 +320,13 @@ impl Page {
             )
         });
         cx.notify();
+    }
+
+    /// A refused move's Show it: the first issue it refused picked.
+    pub fn show_refused(&mut self, cx: &mut Context<Self>) {
+        if let Some(key) = self.refused_move.take() {
+            self.pick_row(&key, cx);
+        }
     }
 
     /// The toast's Undo, or ⌘Z while it shows: the issues last moved taken back where they were, with no toast.

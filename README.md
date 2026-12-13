@@ -23,7 +23,8 @@ your own).
   head says its dates, days left, goal and how far it has got (`24 / 78`); the bar's `All` and `Mine` are Jira's
   counts, and an empty slice says why in one line. An issue moves to a sprint or the Backlog (its top too) from its
   `⋯`, a right click, `M` or the preview's Sprint (`⌥M`); issues checked move together; a toast says where, with
-  Undo (`⌘Z`), and a move Jira refuses leaves the row where it was, Jira's words on it.
+  Undo (`⌘Z`), and a move Jira refuses leaves the row where it was, as it was: a toast of its own over the move's
+  says why in Jira's words, its Show it picking the row.
 - **An issue's page**: its facts as controls (state by the workflow, the fields a move asks, assignee, priority,
   type, epic, sprint); the key and the title selected to copy (`⌘C`; the branch name and link in `⋯`); the title and
   the description edited in place, kept on this Mac until saved, a change someone else saved meanwhile compared before

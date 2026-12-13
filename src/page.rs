@@ -204,6 +204,8 @@ pub struct Page {
     pub pop: Option<Pop>,
     /// A move the tracker refused: where its reason shows, and to what it was.
     pub refusal: Option<(Anchor, String)>,
+    /// The first issue the last move refused, for its toast's Show it.
+    pub refused_move: Option<String>,
     pub refused_to: Option<String>,
     /// The workflow of an issue shown over the page.
     pub workflow: Option<String>,
@@ -296,6 +298,7 @@ impl Page {
             heights: room::Heights::default(),
             pop: None,
             refusal: None,
+            refused_move: None,
             refused_to: None,
             workflow: None,
             drafts: false,

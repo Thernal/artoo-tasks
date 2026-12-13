@@ -82,6 +82,7 @@ gpui::actions!(
         MoveToSprint,
         SprintField,
         UndoSprint,
+        ShowRefused,
     ]
 );
 
@@ -421,6 +422,7 @@ fn install(cx: &mut App) {
             (Box::new(MoveToSprint), on(Page::key_move_sprint)),
             (Box::new(SprintField), on(Page::key_sprint_field)),
             (Box::new(UndoSprint), on(Page::undo_sprint)),
+            (Box::new(ShowRefused), on(Page::show_refused)),
             (Box::new(OpenInTracker), on(Page::open_in_tracker)),
             (Box::new(ReadAgain), on(Page::read_again)),
             (Box::new(NoteHere), on(Page::key_note)),
@@ -576,7 +578,7 @@ fn install(cx: &mut App) {
             // `tasks:board=<host>/<id>&…` that board picked, then, once read, as the parts after it say: `past` (its
             // past sprints read), `slice=<kept slice>` (`sprint:36`, `backlog`, `all`), `mine`, `columns`,
             // `group=epic`, `pick` (the sprint picker open), `move=<key>` (its Move to open on its row),
-            // `select=<key>+<key>` (checked, the bar's Move to open), `moved=<key>>slice` (moved there, its toast
+            // `select=<key>+<key>` (checked, the bar's Move to open), `moved=<key>+<key>>slice` (moved there, its toast
             // shown), `fresh=<state>` (a state of round 41's `tasks.html?s=`, `Store::force_fresh`). Each step waits
             // 1.5 s for the reads before it: the window is saved later than that only with
             // `ARTOO_SNAPSHOT_MOTION=5000`.
@@ -627,7 +629,8 @@ fn install(cx: &mut App) {
                                     if let Some((key, to)) = m.split_once('>')
                                         && let Some(to) = SliceId::parse(to)
                                     {
-                                        p.move_issues(vec![key.to_owned()], to, false, cx);
+                                        let keys = key.split('+').map(str::to_owned).collect();
+                                        p.move_issues(keys, to, false, cx);
                                     }
                                 }
                                 _ => {}
