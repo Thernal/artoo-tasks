@@ -1961,7 +1961,11 @@ impl Page {
         if let Some(p) = &r.priority {
             facts = facts.child(look::priority_fact(&r.key, p));
         }
-        // The key, its priority, its epic; what else it has at the row's far end (the owner, 2026-11-26).
+        // The kind, the key, its priority, what blocks it and its epic; its counts and when it changed at the row's
+        // far end (Design round 78, A1: Artoo's row in Linear's style).
+        if let Some(b) = r.blocked_by.first() {
+            facts = facts.child(look::blocked_chip(&r.key, b));
+        }
         if shown.group != Group::Epic
             && let Some(e) = &epic
         {
@@ -1974,11 +1978,13 @@ impl Page {
         if r.comments > 0 {
             facts = facts.child(look::comments_fact(&r.key, r.comments));
         }
-        if let Some(b) = r.blocked_by.first() {
-            facts = facts.child(look::blocked_fact(&r.key, b));
+        if !r.updated.is_empty() {
+            facts = facts.child(div().flex_none().child(short_ago(&r.updated)));
         }
         let who = self.who_control(r, me, anchor.clone(), who_open, cx);
-        let chip = self.state_control(r, anchor.clone(), true, cx);
+        // Its state only where its group does not say it (Design round 78, A1); the row's menu and S change it.
+        let chip =
+            (shown.group != Group::State).then(|| self.state_control(r, anchor.clone(), true, cx));
         let (more_key, menu_key) = (key.clone(), key.clone());
         let more = div()
             .id(SharedString::from(format!("row-more-{}", r.key)))
@@ -1991,6 +1997,10 @@ impl Page {
             .rounded(px(4.))
             .text_color(theme::muted())
             .hover(|s| s.bg(theme::hover()))
+            // Under the pointer alone: at rest a row is its words (Design round 78, A1).
+            .when(!self.pop_at(&anchor, PopKind::MoveTo), |d| {
+                d.invisible().group_hover("tasks-row", |s| s.visible())
+            })
             .child("⋯")
             .tip(if movable {
                 "More  ·  Move to  M"
@@ -2055,11 +2065,10 @@ impl Page {
             // Its person at the top, on the summary's line, not in the row's middle (the owner, 2026-11-26).
             .items_start()
             .pt(px(9.))
-            .gap(px(6.))
+            .gap(px(8.))
             .h(px(62.))
-            // A sub-task under its story as far left as any row: its face under the story's mark (the owner,
-            // 2026-11-27).
-            .pl(px(8.))
+            // A list's rows 20 px in, as every list's (Design round 78, A1).
+            .pl(px(20.))
             .pr(px(12.))
             .border_b_1()
             .border_color(theme::border())
@@ -2069,7 +2078,6 @@ impl Page {
             .when(!picked && !tinted, |d| d.hover(|s| s.bg(theme::hover())))
             .when(saving, |d| d.opacity(0.7))
             .children(check)
-            .child(div().flex_none().mt(px(1.)).child(who))
             .child(
                 div()
                     .flex_1()
@@ -2089,13 +2097,14 @@ impl Page {
                                     .min_w_0()
                                     .truncate()
                                     .text_size(px(13.))
-                                    .font_weight(FontWeight::MEDIUM)
                                     .text_color(theme::text())
                                     .child(r.summary.clone()),
                             )
                             .children(glyph)
-                            .child(chip)
-                            .child(more),
+                            .children(chip)
+                            .child(more)
+                            // Its person at the title's end, as Linear's list has it (Design round 78, A1).
+                            .child(div().flex_none().child(who)),
                     )
                     .child(facts.h(px(18.))),
             )
@@ -2913,20 +2922,6 @@ impl Page {
                     .into_any_element(),
             ));
         }
-        if let Some(e) = &epic {
-            rows = rows.child(kv(
-                "Epic",
-                div()
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(look::kind_mark("Epic", false))
-                    .child(self.issue_link("pv-epic", &e.key, look::key(&e.key), cx))
-                    .child(look::epic_lozenge(e))
-                    .into_any_element(),
-            ));
-        }
         rows = rows.child(kv(
             "State",
             self.state_control(&r, anchor.clone(), false, cx),
@@ -3043,6 +3038,21 @@ impl Page {
                     .justify_between()
                     .child(sp.name.clone())
                     .children(ends)
+                    .into_any_element(),
+            ));
+        }
+        // After the sprint, before the labels: the preview's facts in Design's order (round 78, A1).
+        if let Some(e) = &epic {
+            rows = rows.child(kv(
+                "Epic",
+                div()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(look::kind_mark("Epic", false))
+                    .child(self.issue_link("pv-epic", &e.key, look::key(&e.key), cx))
+                    .child(look::epic_lozenge(e))
                     .into_any_element(),
             ));
         }

@@ -179,21 +179,24 @@ pub fn epic_lozenge(epic: &Epic) -> Stateful<Div> {
     if epic.name.trim().is_empty() {
         return div().id(id).flex_none();
     }
+    // Linear's label chip: a hairline round, the epic's colour its dot (Design round 78, A1).
     div()
         .id(id)
         .tip(format!("Epic {} {}", epic.key, epic.name))
         .min_w_0()
         .max_w(px(200.))
-        .h(px(18.))
-        .px(px(6.))
+        .h(px(20.))
+        .px(px(7.))
         .flex()
         .items_center()
-        .rounded(px(4.))
-        .bg(tint(c, 0.16))
-        .text_color(c)
+        .gap(px(5.))
+        .rounded_full()
+        .border_1()
+        .border_color(theme::border())
+        .text_color(theme::muted())
         .text_size(px(11.))
-        .font_weight(FontWeight::MEDIUM)
         .overflow_hidden()
+        .child(div().flex_none().size(px(6.)).rounded_full().bg(c))
         .child(div().truncate().child(epic.name.clone()))
 }
 
@@ -484,6 +487,32 @@ pub fn comments_fact(key: &str, n: usize) -> Stateful<Div> {
 pub fn blocked_fact(key: &str, by: &crate::model::Brief) -> Stateful<Div> {
     let (title, line) = blocked_tip(by);
     bare_fact(format!("blk-{key}"), blocked_mark(), None).tip_two(title, line)
+}
+
+/// What blocks an issue, in its row: the struck ring and `Blocked by PAY-412` in a red-edged chip, who blocks it and
+/// its state the tooltip (Design round 78, A1).
+pub fn blocked_chip(key: &str, by: &crate::model::Brief) -> Stateful<Div> {
+    let (title, line) = blocked_tip(by);
+    div()
+        .id(SharedString::from(format!("blk-{key}")))
+        .flex_none()
+        .h(px(20.))
+        .px(px(7.))
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .rounded_full()
+        .border_1()
+        .border_color(tint(theme::removed(), 0.5))
+        .text_size(px(11.))
+        .text_color(theme::removed())
+        .child(
+            icons::icon("circle-slash")
+                .size(px(12.))
+                .text_color(theme::removed()),
+        )
+        .child(format!("Blocked by {}", by.key))
+        .tip_two(title, line)
 }
 
 /// What a blocked mark says: who blocks, then that issue's summary and state.
