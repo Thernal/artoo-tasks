@@ -807,7 +807,12 @@ impl Accounts {
             form.reading,
         );
         let (asks_label, label_hint) = (form.asks(3), form.label_hint());
-        let labelled = |label: String, aside: Option<AnyElement>, field: AnyElement| {
+        // A field's name in the body's tone, a quiet tag beside it when it may be left empty; a link at the row's end
+        // (Design round 81, B1).
+        let labelled_as = |label: String,
+                           tag: Option<&'static str>,
+                           aside: Option<AnyElement>,
+                           field: AnyElement| {
             div()
                 .flex()
                 .flex_col()
@@ -816,17 +821,33 @@ impl Accounts {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.))
+                        .gap(px(6.))
                         .child(
                             div()
-                                .flex_1()
                                 .text_size(px(12.))
-                                .text_color(theme::muted())
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(theme::text())
                                 .child(label),
                         )
+                        .children(tag.map(|t| {
+                            div()
+                                .px(px(5.))
+                                .h(px(16.))
+                                .flex()
+                                .items_center()
+                                .rounded(px(4.))
+                                .bg(theme::hover())
+                                .text_size(px(10.))
+                                .text_color(theme::muted())
+                                .child(t)
+                        }))
+                        .child(div().flex_1())
                         .children(aside),
                 )
                 .child(div().flex().child(field))
+        };
+        let labelled = |label: String, aside: Option<AnyElement>, field: AnyElement| {
+            labelled_as(label, None, aside, field)
         };
         let made = page.map(|(words, url)| {
             div()
@@ -848,12 +869,7 @@ impl Accounts {
         });
         let named = asks_label.then(|| {
             let field = self.field(3, &label_hint, true, cx);
-            let optional = div()
-                .text_size(px(12.))
-                .text_color(theme::faint())
-                .child("optional")
-                .into_any_element();
-            labelled("Label".into(), Some(optional), field)
+            labelled_as("Label".into(), Some("Optional"), None, field)
         });
         let site = (!fixed).then(|| {
             let field = self.field(0, "your-team.atlassian.net or jira.example.com", true, cx);
