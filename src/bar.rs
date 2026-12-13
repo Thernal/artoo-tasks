@@ -264,9 +264,14 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     Some(parts)
 }
 
-/// Tasks' own page's bar (Design round 78, A1b): Mine · All with their counts, the filter, the boards, New task.
+/// Tasks' own page's bar (Design round 78, A1b): Mine · All with their counts, the filter, the boards, New task —
+/// off when the token reads no board (B4).
 fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
     let p = page.read(cx);
+    let boardless = matches!(
+        p.store.read(cx).boards_in(p.project()),
+        Some(crate::store::Read::Done(b)) if b.is_empty()
+    );
     let counts = p.work_counts(cx);
     let mine = p.store.read(cx).mine;
     let count = |n: Option<usize>| n.map(|n| format!(" {n}")).unwrap_or_default();
@@ -312,7 +317,16 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
             .fold_order(1),
     );
     parts.more = Page::more_items(page, cx);
-    parts.actions.push(new_task(page));
+    parts.actions.push(match boardless {
+        true => BarAction::new(
+            "tasks-new",
+            controls::bar_button("tasks-new", "New task", "", true)
+                .opacity(0.5)
+                .cursor_default()
+                .tip("No board to put it on"),
+        ),
+        false => new_task(page),
+    });
     parts
 }
 

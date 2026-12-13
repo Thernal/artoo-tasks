@@ -1165,47 +1165,37 @@ impl Page {
                 .child(crate::board::skeleton_in_page("tasks-board-elsewhere", 6))
                 .into_any_element();
         }
+        // No board the token can read: where to fix it (Design round 78, B4); New task is off in the bar.
         if matches!(&boards, Some(Read::Done(b)) if b.is_empty()) {
             let host = sites
                 .first()
                 .map(|x| x.key().to_owned())
                 .unwrap_or_default();
-            return (self.page_frame_own())
+            let settings = controls::row_button("tasks-accounts", "")
+                .flex()
+                .items_center()
+                .gap(px(6.))
                 .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .justify_center()
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .text_size(px(14.))
-                                .text_color(theme::text())
-                                .child(format!("No boards on {host}")),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(theme::muted())
-                                .child("The token reaches 0 projects"),
-                        )
-                        .child(
-                            div()
-                                .id("tasks-accounts")
-                                .text_size(px(12.))
-                                .text_color(theme::accent())
-                                .cursor_pointer()
-                                .child("Settings → Accounts")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.frame.open_settings(
-                                        artoo_plugin_sdk::hosts::connect::SETTINGS,
-                                        cx,
-                                    )
-                                })),
-                        ),
+                    artoo_plugin_sdk::kit::icons::icon("settings")
+                        .size(px(12.))
+                        .text_color(theme::muted()),
                 )
+                .child("Open Settings → Accounts")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.frame
+                        .open_settings(artoo_plugin_sdk::hosts::connect::SETTINGS, cx)
+                }))
+                .into_any_element();
+            return (self.page_frame_own())
+                .child(controls::empty_state(
+                    "alert",
+                    "No board this token can read".into(),
+                    format!(
+                        "The token for {host} reaches no project. Give it read access, or use another \
+                         token."
+                    ),
+                    Some(settings),
+                ))
                 .into_any_element();
         }
         if self.on_boards() {
