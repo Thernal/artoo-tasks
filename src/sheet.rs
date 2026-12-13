@@ -13,8 +13,7 @@ use crate::trackers::SiteExt;
 use crate::wiki;
 use artoo_plugin_sdk::core::textedit::TextEdit;
 use artoo_plugin_sdk::gpui::{
-    self, AnyElement, ClickEvent, Context, Div, FontWeight, KeyDownEvent, SharedString, div,
-    prelude::*,
+    self, AnyElement, ClickEvent, Context, FontWeight, KeyDownEvent, SharedString, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::composer::{Compose, ComposeAct, Look, Target, Typed as Written};
 use artoo_plugin_sdk::kit::hover::Hover;
@@ -1024,79 +1023,62 @@ impl Page {
         cx.notify();
     }
 
-    /// A select of the sheet: its value, ▾, its popover under it.
-    fn select(
+    /// A chip of New task's row (Design round 78, C1: Linear's new issue): `lead`, then `words`, or `empty` (the
+    /// field's name) while it has none, a click opening its menu; `wanted`, one the project requires and has not got,
+    /// in amber with its dot.
+    fn sheet_chip(
         &mut self,
         field: &str,
-        lead: Option<AnyElement>,
+        lead: AnyElement,
         words: Option<String>,
         empty: &str,
-        wide: bool,
+        wanted: bool,
         cx: &mut Context<Self>,
-    ) -> Div {
-        let body = match words {
-            Some(w) => div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(theme::text())
-                .child(w),
-            None => div()
-                .flex_1()
-                .text_color(theme::faint())
-                .child(empty.to_owned()),
-        };
-        self.select_box(field, lead, body.into_any_element(), wide, None, cx)
-    }
-
-    /// `select` drawing `body` as its value, `tip` shown on a long hover.
-    fn select_box(
-        &mut self,
-        field: &str,
-        lead: Option<AnyElement>,
-        body: AnyElement,
-        wide: bool,
-        tip: Option<String>,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> AnyElement {
         let anchor = Anchor::Sheet(field.into());
         let open = self.pop_at(&anchor, PopKind::Sheet(field.into()));
         let picked = field.to_owned();
+        let set = words.is_some();
         div()
             .relative()
-            .when(wide, |d| d.flex_1())
-            .when(!wide, |d| d.w(px(220.)))
+            .flex_none()
             .child(
                 div()
                     .id(SharedString::from(format!("sheet-{field}")))
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .h(px(28.))
+                    .h(px(26.))
                     .px(px(8.))
                     .rounded(px(6.))
-                    .bg(theme::base())
                     .border_1()
                     .border_color(if open {
                         theme::focus()
+                    } else if wanted {
+                        theme::warning()
                     } else {
-                        theme::island_border()
+                        theme::border()
                     })
-                    .text_size(px(13.))
+                    .text_size(px(12.))
+                    .text_color(if set { theme::text() } else { theme::muted() })
                     .cursor_pointer()
-                    .children(lead)
-                    .child(body)
-                    .when_some(tip, |d, tip| d.tip(tip))
+                    .hover(|s| s.bg(theme::hover()))
+                    .child(lead)
                     .child(
-                        icons::icon("chevron")
-                            .size(px(11.))
-                            .text_color(theme::faint()),
+                        div()
+                            .max_w(px(200.))
+                            .truncate()
+                            .child(words.unwrap_or_else(|| empty.to_owned())),
                     )
+                    .when(wanted, |d| {
+                        d.child(div().size(px(6.)).rounded_full().bg(theme::warning()))
+                    })
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.open_sheet_pop(&picked, cx)
                     })),
             )
             .children(self.pop_here(&anchor, PopKind::Sheet(field.into()), cx))
+            .into_any_element()
     }
 
     /// The sheet over the window (the part's `Overlay`).
@@ -1149,48 +1131,6 @@ impl Page {
             })
             .collect();
         let has_priority = screen.is_empty() || screen.iter().any(|f| f.id == "priority");
-        let label = |text: &str, top: bool| {
-            div()
-                .w(px(96.))
-                .flex_none()
-                .when(top, |d| d.pt(px(6.)))
-                .when(!top, |d| d.h(px(28.)).flex().items_center())
-                .text_size(px(12.))
-                .text_color(theme::muted())
-                .child(text.to_owned())
-        };
-        let line =
-            |l: Div, v: AnyElement| div().flex().items_start().gap(px(12.)).child(l).child(v);
-        // Two fields side by side, as the design pairs them (the owner, 2026-11-26): each half its label and its
-        // select, which fills the half.
-        let half = |text: &str, v: Div| {
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .items_start()
-                .gap(px(12.))
-                .child(
-                    div()
-                        .w(px(96.))
-                        .h(px(28.))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .text_size(px(12.))
-                        .text_color(theme::muted())
-                        .child(text.to_owned()),
-                )
-                .child(v.w_auto().flex_1().min_w_0())
-        };
-        let pair = |a: Div, b: Option<Div>| {
-            div()
-                .flex()
-                .items_start()
-                .gap(px(20.))
-                .child(a)
-                .child(b.unwrap_or_else(|| div().flex_1()))
-        };
         let typing_summary = at == At::Summary;
         let edit = &self
             .sheet
@@ -1200,7 +1140,11 @@ impl Page {
         let summary_field = input::field(
             &summary,
             typing_summary,
-            "What is to be done",
+            if parent.is_some() {
+                "Sub-task title"
+            } else {
+                "Task title"
+            },
             &input::Look::default(),
             || {
                 input::text_body(
@@ -1213,22 +1157,15 @@ impl Page {
                 .into_any_element()
             },
         );
+        // The title as Linear's new issue has it: large, no box round it (Design round 78, C1).
         let summary_box = div()
             .id("sheet-summary")
-            .flex_1()
-            .h(px(30.))
-            .px(px(8.))
+            .w_full()
+            .min_h(px(30.))
             .flex()
             .items_center()
-            .rounded(px(6.))
-            .bg(theme::base())
-            .border_1()
-            .border_color(if typing_summary {
-                theme::focus()
-            } else {
-                theme::island_border()
-            })
-            .text_size(px(14.))
+            .text_size(px(18.))
+            .font_weight(FontWeight::SEMIBOLD)
             .cursor_text()
             .child(summary_field)
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
@@ -1270,9 +1207,9 @@ impl Page {
             tone: if at == At::Description {
                 theme::accent()
             } else {
-                theme::border()
+                theme::panel()
             },
-            placeholder: "What it is about, how it is done".into(),
+            placeholder: "Add a description…".into(),
             head: None,
             lead: None,
             tools: crate::page::tools(),
@@ -1289,186 +1226,200 @@ impl Page {
             .sheet
             .as_ref()
             .map(|s| s.description.render_input(look, acts, cx));
-        let project_sel = self.select(
+        // The head: the project and the kind as crumbs, each its menu, then what is being made (Design round 78, C1).
+        let letters: String = (if caps.project_keys {
+            project.0.clone()
+        } else {
+            project.1.clone()
+        })
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .take(2)
+        .collect::<String>()
+        .to_uppercase();
+        let project_mark = div()
+            .flex_none()
+            .size(px(16.))
+            .rounded(px(4.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme::hover())
+            .text_size(px(8.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(theme::muted())
+            .child(letters)
+            .into_any_element();
+        let project_chip = self.sheet_chip(
             "project",
-            None,
-            Some(if caps.project_keys {
-                format!("{} {}", project.1, project.0)
-            } else {
-                project.1.clone()
-            }),
+            project_mark,
+            Some(project.1.clone()),
             "Project",
             false,
             cx,
         );
-        let kind_sel = self.select(
+        let kind_chip = self.sheet_chip(
             "issuetype",
-            kind.as_ref()
-                .map(|k| look::kind_mark(&k.name, k.subtask).into_any_element()),
+            kind.as_ref().map_or_else(
+                || div().into_any_element(),
+                |k| look::kind_mark(&k.name, k.subtask).into_any_element(),
+            ),
             kind.as_ref().map(|k| k.name.clone()),
             "Type",
             false,
             cx,
         );
-        let epic_sel = has_epics.then(|| {
-            let lead = Some(look::kind_mark("Epic", false).into_any_element());
-            match &epic {
-                // The name ends in … at the box's width, its key kept whole; the whole on a long hover.
-                Some(e) => {
-                    let body = div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .gap(px(4.))
-                        .text_color(theme::text())
-                        .child(div().min_w_0().truncate().child(e.name.clone()))
-                        .child(self.issue_link(
-                            "sheet-epic",
-                            &e.key,
-                            div().flex_none().child(format!("· {}", e.key)),
-                            cx,
-                        ));
-                    let tip = Some(format!("Epic {} {}", e.key, e.name));
-                    self.select_box("epic", lead, body.into_any_element(), true, tip, cx)
-                }
-                None => self.select("epic", lead, None, "No epic", true, cx),
-            }
-        });
-        // "You" is drawn with your own initial.
-        let me_face = assignee.as_ref().map(|w| {
-            let mine = w == "You";
-            let name = (mine.then(|| me_name.clone()).flatten()).unwrap_or_else(|| w.clone());
-            look::face(&name, mine, 16.).into_any_element()
-        });
-        let who_sel = self.select("assignee", me_face, assignee, "Unassigned", false, cx);
-        let pri_sel = has_priority.then(|| {
-            self.select(
-                "priority",
-                priority
-                    .as_ref()
-                    .map(|p| look::priority(p, false).into_any_element()),
-                priority.clone(),
-                "None",
-                false,
-                cx,
-            )
-        });
-        let labels_sel = self.select("labels", None, labels, "None", false, cx);
-        let sprint_sel = s_has_sprints(&self.store, cx)
-            .then(|| self.select("sprint", None, sprint, "Backlog", false, cx));
-        let mut asks_lines = Vec::new();
-        for (f, w) in asks_words {
-            let sel = self.select(
-                &f.id,
-                None,
-                w,
-                if f.required { "Pick one" } else { "None" },
-                false,
-                cx,
-            );
-            let name = if f.required {
-                format!("{} *", f.name)
+        let chevron = || {
+            icons::icon("chevron-right")
+                .size(px(12.))
+                .text_color(theme::faint())
+        };
+        let mut head = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .h(px(48.))
+            .px(px(16.))
+            .text_size(px(13.))
+            .child(project_chip)
+            .child(chevron());
+        if let Some((pk, _)) = &parent {
+            head = head
+                .child(self.issue_link("sheet-parent", pk, look::key(pk), cx))
+                .child(chevron());
+        }
+        head = head
+            .child(kind_chip)
+            .child(div().text_color(theme::faint()).child(if parent.is_some() {
+                "New sub-task"
             } else {
-                f.name.clone()
-            };
-            asks_lines.push(half(&name, sel));
-        }
-        let mut asks_cells = asks_lines.into_iter();
-        let mut asks_lines = Vec::new();
-        while let Some(a) = asks_cells.next() {
-            asks_lines.push(pair(a, asks_cells.next()));
-        }
-        let mut form = div().flex().flex_col().gap(px(10.)).p(px(18.)).child(pair(
-            half("Project", project_sel),
-            Some(half("Type", kind_sel)),
-        ));
-        if let Some((pk, ps)) = &parent {
-            form = form.child(line(
-                label("Parent", false),
+                "New task"
+            }))
+            .child(div().flex_1())
+            .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .h(px(28.))
-                    .text_size(px(13.))
-                    .child(self.issue_link("sheet-parent", pk, look::key(pk), cx))
-                    .child(
-                        div()
-                            .text_color(theme::muted())
-                            .truncate()
-                            .child(ps.clone()),
-                    )
-                    .into_any_element(),
-            ));
-        }
-        if let Some(e) = epic_sel {
-            form = form.child(line(label("Epic", false), e.into_any_element()));
-        }
+                    .id("sheet-x")
+                    .cursor_pointer()
+                    .child(icons::icon("x").size(px(14.)).text_color(theme::muted()))
+                    .tip("Cancel")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.close_sheet(cx))),
+            );
+        // Its properties a row of chips, each its menu: a chip says its value, or the field's name while it has none.
+        let mut chips = div().flex().flex_wrap().items_center().gap(px(6.));
         // The state it lands in, unless a field of the screen says it (Trello's List, started in the column's).
         if let Some(c) = column.filter(|c| !screen.iter().any(|f| column_value(f, c).is_some())) {
             let name = look::display_state(&c.column.name);
-            form = form.child(line(
-                label("State", false),
+            chips = chips.child(
                 div()
                     .id("sheet-state")
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .h(px(28.))
-                    .text_size(px(13.))
+                    .h(px(26.))
+                    .px(px(8.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(theme::border())
+                    .text_size(px(12.))
                     .text_color(theme::text())
-                    .child(look::state_mark(&c.state, 13.))
+                    .child(look::state_mark(&c.state, 12.))
                     .child(name.clone())
                     .tip_two(
                         "From its column on the board",
                         format!("Made, then moved to {name}"),
-                    )
-                    .into_any_element(),
-            ));
-        }
-        form = form
-            .child(line(
-                label("Summary", false),
-                summary_box.into_any_element(),
-            ))
-            .child(line(
-                label("Description", true),
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .children(description)
-                    .into_any_element(),
-            ))
-            .child(pair(
-                half("Assignee", who_sel),
-                pri_sel.map(|p| half("Priority", p)),
-            ));
-        let labels_half = caps.labels.then(|| half("Labels", labels_sel));
-        let sprint_half = sprint_sel.map(|sp| half("Sprint", sp));
-        form = match (labels_half, sprint_half) {
-            (Some(l), sp) => form.child(pair(l, sp)),
-            (None, Some(sp)) => form.child(pair(sp, None)),
-            (None, None) => form,
-        };
-        if !asks_lines.is_empty() {
-            form = form.child(
-                div()
-                    .pt(px(6.))
-                    .pb(px(2.))
-                    .border_t_1()
-                    .border_color(theme::border())
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme::muted())
-                    .child(format!("{} asks for", project.1).to_uppercase()),
+                    ),
             );
-            form = form.children(asks_lines);
         }
-        let title = if parent.is_some() {
-            "New sub-task"
-        } else {
-            "New task"
+        if has_priority {
+            let lead = match &priority {
+                Some(p) => look::priority(p, false).into_any_element(),
+                None => icons::icon("chevrons-up-down")
+                    .size(px(12.))
+                    .text_color(theme::muted())
+                    .into_any_element(),
+            };
+            chips = chips.child(self.sheet_chip("priority", lead, priority, "Priority", false, cx));
+        }
+        // "You" is drawn with your own initial.
+        let who_lead = match &assignee {
+            Some(w) => {
+                let mine = w == "You";
+                let name = (mine.then(|| me_name.clone()).flatten()).unwrap_or_else(|| w.clone());
+                look::face(&name, mine, 14.).into_any_element()
+            }
+            None => icons::icon("user")
+                .size(px(12.))
+                .text_color(theme::muted())
+                .into_any_element(),
         };
+        chips = chips.child(self.sheet_chip("assignee", who_lead, assignee, "Assignee", false, cx));
+        if s_has_sprints(&self.store, cx) {
+            let lead = icons::icon("flag")
+                .size(px(12.))
+                .text_color(theme::muted())
+                .into_any_element();
+            chips = chips.child(self.sheet_chip("sprint", lead, sprint, "Sprint", false, cx));
+        }
+        if has_epics {
+            let lead = match &epic {
+                Some(e) => div()
+                    .flex_none()
+                    .size(px(6.))
+                    .rounded_full()
+                    .bg(look::epic_color(e))
+                    .into_any_element(),
+                None => icons::icon("circle")
+                    .size(px(12.))
+                    .text_color(theme::muted())
+                    .into_any_element(),
+            };
+            let words = epic.as_ref().map(|e| e.name.clone());
+            chips = chips.child(self.sheet_chip("epic", lead, words, "Epic", false, cx));
+        }
+        if caps.labels {
+            let lead = icons::icon("tag")
+                .size(px(12.))
+                .text_color(theme::muted())
+                .into_any_element();
+            chips = chips.child(self.sheet_chip("labels", lead, labels, "Labels", false, cx));
+        }
+        // What the project asks for besides, a chip each; one it requires and has not got in amber.
+        let asks_row = (!asks_words.is_empty()).then(|| {
+            let mut row = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.))
+                .text_size(px(12.))
+                .child(
+                    div()
+                        .text_color(theme::muted())
+                        .child(format!("{} asks for", project.1)),
+                );
+            for (f, w) in &asks_words {
+                let wanted = f.required && w.as_ref().is_none_or(|w| w.is_empty());
+                let words = w.clone().filter(|w| !w.is_empty());
+                row = row.child(self.sheet_chip(
+                    &f.id,
+                    div().into_any_element(),
+                    words.map(|w| format!("{} {w}", f.name)),
+                    &f.name,
+                    wanted,
+                    cx,
+                ));
+            }
+            row
+        });
+        let form = div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .px(px(16.))
+            .pb(px(12.))
+            .child(summary_box)
+            .child(div().min_h(px(80.)).children(description))
+            .child(div().pt(px(4.)).child(chips))
+            .children(asks_row);
         div()
             .id("tasks-sheet-scrim")
             .absolute()
@@ -1484,51 +1435,16 @@ impl Page {
                 div()
                     .id("tasks-sheet")
                     .occlude()
-                    .w(px(600.))
+                    .w(px(640.))
                     .max_h(px(640.))
                     .flex()
                     .flex_col()
-                    .rounded(px(10.))
+                    .rounded(px(12.))
                     .bg(theme::panel())
                     .border_1()
                     .border_color(theme::island_border())
                     .shadow_lg()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(10.))
-                            .h(px(44.))
-                            .px(px(18.))
-                            .border_b_1()
-                            .border_color(theme::border())
-                            .child(
-                                div()
-                                    .text_size(px(14.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(theme::text())
-                                    .child(title),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(theme::faint())
-                                    .child(host),
-                            )
-                            .child(div().flex_1())
-                            .child(
-                                div()
-                                    .id("sheet-x")
-                                    .cursor_pointer()
-                                    .child(
-                                        icons::icon("x").size(px(14.)).text_color(theme::muted()),
-                                    )
-                                    .tip("Cancel  esc")
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                        this.close_sheet(cx)
-                                    })),
-                            ),
-                    )
+                    .child(head)
                     .child(
                         div()
                             .id("tasks-sheet-form")
@@ -1539,7 +1455,7 @@ impl Page {
                     )
                     .children(refused.map(|why| {
                         div()
-                            .mx(px(18.))
+                            .mx(px(16.))
                             .mb(px(8.))
                             .px(px(10.))
                             .py(px(6.))
@@ -1555,25 +1471,28 @@ impl Page {
                             .items_center()
                             .gap(px(8.))
                             .h(px(52.))
-                            .px(px(18.))
+                            .px(px(16.))
                             .border_t_1()
                             .border_color(theme::border())
                             // Every action of a popover at its right end, one height (the owner, 2026-11-26).
                             .child(div().flex_1())
                             .child(
                                 look::button("sheet-draft", "Save as draft")
-                                    .tip("Keep it on this Mac  ⌘S")
+                                    .tip("Keep it on this Mac")
                                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                         this.keep_draft(cx)
                                     })),
                             )
-                            .child(look::button("sheet-cancel", "Cancel").tip("esc").on_click(
-                                cx.listener(|this, _: &ClickEvent, _, cx| this.close_sheet(cx)),
-                            ))
                             .child(
                                 controls::primary_button(
                                     "sheet-create",
-                                    if creating { "Creating…" } else { "Create" },
+                                    if creating {
+                                        "Creating…"
+                                    } else if parent.is_some() {
+                                        "Create sub-task"
+                                    } else {
+                                        "Create task"
+                                    },
                                     "⌘↵",
                                 )
                                 .on_click(
