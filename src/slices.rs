@@ -324,11 +324,6 @@ impl Progress {
         count.unwrap_or(self.done + self.doing + self.todo)
     }
 
-    /// Beside its bar: `24 / 78`.
-    pub fn short(&self, count: Option<usize>) -> String {
-        format!("{} / {}", self.done, self.all(count))
-    }
-
     /// Its bar's tooltip and accessible name: `24 done · 23 in progress or review · 31 to do of 78 issues in Sprint 4`.
     pub fn words(&self, count: Option<usize>, unit: &str, slice: &str) -> String {
         let all = self.all(count);
@@ -1050,8 +1045,8 @@ mod tests {
                 todo: 1
             }
         );
-        assert_eq!(p.short(None), "2 / 4");
-        assert_eq!(p.short(Some(78)), "2 / 78");
+        assert_eq!(p.all(None), 4);
+        assert_eq!(p.all(Some(78)), 78);
         assert_eq!(
             p.words(Some(78), "issue", "Sprint 4"),
             "2 done · 1 in progress or review · 1 to do of 78 issues in Sprint 4"

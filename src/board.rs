@@ -1152,12 +1152,17 @@ impl Page {
                     .bg(tint("indeterminate")),
             )
             .tip(progress.words(count, unit, &sprint.name));
-        let how_far = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(bar)
-            .child(div().text_color(theme::text()).child(progress.short(count)));
+        let how_far = div().flex().items_center().gap(px(8.)).child(bar).child(
+            div()
+                .flex()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .text_color(theme::text())
+                        .child(progress.done.to_string()),
+                )
+                .child(format!("/ {}", progress.all(count))),
+        );
         // Its dates a clock and a few letters, the days and the goal in the tooltip (the owner, 2026-11-26: the goal
         // on hover only, the dates short).
         let when = sprint.end.as_deref().map(|end| {
@@ -1205,74 +1210,59 @@ impl Page {
             .text_color(theme::muted())
             .whitespace_nowrap();
         let line = || div().flex().items_center().gap(px(8.)).min_w_0();
-        // The sprint shown alone: its name, its dates, how long is left and how far it is, its goal on a line of its
-        // own under them (Design round 80, A3).
-        let Some(folded) = fold else {
-            let span = (sprint.end.as_deref()).map(|end| span_words(sprint.start.as_deref(), end));
-            let goal = sprint.goal.trim().to_owned();
-            return head
-                .child(
-                    line()
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(13.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(theme::text())
-                                .child(sprint.name.clone()),
-                        )
-                        .children(span.map(|span| div().flex_none().child(span)))
-                        .children(when)
-                        .child(div().flex_1())
-                        .child(how_far),
+        // Its name, its dates, how long is left and how far it is, its goal on a line of its own under them: the
+        // sprint shown alone (Design round 80, A3) and each of All active sprints, which folds its part (A4).
+        let span = (sprint.end.as_deref()).map(|end| span_words(sprint.start.as_deref(), end));
+        let goal = sprint.goal.trim().to_owned();
+        let title = line()
+            .children(fold.map(|folded| {
+                look::chevron(
+                    SharedString::from(format!("sprint-turn-{id}")),
+                    !folded,
+                    12.,
                 )
-                .when(!goal.is_empty(), |head| {
-                    head.child(
-                        line()
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .text_size(px(10.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(theme::faint())
-                                    .child("GOAL"),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_color(theme::muted())
-                                    .child(goal),
-                            ),
-                    )
-                })
-                .into_any_element();
-        };
-        let fold_id = part_id(id);
-        // As light as the design's head, not the list's darkest (the owner, 2026-11-26).
-        head.bg(theme::panel())
-            .cursor_pointer()
+            }))
             .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme::text())
+                    .child(sprint.name.clone()),
+            )
+            .children(span.map(|span| div().flex_none().child(span)))
+            .children(when)
+            .child(div().flex_1())
+            .child(how_far);
+        let head = head.child(title).when(!goal.is_empty(), |head| {
+            head.child(
                 line()
-                    .child(look::chevron(
-                        SharedString::from(format!("sprint-turn-{id}")),
-                        !folded,
-                        12.,
-                    ))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme::faint())
+                            .child("GOAL"),
+                    )
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .text_size(px(13.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme::text())
-                            .child(sprint.name.clone()),
-                    )
-                    .children(when)
-                    .child(how_far),
+                            .text_color(theme::muted())
+                            .child(goal),
+                    ),
             )
+        });
+        if fold.is_none() {
+            return head.into_any_element();
+        }
+        let fold_id = part_id(id);
+        // As light as the design's head, not the list's darkest (the owner, 2026-11-26).
+        head.bg(theme::panel())
+            .cursor_pointer()
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.fold(&fold_id, cx)))
             .into_any_element()
     }
