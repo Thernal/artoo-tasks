@@ -1657,15 +1657,12 @@ impl Page {
             Some(SliceId::All) => "in the active sprints",
             _ => "on this board",
         };
-        let action = |id: &'static str, words: String| {
-            div()
-                .id(id)
-                .text_size(px(13.))
-                .text_color(theme::accent())
-                .cursor_pointer()
-                .child(words)
-        };
-        let (line, act): (String, Option<AnyElement>) = match empty {
+        // Each Linear's empty state: a glyph, what is the case, why when it changes what you do, and the way on as an
+        // outlined button (Design round 80, C1).
+        let action = |id: &'static str, words: String| controls::outline_button(&words).id(id);
+        let sprint = shown.slice.as_ref().and_then(|sl| sl.sprint.as_ref());
+        let (icon, line, why, act): (&'static str, String, String, Option<AnyElement>) = match empty
+        {
             Empty::Reading => unreachable!(),
             Empty::Failed(why) => {
                 let what = match shown.slice.as_ref().map(|sl| &sl.id) {
@@ -1674,12 +1671,26 @@ impl Page {
                     _ => "this board",
                 };
                 (
-                    format!("Couldn’t read {what} · {why}"),
-                    Some(self.retry_link(cx)),
+                    "cloud",
+                    format!("Couldn’t read {what}"),
+                    why.clone(),
+                    Some(
+                        action("tasks-empty-retry", "Retry".into())
+                            .tip("Read again  ⌘R")
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.store
+                                    .update(cx, |s, cx| s.read_board(crate::store::Ask::Reload, cx))
+                            }))
+                            .into_any_element(),
+                    ),
                 )
             }
             Empty::Unplanned(name) => (
+                "flag",
                 format!("Nothing planned in {name} yet"),
+                (sprint.and_then(|s| s.start.as_deref()))
+                    .map(|d| format!("It starts {}.", crate::model::day_words(d)))
+                    .unwrap_or_default(),
                 Some(
                     action("tasks-plan", "Plan from Backlog".into())
                         .tip("The Backlog, to move issues in from")
@@ -1689,7 +1700,7 @@ impl Page {
                         .into_any_element(),
                 ),
             ),
-            Empty::Nothing => (format!("No {unit}s {here}"), None),
+            Empty::Nothing => ("archive", format!("No {unit}s {here}"), String::new(), None),
             Empty::Hidden { words, people } => {
                 let names = self.people_names(people, shown);
                 let mut said = names.clone();
@@ -1707,10 +1718,24 @@ impl Page {
                         }))
                         .into_any_element()
                 });
-                (format!("No {unit} matches {}", said.join(" and ")), act)
+                (
+                    "search",
+                    format!("No {unit} matches {}", said.join(" and ")),
+                    String::new(),
+                    act,
+                )
             }
             Empty::NotYours(count) => (
-                format!("Nothing assigned to you {here}"),
+                "user",
+                format!("Nothing of yours {here}"),
+                count
+                    .map(|n| {
+                        format!(
+                            "{}, none of them yours.",
+                            artoo_plugin_sdk::kit::format::plural(n, unit)
+                        )
+                    })
+                    .unwrap_or_default(),
                 Some(
                     action(
                         "tasks-all",
@@ -1728,23 +1753,7 @@ impl Page {
                 ),
             ),
         };
-        div()
-            .flex_1()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(8.))
-            .px(px(24.))
-            .child(
-                div()
-                    .text_size(px(14.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme::text())
-                    .child(line),
-            )
-            .children(act)
-            .into_any_element()
+        controls::empty_state(icon, line, why, act).into_any_element()
     }
 
     /// The names of people `ids` on the board's issues (`NONE` Unassigned).
