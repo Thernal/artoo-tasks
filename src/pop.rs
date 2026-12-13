@@ -491,15 +491,33 @@ impl Page {
                 let mut rows = Vec::new();
                 let reading = !matches!(s.moves.get(&pop.key), Some(Read::Done(_)));
                 if let Some(Read::Done(moves)) = s.moves.get(&pop.key) {
-                    let current = row.as_ref().map(|r| r.state.id.clone()).unwrap_or_default();
+                    // The states in the workflow's order — to do, in progress, done, the tracker's order within each —,
+                    // the one it is in ticked in its place (Design round 79, A1); each move its number, 1 to 9.
+                    let current = row.as_ref().map(|r| r.state.clone());
+                    let mut states: Vec<(model::State, Option<&model::Move>)> = (moves.iter())
+                        .filter(|m| current.as_ref().is_none_or(|c| m.to.id != c.id))
+                        .map(|m| (m.to.clone(), Some(m)))
+                        .collect();
+                    states.extend(current.map(|c| (c, None)));
+                    let columns = s
+                        .board_info()
+                        .map(|b| b.columns.as_slice())
+                        .unwrap_or_default();
+                    states.sort_by_key(|(state, _)| workflow_rank(state, columns));
                     let mut n = 0;
-                    for m in moves.iter().filter(|m| m.to.id != current) {
+                    for (state, m) in states {
+                        let name = look::display_state(&state.name);
+                        if !fits(&name) {
+                            continue;
+                        }
+                        let Some(m) = m else {
+                            let mut cur = PopRow::new(Lead::State(state), name, Act::Nothing);
+                            cur.checked = true;
+                            rows.push(cur);
+                            continue;
+                        };
                         n += 1;
-                        let mut r = PopRow::new(
-                            Lead::State(m.to.clone()),
-                            look::display_state(&m.to.name),
-                            Act::Move(m.clone()),
-                        );
+                        let mut r = PopRow::new(Lead::State(state), name, Act::Move(m.clone()));
                         if n <= 9 {
                             r.hint = Some(n.to_string());
                             r.key = char::from_digit(n, 10);
@@ -509,19 +527,10 @@ impl Page {
                         }
                         rows.push(r);
                     }
-                    if let Some(r) = &row {
-                        let mut cur = PopRow::new(
-                            Lead::State(r.state.clone()),
-                            look::display_state(&r.state.name),
-                            Act::Nothing,
-                        );
-                        cur.checked = true;
-                        cur.rule = true;
-                        rows.push(cur);
-                    }
                     // A tracker whose every state is a move from any other (Trello's lists) has no workflow to show.
-                    if s.site_for(&pop.key)
-                        .is_some_and(|site| site.caps().workflow)
+                    if f.is_empty()
+                        && s.site_for(&pop.key)
+                            .is_some_and(|site| site.caps().workflow)
                     {
                         let mut wf =
                             PopRow::new(Lead::Icon("branch"), "View workflow…", Act::Workflow);
@@ -536,7 +545,7 @@ impl Page {
                 }
                 Body {
                     title: format!("Move {} to", pop.key),
-                    filter: None,
+                    filter: Some("Change state…".into()),
                     rows,
                     foot: None,
                     reading,
@@ -1786,6 +1795,20 @@ impl Page {
     }
 }
 
+/// Where a state stands in the workflow: by its category — to do, in progress, done, another kind with in
+/// progress —, then by the board's column that holds it, the tracker's order for one no column holds.
+fn workflow_rank(state: &model::State, columns: &[model::Column]) -> (u8, usize) {
+    let category = match state.category.as_str() {
+        "new" => 0,
+        "done" => 2,
+        _ => 1,
+    };
+    let column = (columns.iter())
+        .position(|c| c.states.contains(&state.id))
+        .unwrap_or(usize::MAX);
+    (category, column)
+}
+
 /// Move to's rows for issues `keys`: each active and future sprint (its issues, when it ends or starts), the Backlog's
 /// top, the Backlog; where one issue is now ticked, and nothing for one in a past sprint.
 fn move_rows(s: &Store, keys: &[String]) -> Body {
@@ -2150,5 +2173,35 @@ mod tests {
         assert_eq!(says, "Unassigned from Juniper Hale");
         let says = reassigned(&juniper, Some(&me), None);
         assert_eq!(says, "Reassigned from Juniper Hale to Kestrel");
+    }
+
+    #[test]
+    fn move_to_lists_the_states_in_the_workflows_order_by_the_boards_columns() {
+        let state = |id: &str, category: &str| model::State {
+            id: id.into(),
+            name: id.into(),
+            category: category.into(),
+        };
+        let column = |name: &str, states: &[&str]| model::Column {
+            name: name.into(),
+            states: states.iter().map(|s| s.to_string()).collect(),
+        };
+        let columns = [
+            column("To do", &["todo"]),
+            column("Doing", &["prog"]),
+            column("Review", &["rev"]),
+            column("Done", &["done"]),
+        ];
+        // As a tracker may give them: review before progress, done first, one state on no column.
+        let mut states = [
+            state("done", "done"),
+            state("rev", "indeterminate"),
+            state("held", "indeterminate"),
+            state("prog", "indeterminate"),
+            state("todo", "new"),
+        ];
+        states.sort_by_key(|s| workflow_rank(s, &columns));
+        let ids: Vec<&str> = states.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, ["todo", "prog", "rev", "held", "done"]);
     }
 }

@@ -13,7 +13,8 @@ your own).
   as a page of its own, staying under Tasks in the menu as a merge request does, nothing beside it; its issues as a
   list beside a preview, or as columns (List · Board, `V`), grouped by state, story or epic (`G`) — on the columns a
   lane across them for each story or epic, folding as the list's groups do —, `Mine · All` with
-  the people's faces beside them, the filter (`⌘F`). Each row's state chip moves the issue (`⌥S`), its face assigns
+  the people's faces beside them, the filter (`⌘F`). Each row's state chip moves the issue (`⌥S`: the states in the workflow's order, the one it is in
+  ticked, typing finds one), its face assigns
   it (`A`, `I` to you; a reassignment says from whom to whom in a toast with Undo, `⌘Z`); the epic, the sprint,
   Blocked by. An issue's key, wherever Tasks writes it, opens the issue in the browser with `⌘` click (`Ctrl`
   elsewhere); a plain click does what the line it is on does.
