@@ -305,7 +305,12 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
         .w(px(28.))
         .px_0()
         .justify_center()
-        .child(look::board_glyph(14.))
+        // Stacked, not a board's glyph: that one is List · Board's beside it.
+        .child(
+            icons::icon("layers")
+                .size(px(14.))
+                .text_color(theme::text()),
+        )
         .tip("All boards")
         .on_click(move |_, _, cx| b1.update(cx, |p, cx| p.open_boards(cx)));
     let faces = page.update(cx, |p, cx| p.faces(cx));
@@ -316,7 +321,24 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
         .child(tabs)
         .children(faces)
         .into_any_element();
-    let by_state = page.read(cx).work_by_state;
+    let (by_state, columns) = (page.read(cx).work_by_state, page.read(cx).work_columns);
+    let (v1, v2, v3) = (page.clone(), page.clone(), page.clone());
+    // List · Board as a board's bar has it: the open work as rows, or as columns of cards (Design round 78, A1b).
+    let layout = artoo_plugin_sdk::kit::components::segments()
+        .child(
+            layout_chip(
+                "tasks-list",
+                icons::icon("list").size(px(14.)).text_color(theme::text()),
+                !columns,
+            )
+            .tip("List  V")
+            .on_click(move |_, _, cx| v1.update(cx, |p, cx| p.set_columns(false, cx))),
+        )
+        .child(
+            layout_chip("tasks-board", look::board_glyph(14.), columns)
+                .tip("Board  V")
+                .on_click(move |_, _, cx| v2.update(cx, |p, cx| p.set_columns(true, cx))),
+        );
     let g = page.clone();
     let group = look::small_button("tasks-group", "")
         .h(px(28.))
@@ -342,6 +364,16 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
         ..Default::default()
     };
     parts.actions.push(BarAction::new("tasks-group", group));
+    parts.actions.push(
+        BarAction::new("tasks-layout", layout)
+            .folds(
+                MenuItem::new(if columns { "List" } else { "Board" }, move |_, cx| {
+                    v3.update(cx, |p, cx| p.toggle_view(cx))
+                })
+                .key("V"),
+            )
+            .fold_order(1),
+    );
     parts.actions.push(
         BarAction::new("tasks-boards", boards)
             .folds(MenuItem::new("All boards", move |_, cx| {

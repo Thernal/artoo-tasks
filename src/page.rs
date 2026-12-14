@@ -213,6 +213,8 @@ pub struct Page {
     pub drafts: bool,
     /// Tasks' own page grouped by state, not by board (Group ▾ there, Design round 78, A1b).
     pub work_by_state: bool,
+    /// Tasks' own page as columns of cards, To do, In progress, Done (List · Board there, Design round 78, A1b).
+    pub work_columns: bool,
     /// The board picked in the boards, the space's own page, with ↑ ↓.
     pub board_pick: Option<crate::model::BoardId>,
     pub draft_pick: Option<u64>,
@@ -305,6 +307,7 @@ impl Page {
             workflow: None,
             drafts: false,
             work_by_state: false,
+            work_columns: false,
             board_pick: None,
             draft_pick: None,
             list_lines: Lines::default(),
@@ -645,6 +648,10 @@ impl Page {
 
     /// V: List or Board.
     pub fn toggle_view(&mut self, cx: &mut Context<Self>) {
+        if self.on_work() {
+            self.work_columns = !self.work_columns;
+            return cx.notify();
+        }
         self.store.update(cx, |s, cx| {
             if let Some(b) = s.board.clone() {
                 let v = s.kept.view(&b);
@@ -661,6 +668,10 @@ impl Page {
     }
 
     pub fn set_columns(&mut self, columns: bool, cx: &mut Context<Self>) {
+        if self.on_work() {
+            self.work_columns = columns;
+            return cx.notify();
+        }
         self.store.update(cx, |s, cx| {
             if let Some(b) = s.board.clone() {
                 let v = s.kept.view(&b);

@@ -23,37 +23,70 @@ fn home<'a>(boards: &'a [Board], host: &str, r: &Row) -> Option<&'a Board> {
     })
 }
 
+/// The kinds of state across the boards, as their trackers sort them: a category and the words for it.
+const KINDS: [(&str, &str); 3] = [
+    ("new", "To do"),
+    ("indeterminate", "In progress"),
+    ("done", "Done"),
+];
+
+/// Whether row `r` is in the kind of `category`: an unknown category is To do's.
+fn of_kind(r: &Row, category: &str) -> bool {
+    match category {
+        "new" => !matches!(r.state.category.as_str(), "indeterminate" | "done"),
+        c => r.state.category == c,
+    }
+}
+
 /// The rows kept, grouped by their state's kind across the boards — To do, In progress, then Done — each kind's rows
-/// in the order read; a kind with none is left out.
-pub fn by_state(rows: &[(String, Row)]) -> Vec<Shelf> {
-    [
-        ("new", "To do"),
-        ("indeterminate", "In progress"),
-        ("done", "Done"),
-    ]
-    .into_iter()
-    .filter_map(|(category, name)| {
-        let on: Vec<Row> = (rows.iter())
-            .filter(|(_, r)| match category {
-                "new" => !matches!(r.state.category.as_str(), "indeterminate" | "done"),
-                c => r.state.category == c,
-            })
-            .map(|(_, r)| r.clone())
-            .collect();
-        (!on.is_empty()).then(|| Shelf {
-            id: format!("work-state-{category}"),
-            head: Head::State {
-                name: name.to_owned(),
-                state: crate::model::State {
+/// in the order read; a kind with none is left out, unless `all` (as columns, standing empty as a board's do) and it
+/// is one open work can be in: Done stands only with a row in it, the page being your open work.
+fn kinds(rows: &[(String, Row)], all: bool) -> Vec<Shelf> {
+    (KINDS.into_iter())
+        .filter_map(|(category, name)| {
+            let on: Vec<Row> = (rows.iter())
+                .filter(|(_, r)| of_kind(r, category))
+                .map(|(_, r)| r.clone())
+                .collect();
+            ((all && category != "done") || !on.is_empty()).then(|| Shelf {
+                id: format!("work-state-{category}"),
+                head: Head::State {
                     name: name.to_owned(),
-                    category: category.to_owned(),
-                    ..Default::default()
+                    state: crate::model::State {
+                        name: name.to_owned(),
+                        category: category.to_owned(),
+                        ..Default::default()
+                    },
                 },
-            },
-            rows: on,
+                rows: on,
+            })
         })
-    })
-    .collect()
+        .collect()
+}
+
+/// The columns of Tasks' own page as a board: a kind of state each, holding the states the rows kept are in, so a
+/// board's lanes sort the cards into them (`BoardInfo::column_of`); Done only with a row in it, as `kinds` has it.
+pub fn kinds_info(rows: &[(String, Row)]) -> crate::model::BoardInfo {
+    crate::model::BoardInfo {
+        columns: (KINDS.into_iter())
+            .filter(|(category, _)| {
+                *category != "done" || rows.iter().any(|(_, r)| of_kind(r, category))
+            })
+            .map(|(category, name)| {
+                let mut states: Vec<String> = (rows.iter())
+                    .filter(|(_, r)| of_kind(r, category))
+                    .map(|(_, r)| r.state.id.clone())
+                    .collect();
+                states.sort();
+                states.dedup();
+                crate::model::Column {
+                    name: name.to_owned(),
+                    states,
+                }
+            })
+            .collect(),
+        ..Default::default()
+    }
 }
 
 /// The rows kept, grouped by the board each is on, in the boards' order; a board with none of them is left out.
@@ -118,9 +151,13 @@ impl Page {
             ranked: None,
             empty: None,
             board_name: "Tasks".into(),
-            info: Default::default(),
+            // As columns, each kind of state one (List · Board, Design round 78, A1b).
+            info: match self.work_columns {
+                true => kinds_info(&kept),
+                false => Default::default(),
+            },
             shelves: match self.work_by_state {
-                true => by_state(&kept),
+                true => kinds(&kept, self.work_columns),
                 false => shelves(&boards, &kept),
             },
             count: kept.len(),
@@ -131,7 +168,7 @@ impl Page {
                 true => Group::State,
                 false => Group::Story,
             },
-            columns: false,
+            columns: self.work_columns,
             subtasks: 0,
             people_picked: Vec::new(),
         })
@@ -169,7 +206,7 @@ impl Page {
                 .into_any_element();
         };
         let (mine, all) = self.work_counts(cx).unwrap_or_default();
-        if shown.shelves.is_empty() {
+        if shown.shelves.iter().all(|s| s.rows.is_empty()) {
             let mine_only = self.store.read(cx).mine && mine == 0 && all > 0;
             let (title, words, action) = match (all, mine_only) {
                 (0, _) => (
@@ -199,6 +236,21 @@ impl Page {
                     words,
                     Some(action),
                 ))
+                .into_any_element();
+        }
+        // As columns: To do, In progress and Done side by side, grouped by board a lane for each; no card moves
+        // between them here, its board's columns being its own.
+        if shown.columns {
+            let shown = Rc::new(shown);
+            return (self.page_frame_own())
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .child(self.columns(shown, cx)),
+                )
                 .into_any_element();
         }
         let order = shown.order(&|id| self.folded(id));
@@ -240,6 +292,45 @@ mod tests {
             project: project.map(str::to_owned),
             kind: String::new(),
         }
+    }
+
+    #[test]
+    fn as_columns_the_open_kinds_stand_and_hold_the_states_their_rows_are_in() {
+        let at = |key: &str, id: &str, category: &str| {
+            let mut r = row(key, "PAY");
+            (r.state.id, r.state.category) = (id.into(), category.into());
+            ("acme.atlassian.net".to_owned(), r)
+        };
+        let rows = vec![
+            at("PAY-1", "3", "indeterminate"),
+            at("LED-2", "1", "new"),
+            at("PAY-3", "7", ""),
+            at("LED-4", "3", "indeterminate"),
+        ];
+        let info = kinds_info(&rows);
+        let columns: Vec<(&str, Vec<&str>)> = (info.columns.iter())
+            .map(|c| {
+                (
+                    c.name.as_str(),
+                    c.states.iter().map(String::as_str).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            columns,
+            vec![("To do", vec!["1", "7"]), ("In progress", vec!["3"])]
+        );
+        // Grouped by state: To do and In progress stand, empty or not; Done only with a row in it.
+        let heads: Vec<usize> = kinds(&rows[..1], true)
+            .iter()
+            .map(|s| s.rows.len())
+            .collect();
+        assert_eq!(heads, vec![0, 1]);
+        let done = vec![at("PAY-9", "9", "done")];
+        let names: Vec<String> = (kinds_info(&done).columns.into_iter())
+            .map(|c| c.name)
+            .collect();
+        assert_eq!(names, ["To do", "In progress", "Done"]);
     }
 
     fn row(key: &str, project: &str) -> Row {
@@ -299,7 +390,7 @@ mod tests {
             at("PAY-3", ""),
             at("LED-4", "indeterminate"),
         ];
-        let got: Vec<(String, Vec<String>)> = by_state(&rows)
+        let got: Vec<(String, Vec<String>)> = kinds(&rows, false)
             .into_iter()
             .map(|s| {
                 let Head::State { name, .. } = s.head else {

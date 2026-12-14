@@ -535,6 +535,14 @@ fn install(cx: &mut App) {
             if arg == "drafts" {
                 snap_view.update(cx, |p, cx| p.open_drafts(cx));
             }
+            // `tasks:own=columns` the space's own page as columns, `tasks:own=columns+state` grouped by state too.
+            if let Some(how) = arg.strip_prefix("own=") {
+                snap_view.update(cx, |p, cx| {
+                    p.work_columns = how.split('+').any(|w| w == "columns");
+                    p.work_by_state = how.split('+').any(|w| w == "state");
+                    cx.notify();
+                });
+            }
             if arg == "boards" {
                 snap_view.update(cx, |p, cx| p.open_boards(cx));
             }

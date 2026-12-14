@@ -2536,10 +2536,11 @@ impl Page {
 
     /// The board's columns side by side, each with its cards; grouped by story or epic, a lane for each across
     /// them (`lanes`).
-    fn columns(&mut self, shown: Rc<Shown>, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn columns(&mut self, shown: Rc<Shown>, cx: &mut Context<Self>) -> AnyElement {
         if shown.group != Group::State {
             return self.lanes(shown, cx);
         }
+        let own = self.on_work();
         let mut cols = div()
             .id("tasks-cols")
             .flex_1()
@@ -2596,10 +2597,13 @@ impl Page {
                     .when(backlog, |d| {
                         d.border_1().border_color(theme::island_border())
                     })
-                    .drag_over::<Dragged>(|d, _, _, _| d.bg(theme::hover()))
-                    .on_drop(
-                        cx.listener(move |this, d: &Dragged, _, cx| this.drop_card(&d.key, ix, cx)),
-                    )
+                    // Tasks' own page holds the boards' cards together: none is dropped into its kinds.
+                    .when(!own, |d| {
+                        d.drag_over::<Dragged>(|d, _, _, _| d.bg(theme::hover()))
+                            .on_drop(cx.listener(move |this, d: &Dragged, _, cx| {
+                                this.drop_card(&d.key, ix, cx)
+                            }))
+                    })
                     .child(gpui::list(state, draw).flex_1().min_h_0()),
             );
         }
@@ -2637,24 +2641,27 @@ impl Page {
                     .child(count.to_string()),
             )
             .child(div().flex_1())
-            .child(
-                div()
-                    .id(SharedString::from(format!("col-add-{ix}")))
-                    .size(px(22.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .hover(|s| s.bg(theme::hover()))
-                    .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
-                    .tip(format!("New task in {name}"))
-                    .on_click(cx.listener({
-                        let (name, state) = (name.to_owned(), state.clone());
-                        move |this, _: &ClickEvent, _, cx| {
-                            this.open_sheet_in(&name, state.clone(), cx)
-                        }
-                    })),
-            )
+            // New task in a column: a board's alone, whose column says the state (none on Tasks' own page).
+            .when(!self.on_work(), |d| {
+                d.child(
+                    div()
+                        .id(SharedString::from(format!("col-add-{ix}")))
+                        .size(px(22.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(4.))
+                        .hover(|s| s.bg(theme::hover()))
+                        .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
+                        .tip(format!("New task in {name}"))
+                        .on_click(cx.listener({
+                            let (name, state) = (name.to_owned(), state.clone());
+                            move |this, _: &ClickEvent, _, cx| {
+                                this.open_sheet_in(&name, state.clone(), cx)
+                            }
+                        })),
+                )
+            })
     }
 
     /// Grouped by story or epic, as Jira's swimlanes: the columns' heads across the top, then a lane for each group
@@ -3012,10 +3019,13 @@ impl Page {
             .child(meta)
             .children(self.pop_here(&anchor, PopKind::Ask, cx))
             .children(self.refusal_here(&anchor, &r.key, cx))
-            .on_drag(drag, move |d, _, _, cx| {
-                // Its moves are read as it is lifted, so they are known where it lands.
-                store.update(cx, |s, cx| s.read_moves(&d.key, cx));
-                cx.new(|_| d.clone())
+            // On Tasks' own page a card stays in its kind: its board's columns are not these.
+            .when(!self.on_work(), |d| {
+                d.on_drag(drag, move |d, _, _, cx| {
+                    // Its moves are read as it is lifted, so they are known where it lands.
+                    store.update(cx, |s, cx| s.read_moves(&d.key, cx));
+                    cx.new(|_| d.clone())
+                })
             })
             .tip(format!("{} {}", r.key, r.summary))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
@@ -3030,6 +3040,9 @@ impl Page {
     /// Card `key` dropped on column `ix`: the move the tracker offers into it, made; one that asks for values asks
     /// them where the card is; no way there said in a sentence.
     pub(crate) fn drop_card(&mut self, key: &str, ix: usize, cx: &mut Context<Self>) {
+        if self.on_work() {
+            return;
+        }
         let s = self.store.read(cx);
         let Some(column) = s.board_info().and_then(|i| i.columns.get(ix)).cloned() else {
             return;
