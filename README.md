@@ -47,9 +47,10 @@ your own).
   labels, sprint, then what the project's create screen requires; `⌘↵` creates it, `⌘S` keeps a draft. From a
   column (its `+`, or a state group's) it says the state it lands in, and once made it is moved there.
 - **The Inbox**: an issue assigned to you (also a toast), a mention of you, a change on an issue of yours — each
-  switched in Settings → Notifications.
-- **⌘K**: the Tasks tab finds the issues read by key or words, and the boards by name; a key not read yet
-  (`PAY-427`) is read and is the top hit; in All, Tasks comes first among what is found. Here offers what the page on
+  switched in Settings → Notifications; selected, Open issue goes to its page.
+- **⌘K**: the Tasks tab finds the issues read by key or words (under Issues), and the boards by name (under Boards); a
+  key not read yet (`PAY-427`) is read and is the top hit; in All, the issues come first among what is found, then
+  the commits that name the key and its merge requests. Here offers what the page on
   screen does.
 - **Issue keys in Artoo's texts**: the key of a Jira issue Tasks holds — one on a board it read or keeps, or one opened
   — is a link in a request's description, a branch's name and Artoo's other texts; its card says the kind, state,

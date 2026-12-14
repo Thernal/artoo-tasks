@@ -72,7 +72,8 @@ fn listed(host: &str, n: &News, s: &Store) -> Listed {
             ("State".into(), n.row.state.name.clone()),
             ("Assignee".into(), assignee),
         ],
-        open: format!("Open {}", n.row.key),
+        // The pane's head says the key already (Design round 90, A4): `Open issue`, its facts `The issue`.
+        open: "Open issue".into(),
         who: n.who.clone(),
         badge: Some(match n.told {
             Told::Assigned => "user",

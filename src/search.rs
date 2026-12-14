@@ -18,6 +18,10 @@ use std::time::Duration;
 /// The scope's id: the action `tasks.search` opens ⌘K on it.
 pub const SCOPE: &str = "tasks";
 
+/// The group an issue is listed under, in this scope and in All (Design round 78, C3: `Issues`, then the commits that
+/// name it and its requests); the boards are under `Boards`.
+const ISSUES: &str = "Issues";
+
 /// How long a key typed stays before it is read: typing on reads only the key it ends at.
 const SETTLE: Duration = Duration::from_millis(300);
 
@@ -98,7 +102,7 @@ pub fn scope(store: Entity<Store>, page: Entity<Page>) -> Search {
                 let open = Opens::Route(issue_route(&key, Some(&host)));
                 found.insert(
                     0,
-                    Find::new("Tasks", key, "Reading…".into(), open).glyph(crate::look::TASKS_ICON),
+                    Find::new(ISSUES, key, "Reading…".into(), open).glyph(crate::look::TASKS_ICON),
                 );
             }
             found
@@ -374,7 +378,7 @@ fn find(ask: Ask, s: &Store, boards: &[Board], open_board: &dyn Fn(&Board) -> Op
             Some(p) => format!("Board · {p} · {}", b.site),
             None => format!("Board · {}", b.site),
         };
-        let find = Find::new("Tasks", b.name.clone(), detail, open_board(b));
+        let find = Find::new("Boards", b.name.clone(), detail, open_board(b));
         Some((rank, String::new(), find.glyph("layers")))
     }));
     // The best first; among equals, the latest changed.
@@ -395,13 +399,8 @@ fn issue_find(s: &Store, site: &str, row: &Row) -> Find {
         .unwrap_or_else(|| "Unassigned".into());
     let detail = format!("{} · {who}", row.state.name);
     let open = Opens::Route(issue_route(&row.key, Some(site)));
-    Find::new(
-        "Tasks",
-        format!("{} {}", row.key, row.summary),
-        detail,
-        open,
-    )
-    .glyph(crate::look::TASKS_ICON)
+    Find::new(ISSUES, format!("{} {}", row.key, row.summary), detail, open)
+        .glyph(crate::look::TASKS_ICON)
 }
 
 #[cfg(test)]
