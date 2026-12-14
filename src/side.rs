@@ -355,19 +355,10 @@ fn board_row(
 /// Code's Go to file has it, in line with the rows under it (the owner, 2026-12-05: as the other pages' fields).
 fn filter_field(p: &Page, typing: bool) -> AnyElement {
     let shown = p.boards_filter.clone();
-    let row = div()
-        .id("tasks-boards-filter")
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .h(px(28.))
-        .px(px(8.))
-        .rounded(px(artoo_plugin_sdk::kit::ROW_RADIUS))
-        .bg(theme::base())
-        .text_size(px(13.))
+    // The kit's field, a bar's 28: its edge the accent while it has the keyboard.
+    let row = artoo_plugin_sdk::kit::components::field_frame("tasks-boards-filter", typing, 28.)
+        .flex_shrink(1.)
         .text_color(theme::faint())
-        .cursor_text()
-        .when(typing, |d| d.border_1().border_color(theme::focus()))
         .child(
             icons::icon("search")
                 .size(px(13.))

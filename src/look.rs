@@ -5,6 +5,7 @@ use crate::model::{Epic, Person, State};
 use artoo_plugin_sdk::gpui::{
     self, Div, FontWeight, Hsla, SharedString, Stateful, div, prelude::*,
 };
+use artoo_plugin_sdk::kit::components::{self, Kind, Size};
 use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::{discussion, icons, motion, px, theme};
 
@@ -294,33 +295,18 @@ pub fn blocked_mark() -> Div {
     )
 }
 
-/// A small button drawn as the design's `.button` in a line of facts: words on the panel's colour, a hairline round.
+/// A small button in a line of facts: the kit's outlined button, a row's 24, its states the kit's.
 pub fn small_button(
     id: impl Into<SharedString>,
     words: impl Into<SharedString>,
 ) -> gpui::Stateful<Div> {
-    div()
-        .id(id.into())
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .h(px(24.))
-        .px(px(10.))
-        .rounded(px(6.))
-        .border_1()
-        .border_color(theme::island_border())
-        .text_size(px(12.))
-        .text_color(theme::text())
-        .cursor_pointer()
-        .hover(|s| s.bg(theme::hover()))
-        .child(words.into())
+    components::button(id.into(), Kind::Outlined, Size::Row).child(words.into())
 }
 
 /// `small_button` as tall as the kit's filled button, for a row it shares with one: one height in a row (the owner,
-/// 2026-11-26).
+/// 2026-11-26) — the kit's outlined button, a bar's 28.
 pub fn button(id: impl Into<SharedString>, words: impl Into<SharedString>) -> gpui::Stateful<Div> {
-    small_button(id, words).h(px(28.)).text_size(px(13.))
+    components::button(id.into(), Kind::Outlined, Size::Bar).child(words.into())
 }
 
 /// `square_button` as tall as the kit's filled button, for a row it shares with one.
@@ -371,19 +357,11 @@ pub fn square_button(id: impl Into<SharedString>, icon: &'static str) -> gpui::S
             .size(px(24.))
             .child(icons::icon(icon).size(px(14.)).text_color(theme::removed()));
     }
-    div()
-        .id(id.into())
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .size(px(24.))
-        .rounded(px(6.))
-        .border_1()
-        .border_color(theme::island_border())
-        .cursor_pointer()
-        .hover(|s| s.bg(theme::hover()))
-        .child(icons::icon(icon).size(px(14.)).text_color(theme::muted()))
+    // The kit's outlined button, square, its glyph in the kind's ink.
+    components::button(id.into(), Kind::Outlined, Size::Row)
+        .w(px(Size::Row.height()))
+        .px(px(0.))
+        .child(components::glyph(icon, Kind::Outlined))
 }
 
 /// `button` for what cannot be undone (Remove): the danger's colour on its tint.

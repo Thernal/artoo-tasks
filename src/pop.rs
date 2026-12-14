@@ -37,25 +37,9 @@ pub enum Lead {
     Turn(bool),
 }
 
-/// A row's check, ticked or not.
+/// A row's check, ticked or not: the kit's checkbox.
 fn check_box(on: bool) -> Div {
-    div()
-        .flex_none()
-        .size(px(14.))
-        .rounded(px(3.))
-        .border_1()
-        .border_color(if on { theme::accent() } else { theme::faint() })
-        .when(on, |d| d.bg(theme::accent()))
-        .flex()
-        .items_center()
-        .justify_center()
-        .when(on, |d| {
-            d.child(
-                icons::icon("check")
-                    .size(px(10.))
-                    .text_color(theme::on_accent()),
-            )
-        })
+    artoo_plugin_sdk::kit::components::checkbox(on)
 }
 
 /// What picking a row does.

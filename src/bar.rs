@@ -215,8 +215,8 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         .children(faces)
         .into_any_element();
     let (v1, v2, v3) = (page.clone(), page.clone(), page.clone());
-    let layout = controls::group()
-        .h(px(28.))
+    // The kit's segmented switch, a bar's 28 in its 1 px frame.
+    let layout = artoo_plugin_sdk::kit::components::segments()
         .child(
             layout_chip(
                 "tasks-list",
@@ -375,13 +375,10 @@ fn path(up: Vec<String>, name: &str, count: Option<String>) -> PagePath {
     }
 }
 
-/// One of the layout pair: a glyph alone on a 24 px square, its word the tooltip.
+/// One of the layout pair: the kit's segment, a glyph alone on a 24 px square, its word the tooltip.
 fn layout_chip(id: &'static str, glyph: impl IntoElement, on: bool) -> Stateful<gpui::Div> {
-    controls::chip(id, "", on)
-        .size(px(24.))
-        .p_0()
-        .flex()
-        .items_center()
-        .justify_center()
+    artoo_plugin_sdk::kit::components::segment(id, on)
+        .w(px(24.))
+        .px(px(0.))
         .child(glyph)
 }
