@@ -34,15 +34,12 @@ struct Dragged {
 
 impl Render for Dragged {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
+        // The kit's floating card, its edge the accent's while it is carried.
+        artoo_plugin_sdk::kit::components::floating_card()
             .w(px(220.))
             .px(px(10.))
             .py(px(8.))
-            .rounded(px(6.))
-            .bg(theme::panel())
-            .border_1()
             .border_color(theme::accent())
-            .shadow_lg()
             .text_size(px(12.))
             .text_color(theme::text())
             .opacity(0.9)

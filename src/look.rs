@@ -205,20 +205,9 @@ pub fn epic_lozenge(epic: &Epic) -> Stateful<Div> {
         .child(div().truncate().child(epic.name.clone()))
 }
 
-/// A label's pill.
+/// A label: the kit's tag, a dot in the hue of its name (Design's `.tag`).
 pub fn pill(text: &str) -> Div {
-    div()
-        .flex_none()
-        .h(px(20.))
-        .px(px(8.))
-        .flex()
-        .items_center()
-        .rounded_full()
-        .bg(theme::hover())
-        .text_color(theme::muted())
-        .text_size(px(11.))
-        .whitespace_nowrap()
-        .child(text.to_owned())
+    components::tag(text.to_owned())
 }
 
 /// How far the sub-tasks are: a 64 px bar, green to `done` of `all`.
