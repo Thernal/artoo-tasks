@@ -17,7 +17,7 @@ use artoo_plugin_sdk::gpui::{
 };
 use artoo_plugin_sdk::kit::composer::{Compose, ComposeAct, Look, Target, Typed as Written};
 use artoo_plugin_sdk::kit::hover::Hover;
-use artoo_plugin_sdk::kit::{controls, icons, input, px, theme};
+use artoo_plugin_sdk::kit::{components, controls, icons, input, px, theme};
 use artoo_plugin_sdk::serde_json::{Value, json};
 use std::rc::Rc;
 
@@ -1535,71 +1535,69 @@ impl Page {
             .draft_pick
             .filter(|id| drafts.iter().any(|d| d.id == *id))
             .unwrap_or(drafts[0].id);
+        // A draft a line (Design round 78, C2): its glyph, its summary, where it goes and its type quiet after it,
+        // when at the end; the one picked lit with the accent's rail.
         let mut list = div()
             .id("tasks-drafts")
             .size_full()
             .flex()
             .flex_col()
+            .gap(px(2.))
+            .p(px(8.))
             .overflow_y_scroll();
-        for (n, d) in drafts.iter().enumerate() {
+        for d in &drafts {
             let id = d.id;
             let on = id == pick;
             list = list.child(
                 div()
                     .id(SharedString::from(format!("draft-{id}")))
-                    // The first row's lit ground keeps inside the card's top corners: a clip is square (the owner,
-                    // 2026-11-27).
-                    .when(n == 0 && !artoo_plugin_sdk::kit::flat(), |s| {
-                        s.rounded_t(px(artoo_plugin_sdk::kit::ISLAND_RADIUS - 1.))
-                    })
+                    .relative()
+                    .flex_none()
+                    .h(px(40.))
+                    .px(px(12.))
                     .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .px(px(14.))
-                    .py(px(10.))
-                    .border_b_1()
-                    .border_color(theme::border())
-                    .when(on, |x| x.bg(theme::selected()))
-                    .hover(|x| x.bg(theme::hover()))
+                    .items_center()
+                    .gap(px(10.))
+                    .rounded(px(artoo_plugin_sdk::kit::ROW_RADIUS))
+                    .when(on, |x| {
+                        x.bg(theme::selected())
+                            .child(controls::rail(theme::accent(), 2., 0.))
+                    })
+                    .when(!on, |x| x.hover(|x| x.bg(theme::hover())))
                     .cursor_pointer()
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_size(px(13.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(theme::text())
-                                    .child(if d.summary.is_empty() {
-                                        "No summary".to_owned()
-                                    } else {
-                                        d.summary.clone()
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(theme::faint())
-                                    .child(by_when(d)),
-                            ),
+                        icons::icon("pencil")
+                            .flex_none()
+                            .size(px(14.))
+                            .text_color(theme::muted()),
                     )
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .text_size(px(12.))
-                            .text_color(theme::muted())
-                            .child(look::kind_mark(&d.kind.1, false))
-                            .child(d.project.clone())
-                            .when(!d.words.is_empty(), |x| {
-                                x.child(look::sep()).child(d.words.clone())
+                            .flex_shrink(1.)
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(13.))
+                            .text_color(theme::text())
+                            .child(if d.summary.is_empty() {
+                                "No summary".to_owned()
+                            } else {
+                                d.summary.clone()
                             }),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(12.))
+                            .text_color(theme::faint())
+                            .child(format!("{} · {}", project_name(&d.project), d.kind.1)),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(12.))
+                            .text_color(theme::faint())
+                            .child(by_when(d)),
                     )
                     .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
                         this.draft_pick = Some(id);
@@ -1615,15 +1613,19 @@ impl Page {
             .find(|d| d.id == pick)
             .cloned()
             .unwrap_or_default();
+        // The preview's facts, labelled rows with a rule under each (Design's facts).
         let kv = |k: &str, v: AnyElement| {
             div()
                 .flex()
                 .items_center()
-                .gap(px(10.))
-                .text_size(px(12.))
+                .min_h(px(36.))
+                .border_b_1()
+                .border_color(theme::border())
+                .text_size(px(13.))
                 .child(
                     div()
-                        .w(px(84.))
+                        .w(px(100.))
+                        .flex_none()
                         .text_color(theme::faint())
                         .child(k.to_owned()),
                 )
@@ -1633,101 +1635,161 @@ impl Page {
         let mut rows = div()
             .flex()
             .flex_col()
-            .gap(px(8.))
+            .border_t_1()
+            .border_color(theme::border())
             .child(kv(
                 "Where",
                 div()
-                    .flex_1()
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .child(div().child(d.project.clone()))
+                    .gap(px(8.))
+                    .text_color(theme::text())
+                    // The project's letters on its mark, then its name (Design round 78, C2).
                     .child(
                         div()
-                            .id("draft-kept")
-                            .flex_none()
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .text_color(theme::faint())
-                            .child(
-                                icons::icon("pencil")
-                                    .size(px(12.))
-                                    .text_color(theme::muted()),
-                            )
-                            .child(look::short_ago(d.at))
-                            .tip_two(
-                                "Draft",
-                                format!(
-                                    "Kept on this Mac until it is created · saved {}",
-                                    artoo_plugin_sdk::kit::format::ago(d.at)
-                                ),
-                            ),
+                            .child(artoo_plugin_sdk::kit::monogram::monogram(
+                                &artoo_plugin_sdk::kit::monogram::initials(project_name(
+                                    &d.project,
+                                )),
+                                artoo_plugin_sdk::kit::monogram::hue(&d.project),
+                                18.,
+                            ))
+                            .child(project_name(&d.project).to_owned()),
                     )
-                    .into_any_element(),
-            ))
-            .child(kv(
-                "Type",
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(look::kind_mark(&d.kind.1, false))
-                    .child(d.kind.1.clone())
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(look::kind_mark(&d.kind.1, false))
+                            .child(d.kind.1.clone()),
+                    )
                     .into_any_element(),
             ));
         if let Some(o) = d.fields.as_object() {
             for (k, v) in o {
                 let said = d.said[k.as_str()].as_str().map(str::to_owned);
                 if let Some(w) = said.or_else(|| crate::issue::value_words(v)) {
-                    rows = rows.child(kv(&field_name(k), div().child(w).into_any_element()));
+                    rows = rows.child(kv(
+                        &field_name(k),
+                        div().text_color(theme::text()).child(w).into_any_element(),
+                    ));
                 }
             }
         }
+        // Its head: Draft and when it was kept; the bin, Edit and Create task at the end (Design round 78, C2).
+        let head = div()
+            .flex_none()
+            .h(px(44.))
+            .px(px(16.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .border_b_1()
+            .border_color(theme::border())
+            .child(
+                div()
+                    .id("draft-kept")
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(13.))
+                    .text_color(theme::muted())
+                    .child(
+                        icons::icon("pencil")
+                            .size(px(14.))
+                            .text_color(theme::muted()),
+                    )
+                    .child(format!("Draft · {}", look::short_ago(d.at)))
+                    .tip_two(
+                        "Draft",
+                        format!(
+                            "Kept on this Mac until it is created · saved {}",
+                            artoo_plugin_sdk::kit::format::ago(d.at)
+                        ),
+                    ),
+            )
+            .child(div().flex_1())
+            .child(
+                components::button(
+                    "draft-delete",
+                    components::Kind::Quiet,
+                    components::Size::Bar,
+                )
+                .w(px(components::Size::Bar.height()))
+                .px(px(0.))
+                .child(
+                    icons::icon("trash")
+                        .size(px(14.))
+                        .text_color(theme::removed()),
+                )
+                .tip("Delete the draft  ⌘⌫")
+                .on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| this.delete_draft(id, cx)),
+                ),
+            )
+            .child(
+                look::button("draft-edit", "Edit")
+                    .tip("Edit in New task  ↵")
+                    .on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| this.open_draft(id, cx)),
+                    ),
+            )
+            .child(
+                components::button_with(
+                    "draft-create",
+                    components::Kind::Primary,
+                    components::Size::Bar,
+                    None,
+                    "Create task",
+                )
+                // Created at once; what the board still asks for keeps New task open on it.
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.open_draft(id, cx);
+                    this.create(cx);
+                })),
+            );
         let preview = artoo_plugin_sdk::kit::island()
             .size_full()
             .flex()
             .flex_col()
-            .gap(px(14.))
-            .p(px(20.))
             .bg(theme::editor())
+            .child(head)
             .child(
                 div()
-                    .text_size(px(18.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme::text())
-                    .child(d.summary.clone()),
-            )
-            .child(rows)
-            .when(!d.description.is_empty(), |x| {
-                x.child(div().text_size(px(13.)).text_color(theme::text()).child(
-                    artoo_plugin_sdk::kit::markdown::body(
-                        &d.description,
-                        true,
-                        "tasks-draft-desc",
-                        None,
-                        None,
-                        cx,
-                    ),
-                ))
-            })
-            .child(
-                div()
+                    .id("draft-body")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
                     .flex()
-                    .items_center()
-                    .gap(px(8.))
+                    .flex_col()
+                    .gap(px(16.))
+                    .px(px(24.))
+                    .py(px(20.))
                     .child(
-                        controls::primary_button("draft-open", "Open", "↵").on_click(
-                            cx.listener(move |this, _: &ClickEvent, _, cx| this.open_draft(id, cx)),
-                        ),
+                        div()
+                            .text_size(px(20.))
+                            .line_height(px(26.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme::text())
+                            .child(d.summary.clone()),
                     )
-                    .child(
-                        // Its glyph alone, as the design draws it (the owner, 2026-11-26).
-                        look::icon_action("draft-delete", "trash", "Delete the draft  ⌘⌫")
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.delete_draft(id, cx)
-                            })),
-                    ),
+                    .child(rows)
+                    .when(!d.description.is_empty(), |x| {
+                        x.child(div().text_size(px(13.)).text_color(theme::text()).child(
+                            artoo_plugin_sdk::kit::markdown::body(
+                                &d.description,
+                                true,
+                                "tasks-draft-desc",
+                                None,
+                                None,
+                                cx,
+                            ),
+                        ))
+                    }),
             );
         let list = artoo_plugin_sdk::kit::island()
             .size_full()
@@ -1823,6 +1885,13 @@ fn column_value(f: &Field, c: &InColumn) -> Option<(String, String)> {
         return None;
     }
     (c.column.states.iter()).find_map(|s| f.values.iter().find(|(id, _)| id == s).cloned())
+}
+
+/// A draft's project by its name, its key left out (`PAY Payments` → `Payments`); a key alone stays.
+fn project_name(project: &str) -> &str {
+    project
+        .split_once(' ')
+        .map_or(project, |(_, name)| name.trim())
 }
 
 fn field_name(id: &str) -> String {

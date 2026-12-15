@@ -35,6 +35,18 @@ pub fn kind_color(kind: &str, subtask: bool) -> Hsla {
     }
 }
 
+/// A kind's glyph, where one is drawn alone (the key card): the same as its square's.
+pub fn kind_glyph(kind: &str, subtask: bool) -> &'static str {
+    match kind.to_lowercase().as_str() {
+        _ if subtask => "list-checks",
+        "bug" => "bug",
+        "story" => "bookmark",
+        "task" => "check",
+        "epic" => "layers",
+        _ => "circle-dot",
+    }
+}
+
 /// A kind's square, 14 px, its glyph in the base colour: what kind of issue it is, said on hover.
 pub fn kind_mark(kind: &str, subtask: bool) -> Div {
     let glyph = match kind.to_lowercase().as_str() {
@@ -48,15 +60,7 @@ pub fn kind_mark(kind: &str, subtask: bool) -> Div {
             .rounded_full()
             .bg(theme::base())
             .into_any_element(),
-        "story" => icons::icon("bookmark")
-            .size(px(10.))
-            .text_color(theme::base())
-            .into_any_element(),
-        "task" => icons::icon("check")
-            .size(px(10.))
-            .text_color(theme::base())
-            .into_any_element(),
-        "epic" => icons::icon("layers")
+        "story" | "task" | "epic" => icons::icon(kind_glyph(kind, false))
             .size(px(10.))
             .text_color(theme::base())
             .into_any_element(),
@@ -508,15 +512,31 @@ pub fn board_glyph(size: f32) -> Div {
 
 /// `board_glyph` in colour `line`: a board's row in Boards draws it quiet.
 pub fn board_glyph_in(size: f32, line: gpui::Rgba) -> Div {
+    // A kanban's columns, each as tall as what it holds (Lucide's `square-kanban`): not the diff's Split, two equal
+    // panes (one glyph, one thing: Design's components review, DESIGN-RULES 2.3).
+    let inner = size - 2.;
+    let bar = move |tall: f32| {
+        div()
+            .flex_none()
+            .w(px(1.5))
+            .h(px((inner * tall).round()))
+            .rounded_full()
+            .bg(line)
+    };
     div()
         .flex_none()
-        .size(px(size - 2.))
+        .size(px(inner))
         .rounded(px(3.))
         .border_1()
         .border_color(line)
         .flex()
-        .child(div().w_1_3().h_full().border_r_1().border_color(line))
-        .child(div().w_1_3().h_full().border_r_1().border_color(line))
+        .items_start()
+        .justify_center()
+        .gap(px((inner / 6.).round()))
+        .pt(px((inner * 0.2).round()))
+        .child(bar(0.4))
+        .child(bar(0.25))
+        .child(bar(0.5))
 }
 
 /// Nobody: a dashed ring with an outline of a person, as the design draws an unassigned issue.

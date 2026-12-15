@@ -44,7 +44,9 @@ your own).
 - **The last boards**: the five read last are kept on the Mac (`boards.json`, yours alone) and shown at the next
   start before the tracker answers, or while it cannot be reached; an account removed takes its boards with it.
 - **New task** (`⌥⌘N`): a sheet over the window — project, type, epic, summary, description, assignee, priority,
-  labels, sprint, then what the project's create screen requires; `⌘↵` creates it, `⌘S` keeps a draft. From a
+  labels, sprint, then what the project's create screen requires; `⌘↵` creates it, `⌘S` keeps a draft. Drafts lists
+  them a line each, with where it goes and its type; picked, its head has the bin, Edit (`↵`, the sheet on it) and
+  Create task, which creates it at once unless the project still asks for something. From a
   column (its `+`, or a state group's) it says the state it lands in, and once made it is moved there.
 - **The Inbox**: an issue assigned to you (also a toast), a mention of you, a change on an issue of yours — each
   switched in Settings → Notifications; selected, Open issue goes to its page.

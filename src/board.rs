@@ -1915,23 +1915,19 @@ impl Page {
         // New task in the group: a column's state, an epic.
         let add =
             |cx: &mut Context<Self>, words: String, epic: Option<String>, state: Option<State>| {
-                div()
-                    .id(SharedString::from(format!("shelf-add-{}", words)))
-                    .size(px(20.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .hover(|s| s.bg(theme::hover()))
-                    .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
-                    .tip(format!("New task in {words}"))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        cx.stop_propagation();
-                        match &state {
-                            Some(state) => this.open_sheet_in(&words, state.clone(), cx),
-                            None => this.open_sheet(epic.clone(), None, cx),
-                        }
-                    }))
+                artoo_plugin_sdk::kit::components::icon_button(
+                    SharedString::from(format!("shelf-add-{}", words)),
+                    "plus",
+                    artoo_plugin_sdk::kit::components::Size::Inner,
+                )
+                .tip(format!("New task in {words}"))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    cx.stop_propagation();
+                    match &state {
+                        Some(state) => this.open_sheet_in(&words, state.clone(), cx),
+                        None => this.open_sheet(epic.clone(), None, cx),
+                    }
+                }))
             };
         let chevron = look::chevron(SharedString::from(format!("shelf-turn-{id}")), !folded, 12.);
         let head = match &shelf.head {
@@ -2246,7 +2242,12 @@ impl Page {
             .border_b_1()
             .border_color(theme::border())
             .when(tinted, |d| d.bg(theme::warning_bg()))
-            .when(picked && !tinted, |d| d.bg(theme::selected()))
+            // The open issue: the accent's faint tint and its rail at the left edge (Design's `irow.on`).
+            .when(picked && !tinted, |d| {
+                d.relative().bg(theme::tint(theme::T::Accent, 8)).child(
+                    artoo_plugin_sdk::kit::controls::rail(theme::accent(), 2., 0.),
+                )
+            })
             .when(checked && !picked && !tinted, |d| d.bg(theme::hover()))
             .when(!picked && !tinted, |d| d.hover(|s| s.bg(theme::hover())))
             .when(saving, |d| d.opacity(0.7))
@@ -2378,20 +2379,16 @@ impl Page {
             )
             .child(rule())
             .child(
-                div()
-                    .id("tasks-selection-clear")
-                    .size(px(20.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .hover(|s| s.bg(theme::hover()))
-                    .child(icons::icon("x").size(px(12.)).text_color(theme::muted()))
-                    .tip("Let them go")
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.selected.clear();
-                        cx.notify();
-                    })),
+                artoo_plugin_sdk::kit::components::icon_button(
+                    "tasks-selection-clear",
+                    "x",
+                    artoo_plugin_sdk::kit::components::Size::Inner,
+                )
+                .tip("Let them go")
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.selected.clear();
+                    cx.notify();
+                })),
             );
         Some(
             div()
@@ -2644,22 +2641,18 @@ impl Page {
             // New task in a column: a board's alone, whose column says the state (none on Tasks' own page).
             .when(!self.on_work(), |d| {
                 d.child(
-                    div()
-                        .id(SharedString::from(format!("col-add-{ix}")))
-                        .size(px(22.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(4.))
-                        .hover(|s| s.bg(theme::hover()))
-                        .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
-                        .tip(format!("New task in {name}"))
-                        .on_click(cx.listener({
-                            let (name, state) = (name.to_owned(), state.clone());
-                            move |this, _: &ClickEvent, _, cx| {
-                                this.open_sheet_in(&name, state.clone(), cx)
-                            }
-                        })),
+                    artoo_plugin_sdk::kit::components::icon_button(
+                        SharedString::from(format!("col-add-{ix}")),
+                        "plus",
+                        artoo_plugin_sdk::kit::components::Size::Inner,
+                    )
+                    .tip(format!("New task in {name}"))
+                    .on_click(cx.listener({
+                        let (name, state) = (name.to_owned(), state.clone());
+                        move |this, _: &ClickEvent, _, cx| {
+                            this.open_sheet_in(&name, state.clone(), cx)
+                        }
+                    })),
                 )
             })
     }
@@ -2875,20 +2868,18 @@ impl Page {
                     .child(look::count_chip(format!("{done} of {all}")))
                     .child(div().flex_1())
                     .child(
-                        div()
-                            .id(SharedString::from(format!("lane-add-{id}")))
-                            .size(px(20.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(4.))
-                            .hover(|s| s.bg(theme::hover()))
-                            .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
-                            .tip(format!("New task in {name}"))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        artoo_plugin_sdk::kit::components::icon_button(
+                            SharedString::from(format!("lane-add-{id}")),
+                            "plus",
+                            artoo_plugin_sdk::kit::components::Size::Inner,
+                        )
+                        .tip(format!("New task in {name}"))
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, cx| {
                                 cx.stop_propagation();
                                 this.open_sheet(Some(key.clone()), None, cx);
-                            })),
+                            },
+                        )),
                     )
             }
             Head::Epic {

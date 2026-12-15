@@ -83,18 +83,6 @@ fn find(store: &Store, text: &str) -> Vec<Range<usize>> {
         .collect()
 }
 
-/// A kind's glyph on the card.
-fn glyph(kind: &str, subtask: bool) -> &'static str {
-    match kind.to_lowercase().as_str() {
-        _ if subtask => "list-checks",
-        "bug" => "bug",
-        "story" => "bookmark",
-        "task" => "check",
-        "epic" => "layers",
-        _ => "circle-dot",
-    }
-}
-
 /// The start of a description in plain words: its first paragraph that is no heading, without markdown's marks.
 fn excerpt(description: &str) -> String {
     let Some(first) = (crate::model::paragraphs(description).into_iter())
@@ -163,7 +151,7 @@ fn card(store: &Store, key: &str) -> Option<IssueCard> {
     });
     Some(IssueCard {
         key: row.key.clone(),
-        icon: glyph(&row.kind, row.subtask),
+        icon: crate::look::kind_glyph(&row.kind, row.subtask),
         kind_tint: Some(look::kind_color(&row.kind, row.subtask).into()),
         title: row.summary.clone(),
         source: "Jira".to_owned(),

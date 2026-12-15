@@ -17,7 +17,7 @@ use artoo_plugin_sdk::gpui::{
     SharedString, Window, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::hover::{Hover, card_frame};
-use artoo_plugin_sdk::kit::{controls, icons, input, motion, px, room, theme};
+use artoo_plugin_sdk::kit::{controls, icons, input, monogram, motion, px, room, theme};
 use artoo_plugin_sdk::shell::marks::{self, Mark};
 use artoo_plugin_sdk::shell::{Frame, Typed};
 use artoo_tasks_api::TrackerKind;
@@ -1241,30 +1241,16 @@ fn adds() -> String {
     }
 }
 
-/// A tracker kind's mark: its name's first letter, on Jira's blue, Trello's or another's own hue.
+/// A tracker kind's mark: its name's first letter in its name's hue, the kit's one mark for every source (Design's
+/// components review, 2026-12-10: no brand colours).
 pub fn mark(kind: &TrackerKind) -> impl IntoElement {
     let letter: String = kind.name.chars().take(1).collect();
-    let hue = match kind.id.as_str() {
-        trackers::JIRA => 2,
-        trackers::TRELLO => 4,
-        _ => 6,
-    };
-    div()
-        .flex_none()
-        .size(px(28.))
-        .rounded(px(6.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(crate::look::tint(theme::code(hue), 0.2))
-        .text_color(theme::code(hue))
-        .font_weight(FontWeight::BOLD)
-        .child(letter)
+    monogram::monogram(&letter, monogram::hue(&kind.name), 28.)
 }
 
 /// A project in an account's row: the mark the rail draws for it.
 fn project_mark(mark: &Mark) -> gpui::Div {
-    mark.draw(20.).rounded(px(5.)).text_size(px(9.))
+    mark.draw(20.)
 }
 
 /// The card over an account's marks: every project that reads it, its mark and its name.
