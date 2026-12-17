@@ -166,7 +166,24 @@ fn bare_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
 
 /// A fact of the head as a pill (Design's issue page, round 75: `h.pill`), ringed while its list is open.
 fn pill_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
-    artoo_plugin_sdk::kit::components::pill(id.into())
+    // The kit's `components::pill` (28 high, 9 in, small at medium on a faint fill in a hairline) is after the SDK
+    // this plugin builds on: drawn here the same.
+    div()
+        .id(id.into())
+        .flex_none()
+        .h(px(28.))
+        .px(px(9.))
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .rounded(px(6.))
+        .bg(theme::overlay(3))
+        .border_1()
+        .border_color(theme::float_ring())
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(theme::body())
+        .whitespace_nowrap()
         .relative()
         .cursor_pointer()
         .hover(|s| s.bg(theme::hover()))
@@ -1395,10 +1412,10 @@ impl Page {
                         .id("tasks-sub-count")
                         .text_size(px(12.))
                         .text_color(theme::muted())
-                        .child(format!("{done}/{all}"))
+                        // `1 of 3`, as Design's head (round 79), no bar.
+                        .child(format!("{done} of {all}"))
                         .tip(format!("{done} of {all} sub-tasks done")),
                 )
-                .child(look::progress(done, all))
             });
         let mut list = div().flex().flex_col();
         let site = issue.site.clone();
@@ -1423,14 +1440,15 @@ impl Page {
                     .flex()
                     .items_center()
                     .gap(px(10.))
-                    .h(px(36.))
+                    .h(px(34.))
                     .px(px(16.))
-                    .border_b_1()
-                    .border_color(theme::border())
+                    .rounded(px(6.))
                     .when(bad, |d| d.bg(theme::danger_bg()))
                     .cursor_pointer()
                     .hover(|s| s.bg(theme::hover()))
-                    .child(look::kind_mark(&s.kind, true))
+                    // Its state's glyph first, a click moving it (Design round 79's sub-task rows: ring, key, title,
+                    // face; no rule between them).
+                    .child(self.state_ring_control(&s, Anchor::Sub(key.clone()), cx))
                     .child(self.issue_link("sub", &s.key, look::key(&s.key), cx))
                     .child(
                         div()
@@ -1438,22 +1456,10 @@ impl Page {
                             .min_w_0()
                             .truncate()
                             .text_size(px(13.))
-                            .text_color(if s.state.done() {
-                                theme::muted()
-                            } else {
-                                theme::text()
-                            })
-                            .when(s.state.done(), |d| d.line_through())
+                            .text_color(theme::body())
                             .child(s.summary.clone()),
                     )
                     .child(face)
-                    .child(
-                        div()
-                            .w(px(110.))
-                            .flex()
-                            .justify_end()
-                            .child(self.state_control(&s, Anchor::Sub(key.clone()), true, cx)),
-                    )
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.open_issue(&open_key, cx)
                     })),
@@ -1483,8 +1489,7 @@ impl Page {
                     .cursor_text()
                     .hover(|s| s.bg(theme::hover()))
                     .child(icons::icon("plus").size(px(13.)).text_color(theme::faint()))
-                    .child(div().flex_1().child("Add a sub-task…"))
-                    .child(div().text_size(px(11.)).child("N"))
+                    .child(div().flex_1().child("Add a sub-task"))
                     .tip("Add a sub-task  N")
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.start_sub(cx))),
                 INPUT_SUB,
@@ -1679,13 +1684,15 @@ impl Page {
                 div()
                     .relative()
                     .child(
-                        look::small_button("tasks-link-add", "Link")
-                            .child(icons::icon("link").size(px(12.)).text_color(theme::muted()))
-                            .when(open, |d| d.border_color(theme::accent()))
-                            .tip("Link an issue  L")
-                            .on_click(
-                                cx.listener(|this, _: &ClickEvent, _, cx| this.open_link(cx)),
-                            ),
+                        // A + alone at the head's end, as Design's (round 79).
+                        artoo_plugin_sdk::kit::components::icon_button(
+                            "tasks-link-add",
+                            "plus",
+                            artoo_plugin_sdk::kit::components::Size::Inner,
+                        )
+                        .when(open, |d| d.bg(theme::hover()))
+                        .tip("Link an issue  L")
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_link(cx))),
                     )
                     .child({
                         let spot = self.issue.link_spot.clone();
@@ -2162,20 +2169,20 @@ impl Page {
                     .text_size(px(12.))
                     .text_color(theme::muted())
                     .child(issue.attachments.len().to_string()),
-            )
-            .child(div().flex_1())
-            .child(
-                look::small_button("tasks-attach", "Add")
-                    .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
-                    // ⇧⌘A is the Agents window's while nothing is typed; a comment being written takes it.
-                    .tip_two("Add a file", "Or drop one on the page")
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.pick_attachment(cx))),
             );
         let (pictures, files): (Vec<&Attachment>, Vec<&Attachment>) =
             issue.attachments.iter().partition(|a| a.image());
         let open = self.shown_whole(cx);
-        let any_picture = !pictures.is_empty();
-        let mut tiles = div().flex().flex_wrap().gap(px(10.)).p(px(12.));
+        let size = |a: &Attachment| artoo_plugin_sdk::kit::format::bytes(a.size as usize);
+        // As Design's (round 79, `more=1`): one line of tiles — a picture 130 × 72 with its name and size under, a
+        // file a chip with its size, then Add, dashed.
+        let mut tiles = div()
+            .flex()
+            .flex_wrap()
+            .items_start()
+            .gap(px(8.))
+            .px(px(16.))
+            .py(px(4.));
         for a in pictures {
             let image = self.store.read(cx).images.get(&a.id).cloned();
             let shown = open.as_deref() == Some(a.id.as_str());
@@ -2183,23 +2190,24 @@ impl Page {
             tiles = tiles.child(
                 div()
                     .id(SharedString::from(format!("tile-{}", a.id)))
-                    .w(px(150.))
+                    .w(px(130.))
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
+                    .gap(px(2.))
                     .cursor_pointer()
                     .child(
                         div()
-                            .h(px(96.))
+                            .h(px(72.))
                             .w_full()
+                            .mb(px(4.))
                             .rounded(px(6.))
                             .overflow_hidden()
-                            .bg(theme::base())
+                            .bg(theme::overlay(3))
                             .border_1()
                             .border_color(if shown {
                                 theme::accent()
                             } else {
-                                theme::border()
+                                theme::island_border()
                             })
                             .children(
                                 image
@@ -2210,52 +2218,66 @@ impl Page {
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(11.))
-                            .text_color(theme::muted())
+                            .text_size(px(12.))
+                            .text_color(theme::body())
                             .child(a.name.clone()),
                     )
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(theme::faint())
+                            .child(size(a)),
+                    )
+                    .tip(a.name.clone())
                     .on_click(
                         cx.listener(move |this, _: &ClickEvent, _, cx| this.open_whole(&id, cx)),
                     ),
             );
         }
-        let mut rows = div().flex().flex_col();
+        let chip = |id: SharedString| {
+            div()
+                .id(id)
+                .flex_none()
+                .h(px(30.))
+                .px(px(10.))
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(theme::island_border())
+                .text_size(px(12.))
+                .cursor_pointer()
+                .hover(|s| s.bg(theme::hover()))
+        };
         for a in files {
             let url = a.content.clone();
-            rows = rows.child(
-                div()
-                    .id(SharedString::from(format!("file-{}", a.id)))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .h(px(34.))
-                    .px(px(16.))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(theme::hover()))
-                    .child(icons::icon("file").size(px(14.)).text_color(theme::muted()))
+            tiles = tiles.child(
+                chip(SharedString::from(format!("file-{}", a.id)))
+                    .bg(theme::overlay(3))
+                    .child(icons::icon("file").size(px(13.)).text_color(theme::muted()))
+                    .child(div().text_color(theme::body()).child(a.name.clone()))
                     .child(
                         div()
-                            .flex_1()
-                            .truncate()
-                            .text_size(px(13.))
-                            .child(a.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
+                            .text_size(px(11.))
                             .text_color(theme::faint())
-                            .child(artoo_plugin_sdk::kit::format::bytes(a.size as usize)),
+                            .child(size(a)),
                     )
                     .on_click(move |_, _, cx| cx.open_url(&url)),
             );
         }
-        section_with(head)
-            .when(any_picture, |d| d.child(tiles))
-            .child(rows)
-            .when(issue.attachments.is_empty(), |d| {
-                d.child(empty_row("No attachments"))
-            })
-            .into_any_element()
+        tiles = tiles.child(
+            chip("tasks-attach".into())
+                .border_dashed()
+                .border_color(theme::border())
+                .text_color(theme::muted())
+                .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
+                .child("Add")
+                // ⇧⌘A is the Agents window's while nothing is typed; a comment being written takes it.
+                .tip_two("Add a file", "Or drop one on the page")
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.pick_attachment(cx))),
+        );
+        section_with(head).child(tiles).into_any_element()
     }
 
     /// + Add: files picked and attached.
