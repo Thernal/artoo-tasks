@@ -47,38 +47,13 @@ pub fn kind_glyph(kind: &str, subtask: bool) -> &'static str {
     }
 }
 
-/// A kind's square, 14 px, its glyph in the base colour: what kind of issue it is, said on hover.
+/// A kind's square, 10 px in its colour (Design's `tty`, Jira's colours): what kind of issue it is, said on hover.
 pub fn kind_mark(kind: &str, subtask: bool) -> Div {
-    let glyph = match kind.to_lowercase().as_str() {
-        _ if subtask => div()
-            .size(px(7.))
-            .border_1()
-            .border_color(theme::base())
-            .into_any_element(),
-        "bug" => div()
-            .size(px(6.))
-            .rounded_full()
-            .bg(theme::base())
-            .into_any_element(),
-        "story" | "task" | "epic" => icons::icon(kind_glyph(kind, false))
-            .size(px(10.))
-            .text_color(theme::base())
-            .into_any_element(),
-        _ => div()
-            .size(px(5.))
-            .rounded_full()
-            .bg(theme::base())
-            .into_any_element(),
-    };
     div()
         .flex_none()
-        .size(px(14.))
+        .size(px(10.))
         .rounded(px(3.))
-        .flex()
-        .items_center()
-        .justify_center()
         .bg(kind_color(kind, subtask))
-        .child(glyph)
 }
 
 /// A priority's arrow and colour: `↑` red for High and over, `=` amber for Medium, `↓` blue for Low and under.
@@ -90,20 +65,41 @@ pub fn priority_of(name: &str) -> (&'static str, Hsla) {
     }
 }
 
-/// A priority: its arrow, then its name unless `word` is false.
+/// How many of a priority's three bars are lit: High and over 3, Medium 2, Low and under 1.
+fn priority_level(name: &str) -> usize {
+    match name.to_lowercase().as_str() {
+        "highest" | "blocker" | "critical" | "high" | "major" => 3,
+        "low" | "lowest" | "minor" | "trivial" => 1,
+        _ => 2,
+    }
+}
+
+/// A priority as Linear's three rising bars, the ones above it dimmed (Design's `prg`), then its name unless `word`
+/// is false.
 pub fn priority(name: &str, word: bool) -> Div {
-    let (arrow, color) = priority_of(name);
+    let lit = priority_level(name);
+    let bars = div()
+        .flex_none()
+        .size(px(14.))
+        .flex()
+        .items_end()
+        .justify_center()
+        .gap(px(1.))
+        .pb(px(1.))
+        .children((0..3).map(|i| {
+            div()
+                .w(px(3.))
+                .h(px(3. + i as f32 * 3.))
+                .rounded(px(1.))
+                .bg(theme::body())
+                .when(i >= lit, |d| d.opacity(0.28))
+        }));
     div()
         .flex_none()
         .flex()
         .items_center()
-        .gap(px(2.))
-        .child(
-            div()
-                .font_weight(FontWeight::BOLD)
-                .text_color(color)
-                .child(arrow),
-        )
+        .gap(px(4.))
+        .child(bars)
         .when(word, |d| d.child(name.to_owned()))
 }
 

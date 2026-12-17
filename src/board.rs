@@ -2466,6 +2466,40 @@ impl Page {
         self.state_opener(r, anchor, chip, cx)
     }
 
+    /// Issue `r`'s state as a fact's value (Design's preview: `stg` · its name · ▾): its glyph, its name, a chevron;
+    /// a click opens Move to as the chip's does.
+    pub fn state_fact_control(
+        &mut self,
+        r: &Row,
+        anchor: Anchor,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (open, refused) = self.state_open(r, &anchor, cx);
+        let fact = div()
+            .id(SharedString::from(format!("st-{}-{}", anchor.id(), r.key)))
+            .flex_none()
+            .h(px(24.))
+            .px(px(4.))
+            .ml(px(-4.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .rounded(px(4.))
+            .cursor_pointer()
+            .hover(|s| s.bg(theme::hover()))
+            .when(open, |d| d.bg(theme::hover()))
+            .when(refused, |d| d.border_1().border_color(theme::removed()))
+            .child(look::state_mark(&r.state, 14.))
+            .child(look::display_state(&r.state.name))
+            .child(
+                icons::icon("chevron")
+                    .size(px(12.))
+                    .text_color(theme::muted()),
+            )
+            .tip("Move  ⌥S");
+        self.state_opener(r, anchor, fact, cx)
+    }
+
     /// Issue `r`'s state as its glyph alone, before a row's title, as Design's rows (the owner, 2026-12-13: what a
     /// chevron stood for an icon): a click opening Move to as the chip's does, its name the tooltip.
     pub fn state_ring_control(
@@ -3177,10 +3211,7 @@ impl Page {
                     .into_any_element(),
             ));
         }
-        rows = rows.child(kv(
-            "State",
-            self.state_control(&r, anchor.clone(), false, cx),
-        ));
+        rows = rows.child(kv("State", self.state_fact_control(&r, anchor.clone(), cx)));
         let assignee = match &r.assignee {
             Some(p) => div()
                 .flex()
@@ -3268,29 +3299,19 @@ impl Page {
                     .into_any_element(),
             ));
         } else if let Some(sp) = &r.sprint {
+            // The sprint, then when it ends, quieter (Design round 78: `Sprint 34  ends Fri 14 Nov`).
             let ends = sp.end.as_ref().map(|end| {
-                let day = model::day_words(end);
                 div()
-                    .id("pv-ends")
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
                     .text_color(theme::muted())
-                    .child(
-                        icons::icon("clock")
-                            .size(px(12.))
-                            .text_color(theme::muted()),
-                    )
-                    .child(day.clone())
-                    .tip(format!("Ends {day}"))
+                    .child(format!("ends {}", model::day_words(end)))
             });
             rows = rows.child(kv(
                 "Sprint",
                 div()
-                    .w_full()
+                    .min_w_0()
                     .flex()
                     .items_center()
-                    .justify_between()
+                    .gap(px(6.))
                     .child(sp.name.clone())
                     .children(ends)
                     .into_any_element(),
@@ -3305,9 +3326,13 @@ impl Page {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(look::kind_mark("Epic", false))
-                    .child(self.issue_link("pv-epic", &e.key, look::key(&e.key), cx))
-                    .child(look::epic_lozenge(e))
+                    // Its lozenge alone, a way to the epic (Design's `epicTag`).
+                    .child(self.issue_link(
+                        "pv-epic",
+                        &e.key,
+                        div().child(look::epic_lozenge(e)),
+                        cx,
+                    ))
                     .into_any_element(),
             ));
         }
@@ -3330,31 +3355,29 @@ impl Page {
                     .items_center()
                     .gap(px(8.))
                     .child(look::progress(r.subtasks.0, r.subtasks.1))
-                    .child(format!("{}/{}", r.subtasks.0, r.subtasks.1))
+                    .child(format!("{} of {}", r.subtasks.0, r.subtasks.1))
                     .into_any_element(),
             ));
         }
         if r.comments > 0 {
+            // How many, then who wrote last and when, quieter (Design: `3  last from Ember Lind, 3h`).
             let last = issue.as_ref().and_then(|i| i.comments.last()).map(|c| {
                 let name = c.author.as_ref().map_or("someone", |p| p.name.as_str());
-                let face = look::face(name, false, 14.);
                 div()
                     .id("pv-last")
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
+                    .min_w_0()
+                    .truncate()
                     .text_color(theme::muted())
-                    .child(face)
-                    .child(short_ago(&c.created))
+                    .child(format!("last from {name}, {}", short_ago(&c.created)))
                     .tip(format!("Last from {name}, {}", model::ago(&c.created)))
             });
             rows = rows.child(kv(
                 "Comments",
                 div()
-                    .w_full()
+                    .min_w_0()
                     .flex()
                     .items_center()
-                    .justify_between()
+                    .gap(px(6.))
                     .child(r.comments.to_string())
                     .children(last)
                     .into_any_element(),
