@@ -315,9 +315,10 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     // Open in the tracker in ⋯, not a button of the bar: Design's board bar is Group, List · Board and New task.
     if let Some(url) = url {
         let words = format!("Open in {}", crate::trackers::tracker_of(&url));
-        parts
-            .more
-            .insert(0, MenuItem::new(words, move |_, cx| cx.open_url(&url)).key("⌥⌘J"));
+        parts.more.insert(
+            0,
+            MenuItem::new(words, move |_, cx| cx.open_url(&url)).key("⌥⌘J"),
+        );
     }
     parts.actions.push(new_task(page));
     Some(parts)
