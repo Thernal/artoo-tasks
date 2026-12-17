@@ -1066,7 +1066,11 @@ impl Page {
     /// The facts line's sprint picker: the slice shown and ▾, its menu the board's slices.
     fn sprint_picker(&mut self, slice: &SliceShown, cx: &mut Context<Self>) -> AnyElement {
         let open = self.pop_at(&Anchor::Picker, PopKind::Sprints);
-        // A pill in the bar, its flag before its name (Design round 80, A1).
+        // The sprint in the bar as words, its flag before its name and when it ends after it (Design round 78:
+        // `.tsprint`); a click opens its menu.
+        let ends = (slice.sprint.as_ref())
+            .and_then(|sp| sp.end.as_ref())
+            .map(|end| format!("ends {}", model::day_words(end)));
         div()
             .id("tasks-picker")
             .relative()
@@ -1075,11 +1079,9 @@ impl Page {
             .gap(px(6.))
             .h(px(28.))
             .min_w_0()
-            .px(px(10.))
+            .px(px(6.))
             .rounded(px(6.))
-            .border_1()
-            .border_color(theme::border())
-            .text_size(px(13.))
+            .text_size(px(12.5))
             .cursor_pointer()
             .hover(|s| s.bg(theme::hover()))
             .when(open, |d| d.bg(theme::hover()))
@@ -1089,21 +1091,18 @@ impl Page {
                     SliceId::Backlog => "archive",
                     _ => "flag",
                 })
-                .size(px(14.))
-                .text_color(theme::muted()),
+                .size(px(13.))
+                .text_color(theme::faint()),
             )
             .child(
                 div()
                     .max_w(px(280.))
                     .truncate()
+                    .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(theme::text())
                     .child(slice.name.clone()),
             )
-            .child(
-                icons::icon("chevron")
-                    .size(px(12.))
-                    .text_color(theme::muted()),
-            )
+            .children(ends.map(|e| div().flex_none().text_color(theme::muted()).child(e)))
             // The sprint's goal on hover (the owner, 2026-11-26), not a line of its own.
             .map(|d| {
                 let goal = (slice.sprint.as_ref())
