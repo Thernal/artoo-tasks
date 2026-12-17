@@ -3155,10 +3155,6 @@ impl Page {
             .as_ref()
             .and_then(|p| shown.all.iter().find(|x| &x.key == p))
             .cloned();
-        let url = issue.as_ref().map(|i| i.url.clone()).or_else(|| {
-            s.site_of(&shown.host)
-                .map(|site| format!("{}/browse/{}", site.url, r.key))
-        });
         let kv = |k: &'static str, v: AnyElement| {
             div()
                 .flex()
@@ -3433,26 +3429,25 @@ impl Page {
                 ))
         });
         let open_key = r.key.clone();
-        // At the top line's end, as Design's preview (round 78, A1): Open in the tracker, then Open.
+        // At the top line's end, as Design's board (`screen=board`): ⋯, the row's menu (Open in the tracker among
+        // it), then Open.
+        let menu_key = r.key.clone();
         let acts = div()
             .flex_none()
             .flex()
             .items_center()
             .gap(px(6.))
-            .children(url.map(|url| {
-                let words = format!("Open in {}", crate::trackers::tracker_of(&url));
-                look::small_button("tasks-pv-jira", "")
-                    .size(px(28.))
-                    .px_0()
-                    .justify_center()
-                    .child(
-                        icons::icon("external")
-                            .size(px(12.))
-                            .text_color(theme::muted()),
-                    )
-                    .tip(format!("{words}  ⌥⌘J"))
-                    .on_click(move |_, _, cx| cx.open_url(&url))
-            }))
+            .child(
+                artoo_plugin_sdk::kit::components::icon_button(
+                    "tasks-pv-more",
+                    "ellipsis",
+                    artoo_plugin_sdk::kit::components::Size::Row,
+                )
+                .tip("More")
+                .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+                    this.row_menu(&menu_key, e.position(), cx)
+                })),
+            )
             .child(
                 controls::primary_button("tasks-pv-open", "Open", "↵").on_click(
                     cx.listener(move |this, _: &ClickEvent, _, cx| this.open_issue(&open_key, cx)),
