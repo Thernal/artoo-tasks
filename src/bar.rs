@@ -15,28 +15,6 @@ use artoo_plugin_sdk::kit::{controls, fresh, icons, px, theme};
 use artoo_plugin_sdk::shell::bar::BarAction;
 use artoo_plugin_sdk::shell::{BarParts, MenuItem, PagePath, PathUp};
 
-/// Open in its tracker (`Open in Jira`, `Open in Trello`): `url` in the browser, ⌥⌘J.
-fn in_jira(url: String) -> BarAction {
-    let fold = url.clone();
-    let words = format!("Open in {}", crate::trackers::tracker_of(&url));
-    BarAction::new(
-        "tasks-jira",
-        controls::bar_button("tasks-jira", "", "", false)
-            .w(px(28.))
-            .px_0()
-            .justify_center()
-            .child(
-                icons::icon("external")
-                    .size(px(14.))
-                    .text_color(theme::muted()),
-            )
-            .tip(format!("{words}  ⌥⌘J"))
-            .on_click(move |_, _, cx| cx.open_url(&url)),
-    )
-    .folds(MenuItem::new(words, move |_, cx| cx.open_url(&fold)).key("⌥⌘J"))
-    .fold_order(2)
-}
-
 /// An issue's Open in its tracker in words, as Design's issue page has it (round 75): `↗ Open in Jira`, ⌥⌘J.
 fn in_jira_said(url: String) -> BarAction {
     let fold = url.clone();
