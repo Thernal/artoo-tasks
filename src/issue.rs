@@ -2761,20 +2761,42 @@ impl Page {
         let editing = self.issue.editing.is_some() || self.issue.pending_edit.is_some();
         let key = issue.row.key.clone();
         if self.issue.comment.is_none() {
+            // At rest, as Design's quiet composer (`.qcomp`): your face, the hint, who reads it at the end.
             return artoo_plugin_sdk::shell::input_box(
                 div()
                     .id("tasks-comment-rest")
-                    .h(px(36.))
+                    .h(px(44.))
                     .px(px(12.))
                     .flex()
                     .items_center()
+                    .gap(px(10.))
                     .rounded(px(8.))
                     .border_1()
                     .border_color(theme::island_border())
+                    .bg(theme::overlay(2))
                     .text_size(px(13.))
-                    .text_color(theme::faint())
+                    .text_color(theme::muted())
                     .cursor_text()
-                    .child(format!("Comment on {key}…"))
+                    .child(look::face("you", true, 20.))
+                    .child("Leave a comment…")
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(5.))
+                            .text_size(px(12.))
+                            .child(
+                                icons::icon(if agent { "bot" } else { "users" })
+                                    .size(px(13.))
+                                    .text_color(theme::muted()),
+                            )
+                            .child(if agent {
+                                "Your agent".to_owned()
+                            } else {
+                                format!("Everyone on {key}")
+                            }),
+                    )
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.issue.comment = Some(compose(Target::Request(0), ""));
                         this.frame.take_keyboard(INPUT_COMMENT, cx);
@@ -2790,20 +2812,37 @@ impl Page {
         } else {
             theme::accent()
         };
+        // Who reads it, as Design's audience pill (`.ocomp .aud`): its glyph, who, ▾; ⇥ or a click switches it.
         let to = div()
             .id("tasks-comment-to")
+            .h(px(22.))
+            .px(px(8.))
             .flex()
             .items_center()
-            .gap(px(6.))
+            .gap(px(5.))
+            .rounded_full()
             .text_size(px(12.))
-            .text_color(theme::muted())
+            .whitespace_nowrap()
             .cursor_pointer()
-            .child("To:")
-            .child(div().text_color(tone).child(if agent {
+            .map(|s| match agent {
+                true => s.bg(gpui::Rgba { a: 0.10, ..tone }).text_color(tone),
+                false => s.bg(theme::overlay(5)).text_color(theme::body()),
+            })
+            .child(
+                icons::icon(if agent { "bot" } else { "users" })
+                    .size(px(12.))
+                    .text_color(if agent { tone } else { theme::muted() }),
+            )
+            .child(if agent {
                 "Your agent".to_owned()
             } else {
                 format!("Everyone on {key}")
-            }))
+            })
+            .child(
+                icons::icon("chevron-down")
+                    .size(px(10.))
+                    .text_color(theme::muted()),
+            )
             .tip(format!(
                 "Who reads it  ⇥ {}",
                 if agent {
