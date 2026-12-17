@@ -103,11 +103,14 @@ pub fn priority(name: &str, word: bool) -> Div {
         .when(word, |d| d.child(name.to_owned()))
 }
 
-/// A state's colour by its category: to do the text's second shade, in progress blue, done green.
+/// A state's colour, Design's `--state-*`: to do the text's second shade, in progress amber, in review green, done
+/// the accent.
 pub fn state_color(state: &State) -> Hsla {
+    let review = state.name.to_lowercase().contains("review");
     match state.category.as_str() {
-        "done" => theme::added().into(),
-        "indeterminate" => info(),
+        "done" => theme::accent().into(),
+        _ if review => theme::added().into(),
+        "indeterminate" => theme::warning().into(),
         _ => theme::muted().into(),
     }
 }
@@ -238,39 +241,95 @@ pub fn key(text: &str) -> Div {
         .child(text.to_owned())
 }
 
-/// A group's state mark, drawn: an empty ring to do, a half-filled one in progress, an eye in review, a check done.
+/// A state as Linear's ring (Design's `stg`, rounds 78 and 79): To do a dashed ring, In progress its right half
+/// filled, In review three quarters, Done filled with its tick; a kanban board's Backlog a box of rows.
 pub fn state_mark(state: &State, size: f32) -> Div {
     let c = state_color(state);
     let review = state.name.to_lowercase().contains("review");
-    // A kanban board's Backlog: a box of rows, as the design marks it, not a ring like To do's.
     let backlog = state.name.eq_ignore_ascii_case("backlog");
+    let ring = (size * 0.8).round();
+    let pie = (size * 4. / 7.).round();
+    // The ring, and in it a disc of `parts` (the right half; with the bottom-left quarter, three quarters).
+    let ringed = |three: bool| {
+        let half = pie / 2.;
+        div()
+            .flex_none()
+            .size(px(ring))
+            .rounded_full()
+            .border_1()
+            .border_color(c)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                // The right half a half-disc (its right corners round), the bottom-left quarter a quarter-disc.
+                div()
+                    .size(px(pie))
+                    .relative()
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(half))
+                            .top_0()
+                            .w(px(half))
+                            .h(px(pie))
+                            .rounded_tr(px(half))
+                            .rounded_br(px(half))
+                            .bg(c),
+                    )
+                    .when(three, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .top(px(half))
+                                .w(px(half))
+                                .h(px(half))
+                                .rounded_bl(px(half))
+                                .bg(c),
+                        )
+                    }),
+            )
+    };
+    let frame = |inner: Div| {
+        div()
+            .flex_none()
+            .size(px(size))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(inner)
+    };
     match state.category.as_str() {
         _ if backlog => div().flex_none().child(
             icons::icon("rows")
                 .size(px(size))
                 .text_color(theme::muted()),
         ),
-        "done" => div()
-            .flex_none()
-            .child(icons::icon("check").size(px(size)).text_color(c)),
-        _ if review => div()
-            .flex_none()
-            .child(icons::icon("eye").size(px(size)).text_color(c)),
-        "indeterminate" => div()
-            .flex_none()
-            .size(px(size - 2.))
-            .rounded_full()
-            .border_1()
-            .border_color(c)
-            .overflow_hidden()
-            .flex()
-            .child(div().w_1_2().h_full().bg(c)),
-        _ => div()
-            .flex_none()
-            .size(px(size - 2.))
-            .rounded_full()
-            .border_1()
-            .border_color(c),
+        "done" => frame(
+            div()
+                .size(px(ring + 1.))
+                .rounded_full()
+                .bg(c)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    icons::icon("check")
+                        .size(px(ring * 0.7))
+                        .text_color(theme::base()),
+                ),
+        ),
+        _ if review => frame(ringed(true)),
+        "indeterminate" => frame(ringed(false)),
+        _ => frame(
+            div()
+                .size(px(ring))
+                .rounded_full()
+                .border_1()
+                .border_dashed()
+                .border_color(c),
+        ),
     }
 }
 
