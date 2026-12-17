@@ -185,8 +185,6 @@ pub struct Page {
     /// The groups folded; Done's column is folded until it is in `unfolded`.
     pub folded_ids: HashSet<String>,
     pub unfolded: HashSet<String>,
-    /// When the slice shown was last read whole, once `Read 78 of 78` was said for it a moment.
-    pub read_told: Option<i64>,
     /// What the boards' filter has typed in it (⌘P).
     pub boards_filter: String,
     pub boards_filter_edit: TextEdit,
@@ -291,7 +289,6 @@ impl Page {
             pick: None,
             folded_ids: HashSet::new(),
             unfolded: HashSet::new(),
-            read_told: None,
             boards_filter: String::new(),
             boards_filter_edit: TextEdit::new(String::new()),
             typing: None,

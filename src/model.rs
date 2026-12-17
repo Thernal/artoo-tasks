@@ -318,6 +318,18 @@ pub fn day_month(text: &str) -> String {
     }
 }
 
+/// A date as a row's end says it, month then day (`Nov 6`, Design's board); the text itself when it cannot be read.
+pub fn month_day(text: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let num = |a: usize, b: usize| text.get(a..b).and_then(|x| x.parse::<usize>().ok());
+    match (num(0, 4), num(5, 7), num(8, 10)) {
+        (Some(_), Some(m), Some(d)) if (1..=12).contains(&m) => format!("{} {d}", MONTHS[m - 1]),
+        _ => text.to_owned(),
+    }
+}
+
 /// How long ago a tracker's time was, as the kit says it (`3 h ago`); the time itself when it cannot be read.
 pub fn ago(text: &str) -> String {
     match stamp(text) {
@@ -328,6 +340,12 @@ pub fn ago(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn month_day_says_the_month_then_the_day() {
+        assert_eq!(super::month_day("2026-11-06T10:00:00.000+0000"), "Nov 6");
+        assert_eq!(super::month_day("soon"), "soon");
+    }
+
     #[test]
     fn a_descriptions_paragraphs_keep_every_line() {
         // artoo-reports #17: headings, a list with a nested level under an item ending in ':', code, '–' and '×'.

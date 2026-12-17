@@ -65,9 +65,6 @@ fn short_ago(at: &str) -> String {
     }
 }
 
-/// How long `Read 78 of 78` is said once a slice is read whole, in seconds.
-const READ_TOLD: i64 = 3;
-
 /// What the board shows of its issues, as the bar's filters and the board's own say.
 #[derive(Clone, Debug, Default)]
 pub struct Filter {
@@ -484,8 +481,6 @@ pub struct SliceShown {
     pub found: Option<usize>,
     /// It holds issues not read yet: the Backlog's Load more, a big board's.
     pub more: bool,
-    /// When it was read whole last.
-    pub at: Option<i64>,
 }
 
 /// The slice `slices` shows of a board as `info` lists it, once one is picked.
@@ -523,7 +518,6 @@ fn slice_shown(sl: &Slices, info: &BoardInfo) -> Option<SliceShown> {
         read: reads.iter().map(|r| r.read()).sum(),
         found: one.and_then(|r| r.found).or(count),
         more: one.is_some_and(|r| r.more()),
-        at: reads.iter().filter_map(|r| r.at).max(),
         id,
     })
 }
@@ -948,7 +942,7 @@ impl Page {
         said.then(|| line.children(read))
     }
 
-    /// How far the slice shown is read: `Reading 31 of 78 issues…`, then `Read 78 of 78` a moment.
+    /// How far the slice shown is read while it is: `Reading 31 of 78 issues…`; read whole, nothing (Design's board).
     fn read_words(&self, shown: &Shown) -> Option<Div> {
         let slice = shown.slice.as_ref()?;
         let unit = item_word(&shown.host);
@@ -958,17 +952,6 @@ impl Page {
             Some(Read::Reading) if slice.read > 0 && slice.count.is_some() => {
                 Some(div().text_color(theme::accent()).child(format!(
                     "Reading {} of {} {unit}s…",
-                    slices::grouped(slice.read),
-                    slices::grouped(of)
-                )))
-            }
-            Some(Read::Done(()))
-                if slice
-                    .at
-                    .is_some_and(|at| crate::store::now() - at < READ_TOLD) =>
-            {
-                Some(div().text_color(theme::faint()).child(format!(
-                    "Read {} of {}",
                     slices::grouped(slice.read),
                     slices::grouped(of)
                 )))
@@ -1507,19 +1490,6 @@ impl Page {
                 }
             });
         }
-        if let (Some(Read::Done(())), Some(at)) = (&slice.state, slice.at)
-            && self.read_told != Some(at)
-            && crate::store::now() - at < READ_TOLD
-        {
-            self.read_told = Some(at);
-            cx.spawn(async move |page, cx| {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs(READ_TOLD as u64))
-                    .await;
-                page.update(cx, |_, cx| cx.notify()).ok();
-            })
-            .detach();
-        }
     }
 
     /// Over the slice's issues: no sprint running (the Backlog shown, the next sprint offered), or the slice not read
@@ -1951,21 +1921,23 @@ impl Page {
                     )
                     .into_any_element();
             }
+            // As Design's group head: its glyph, its name and how many, then + at the end; a click on it folds it.
             Head::State { name, state } => head
                 .child(look::state_mark(state, 14.))
                 .child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(theme::text())
                         .child(name.clone()),
                 )
-                .child(div().flex_1())
                 .child(count(shelf.rows.len().to_string()))
+                .child(div().flex_1())
                 // A new one in it on a board; Tasks' own page holds every board's.
                 .when(!self.on_work(), |d| {
                     d.child(add(cx, name.clone(), None, Some(state.clone())))
                 })
-                .child(chevron),
+                .tip(if folded { "Unfold" } else { "Fold" }),
             Head::Story { row, done, all } => {
                 // The story is a row of its own: a click picks it, its chevron folds it.
                 let key = row.key.clone();
@@ -2143,7 +2115,14 @@ impl Page {
             facts = facts.child(look::comments_fact(&r.key, r.comments));
         }
         if !r.updated.is_empty() {
-            facts = facts.child(div().flex_none().child(short_ago(&r.updated)));
+            // When it last changed as Design's board row says it, `Nov 6`; how long ago in its tip.
+            facts = facts.child(
+                div()
+                    .id(SharedString::from(format!("updated-{}", r.key)))
+                    .flex_none()
+                    .child(model::month_day(&r.updated))
+                    .tip(format!("Updated {}", model::ago(&r.updated))),
+            );
         }
         let who = self.who_control(r, me, anchor.clone(), who_open, cx);
         // Its state only where its group does not say it (Design round 78, A1), its glyph before the title; it, the
@@ -3261,6 +3240,10 @@ impl Page {
             let movable = self.can_move(std::slice::from_ref(&r.key), cx);
             let open = self.pop_at(&Anchor::Preview, PopKind::MoveTo);
             let name = (r.sprint.as_ref()).map_or("Backlog".to_owned(), |s| s.name.clone());
+            // When it ends after its name, quieter, as Design's preview (`Sprint 34  ends Fri 14 Nov`).
+            let ends = (r.sprint.as_ref())
+                .and_then(|sp| sp.end.as_ref())
+                .map(|end| format!("ends {}", model::day_words(end)));
             let k = r.key.clone();
             rows = rows.child(kv(
                 "Sprint",
@@ -3274,16 +3257,13 @@ impl Page {
                     .px(px(4.))
                     .ml(px(-4.))
                     .rounded(px(4.))
+                    .gap(px(6.))
                     .child(div().min_w_0().truncate().child(name))
+                    .children(ends.map(|e| div().flex_none().text_color(theme::muted()).child(e)))
                     .when(open, |d| d.border_1().border_color(theme::accent()))
                     .when(movable, |d| {
                         d.cursor_pointer()
                             .hover(|s| s.bg(theme::hover()))
-                            .child(
-                                icons::icon("chevron")
-                                    .size(px(12.))
-                                    .text_color(theme::muted()),
-                            )
                             .tip("Move to another sprint or the Backlog  ⌥M")
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 this.open_move_to(Anchor::Preview, &k, cx)
@@ -3566,8 +3546,9 @@ impl Page {
             row.extend(all.iter());
         }
         let more = all.len() - row.len();
-        let mut out = div().flex().items_center().gap(px(2.));
-        for (p, n) in row {
+        // Stacked as Design's bar draws them, each over the last's edge, ringed in the bar's ground.
+        let mut out = div().flex().items_center();
+        for (k, (p, n)) in row.into_iter().enumerate() {
             let id = id_of(p);
             let on = picked.contains(&id);
             let mine = me
@@ -3592,18 +3573,13 @@ impl Page {
             out = out.child(
                 div()
                     .id(SharedString::from(format!("face-{id}")))
+                    .when(k > 0, |d| d.ml(px(-5.)))
                     .rounded_full()
                     .cursor_pointer()
-                    // Picked: a ring in the accent, its face kept whole (the owner, 2026-12-03: a border, not a fill);
-                    // the ring takes the padding's room, so nothing moves.
-                    .map(|d| {
-                        if on {
-                            d.border_2().border_color(theme::accent())
-                        } else {
-                            d.p(px(2.))
-                        }
-                    })
-                    .hover(|s| s.bg(theme::hover()))
+                    // Picked: its ring in the accent, its face kept whole (a border, not a fill).
+                    .border_2()
+                    .border_color(if on { theme::accent() } else { theme::base() })
+                    .bg(theme::base())
                     .child(face)
                     .tip(format!(
                         "{name} · {}",
