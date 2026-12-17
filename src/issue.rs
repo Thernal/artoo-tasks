@@ -82,57 +82,50 @@ pub struct LinkPick {
     pub at: usize,
 }
 
-fn section(title: &str) -> Div {
-    // As a request's cards are drawn (the owner, 2026-11-26): the head a band of its own over a hairline, the body
-    // on the page's colour.
-    div()
-        .flex()
-        .flex_col()
-        .rounded(px(8.))
-        .border_1()
-        .border_color(theme::island_border())
-        .overflow_hidden()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(16.))
-                .h(px(40.))
-                // Its own corners inside the card's: a clip is square, the card's are round (the owner, 2026-11-26).
-                .rounded_t(px(7.))
-                .bg(theme::panel())
-                .border_b_1()
-                .border_color(theme::island_border())
-                .text_size(px(13.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme::text())
-                .child(title.to_owned()),
-        )
-}
-
-/// A section whose head holds more than its title.
+/// A section whose head holds more than its title. Bare on the page, as Design's issue page draws them (rounds 75
+/// and 79): the head 30 high over a hairline, its rows 8 in from the column's edges, the rule as wide as the column.
 fn section_with(head: Div) -> Div {
     div()
         .flex()
         .flex_col()
-        .rounded(px(8.))
-        .border_1()
-        .border_color(theme::island_border())
-        .overflow_hidden()
+        .gap(px(6.))
+        // The rows 16 in, as they are drawn, are 8 in from the column; the head keeps to it.
+        .mx(px(-8.))
         .child(
             head.flex()
                 .items_center()
                 .gap(px(8.))
-                .px(px(16.))
-                .h(px(40.))
-                .rounded_t(px(7.))
-                .bg(theme::panel())
+                .mx(px(8.))
+                .h(px(30.))
+                .mb(px(4.))
                 .border_b_1()
                 .border_color(theme::island_border())
                 .text_size(px(13.))
                 .text_color(theme::text()),
         )
+}
+
+/// A text the edit screen holds, as Design's Acceptance criteria: its name at the lead size, no rule, the words
+/// under it at the column's edge.
+fn text_section(title: &str) -> Div {
+    div().flex().flex_col().gap(px(8.)).child(
+        div()
+            .text_size(px(15.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(theme::text())
+            .child(title.to_owned()),
+    )
+}
+
+/// A section of the column beside (Design's Details, Development, Activity): its name small over its rows.
+fn side_section(title: &str) -> Div {
+    div().py(px(14.)).flex().flex_col().gap(px(8.)).child(
+        div()
+            .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(theme::muted())
+            .child(title.to_owned()),
+    )
 }
 
 /// A section's one row while it holds nothing: `No attachments`.
@@ -169,6 +162,15 @@ fn bare_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
         .cursor_pointer()
         .hover(|s| s.bg(theme::hover()))
         .when(on, |d| d.border_1().border_color(theme::accent()))
+}
+
+/// A fact of the head as a pill (Design's issue page, round 75: `h.pill`), ringed while its list is open.
+fn pill_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
+    artoo_plugin_sdk::kit::components::pill(id.into())
+        .relative()
+        .cursor_pointer()
+        .hover(|s| s.bg(theme::hover()))
+        .when(on, |d| d.border_color(theme::accent()))
 }
 
 /// A changed field's dot, until it is seen.
@@ -274,7 +276,10 @@ impl Page {
             .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(16.))
+            .gap(px(22.))
+            .max_w(px(960.))
+            .children(changed)
+            .child(head)
             .child(self.description(&issue, cx))
             .children(self.long_texts(&issue, cx))
             .when(caps.subtasks, |d| d.child(self.subtasks(&issue, cx)))
@@ -306,38 +311,44 @@ impl Page {
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.issue_scroll)
-                    .children(changed)
-                    .child(head)
-                    // A line between the head and the cards, as the design's page has it (the owner, 2026-11-26).
+                    // As Design's issue page (round 75): the head and the sections bare in a column 40 in, the
+                    // details in a column 300 wide behind a rule at the page's right, its sections between hairlines.
                     .child(
                         div()
-                            .h(px(1.))
-                            .w_full()
-                            .mb(px(16.))
-                            .bg(theme::island_border()),
-                    )
-                    .child(
-                        // The content as wide as a request's, Details right beside it (the owner, 2026-11-26).
-                        div()
-                            .w_full()
-                            .max_w(px(960. + 16. + 260. + 40.))
                             .flex()
-                            .items_start()
-                            .gap(px(16.))
-                            .px(px(20.))
-                            .pb(px(24.))
-                            .child(main)
+                            .min_h_full()
                             .child(
                                 div()
-                                    .w(px(260.))
+                                    .flex_1()
+                                    .min_w_0()
+                                    .px(px(40.))
+                                    .pt(px(28.))
+                                    .pb(px(28.))
+                                    .child(main),
+                            )
+                            .child({
+                                let side: Vec<AnyElement> = std::iter::once(details)
+                                    .chain(development)
+                                    .chain(activity)
+                                    .collect();
+                                let count = side.len();
+                                div()
+                                    .w(px(300.))
                                     .flex_none()
+                                    .border_l_1()
+                                    .border_color(theme::island_border())
+                                    .px(px(16.))
+                                    .py(px(4.))
                                     .flex()
                                     .flex_col()
-                                    .gap(px(16.))
-                                    .child(details)
-                                    .children(development)
-                                    .children(activity),
-                            ),
+                                    .children(side.into_iter().enumerate().map(|(ix, s)| {
+                                        div()
+                                            .when(ix + 1 < count, |d| {
+                                                d.border_b_1().border_color(theme::island_border())
+                                            })
+                                            .child(s)
+                                    }))
+                            }),
                     ),
             )
             .into_any_element()
@@ -361,8 +372,6 @@ impl Page {
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .mx(px(20.))
-                .mt(px(14.))
                 .px(px(12.))
                 .h(px(36.))
                 .rounded(px(6.))
@@ -439,14 +448,14 @@ impl Page {
                     div()
                         .id("tasks-title-edit")
                         .flex_1()
-                        .h(px(30.))
+                        .h(px(38.))
                         .px(px(8.))
                         .flex()
                         .items_center()
                         .rounded(px(6.))
                         .border_1()
                         .border_color(theme::focus())
-                        .text_size(px(18.))
+                        .text_size(px(24.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(field),
                     INPUT_TITLE,
@@ -458,7 +467,7 @@ impl Page {
                 .id("tasks-title")
                 .flex_1()
                 .min_w_0()
-                .text_size(px(18.))
+                .text_size(px(24.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme::text())
                 .cursor_text()
@@ -486,7 +495,7 @@ impl Page {
             .flex()
             .items_center()
             .gap(px(6.))
-            .child(self.state_control(&r, Anchor::Issue, false, cx))
+            .child(self.state_pill(&r, cx))
             .children(dot(unseen.contains("State")));
         // Assignee.
         let who_open = self.pop_at(&Anchor::Issue, PopKind::Assign);
@@ -498,7 +507,8 @@ impl Page {
             ),
             None => "Assignee · nobody  A · to me  I".to_owned(),
         };
-        let assignee = ctl("tasks-ctl-who", who_open, who_tip)
+        let assignee = pill_ctl("tasks-ctl-who", who_open)
+            .tip(who_tip)
             .child(match &r.assignee {
                 Some(p) => div()
                     .flex()
@@ -524,7 +534,8 @@ impl Page {
             let open = this.pop_at(&anchor, PopKind::Field(field.into()));
             let k = key.clone();
             let a = anchor.clone();
-            ctl(id, open, tip)
+            pill_ctl(id, open)
+                .tip(tip)
                 .child(body)
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.open_pop(PopKind::Field(field.into()), a.clone(), &k, cx)
@@ -577,7 +588,14 @@ impl Page {
             "tasks-ctl-sprint",
             sprint_field,
             match &r.sprint {
-                Some(sp) => div().child(sp.name.clone()).into_any_element(),
+                // Its flag first, as Design's pill (round 75).
+                Some(sp) => div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(icons::icon("flag").size(px(13.)).text_color(theme::muted()))
+                    .child(sp.name.clone())
+                    .into_any_element(),
                 None => div()
                     .text_color(theme::faint())
                     .child(no_sprint)
@@ -599,15 +617,21 @@ impl Page {
                 Some(e) => format!("Epic · {}", e.name),
                 None => "Epic · none".to_owned(),
             };
-            bare_ctl("tasks-ctl-epic", open)
+            pill_ctl("tasks-ctl-epic", open)
                 .tip_two(epic_title, "⇧E changes it")
                 .child(match &epic {
                     Some(e) => div()
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .child(look::kind_mark("Epic", false))
-                        .child(look::epic_lozenge(e))
+                        .child(
+                            div()
+                                .flex_none()
+                                .size(px(7.))
+                                .rounded_full()
+                                .bg(look::epic_color(e)),
+                        )
+                        .child(e.name.clone())
                         .into_any_element(),
                     None => div()
                         .text_color(theme::faint())
@@ -624,7 +648,7 @@ impl Page {
             .flex()
             .flex_wrap()
             .items_center()
-            .gap(px(16.))
+            .gap(px(8.))
             .child(state);
         if caps.priority {
             facts = facts.child(priority);
@@ -639,24 +663,22 @@ impl Page {
             facts = facts.child(e);
         }
         facts = facts.child(assignee);
+        // As Design's issue page (round 75): the kind and key on a line over the title, the facts as pills under.
         div()
             .flex()
             .flex_col()
-            .gap(px(14.))
-            .px(px(20.))
-            .pt(px(18.))
-            .pb(px(18.))
+            .gap(px(10.))
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .child(look::kind_mark(&r.kind, r.subtask))
                     .child(
                         div()
                             .flex_none()
                             .text_size(px(13.))
-                            .text_color(theme::accent())
+                            .text_color(theme::muted())
                             .child(markdown::body(
                                 &r.key,
                                 false,
@@ -669,12 +691,34 @@ impl Page {
                                 }),
                                 cx,
                             )),
-                    )
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
                     .child(title)
                     .children(dot(unseen.contains("Summary"))),
             )
-            .child(facts)
+            .child(facts.mt(px(4.)))
             .into_any_element()
+    }
+
+    /// The issue's state as the head's first pill (Design round 75): its ring, its name and ▾, opening Move to.
+    fn state_pill(&mut self, r: &Row, cx: &mut Context<Self>) -> AnyElement {
+        let (open, refused) = self.state_open(r, &Anchor::Issue, cx);
+        let pill = pill_ctl(format!("st-{}-{}", Anchor::Issue.id(), r.key), open)
+            .when(refused, |d| d.border_color(theme::removed()))
+            .child(look::state_mark(&r.state, 14.))
+            .child(look::display_state(&r.state.name).to_string())
+            .child(
+                icons::icon("chevron-down")
+                    .size(px(11.))
+                    .text_color(theme::muted()),
+            )
+            .tip("Move  ⌥S");
+        self.state_opener(r, Anchor::Issue, pill, cx)
     }
 
     /// Whether the tab's selection holds some of text `note` (`KEY_TEXT`, `TITLE_TEXT`).
@@ -775,20 +819,20 @@ impl Page {
             .changed
             .get(&issue.row.key)
             .is_some_and(|c| c.unseen.contains("Description"));
-        let head = div()
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Description"))
+        // No head, as Design's issue page (round 75): the description bare under the facts, its pencil at its corner
+        // while the pointer is on it (`E` and a double-click edit it all the same), a changed one's dot beside.
+        let corner = div()
+            .absolute()
+            .top(px(-4.))
+            .right(px(-7.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
             .children(dot(unseen))
-            .child(div().flex_1())
             .child(
-                // Shown while the pointer is on the description; `E` and a double-click edit it all the same.
-                look::small_button("tasks-desc-edit", "Edit")
+                look::square_button("tasks-desc-edit", "pencil")
                     .invisible()
                     .group_hover("desc", |s| s.visible())
-                    .child(
-                        icons::icon("pencil")
-                            .size(px(12.))
-                            .text_color(theme::muted()),
-                    )
                     .tip_two("Edit the description  E", "Or a double-click in it")
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.edit_description(cx))),
             );
@@ -800,13 +844,13 @@ impl Page {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .pl(px(12.))
-            .pr(px(24.))
-            .py(px(14.));
+            // Each paragraph's gutter (an agent's note) hangs left of the column; the words keep to its edge.
+            .ml(px(-28.))
+            .pr(px(28.));
         if paras.is_empty() {
             body = body.child(
                 div()
-                    .pl(px(16.))
+                    .pl(px(28.))
                     .text_size(px(13.))
                     .text_color(theme::faint())
                     .child("No description"),
@@ -879,9 +923,12 @@ impl Page {
                 body = body.child(div().pl(px(28.)).child(self.composer(cx)));
             }
         }
-        section_with(head)
+        div()
+            .relative()
             .group("desc")
+            .text_size(px(14.))
             .child(body)
+            .child(corner)
             .into_any_element()
     }
 
@@ -894,18 +941,12 @@ impl Page {
         let people = self.mentionable(&issue.row.key, cx);
         let mut out = Vec::new();
         for (field, text) in long_texts(&screen, &issue.fields) {
-            let mut body = div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .pl(px(40.))
-                .pr(px(30.))
-                .py(px(16.));
+            let mut body = div().flex().flex_col().gap(px(10.));
             for (ix, para) in model::paragraphs(&text).iter().enumerate() {
                 let id = format!("tasks-long-{}-{ix}", field.id);
                 body = body.child(self.drawn(&named(para, &people), &issue.attachments, id, cx));
             }
-            out.push(section(&field.name).child(body).into_any_element());
+            out.push(text_section(&field.name).child(body).into_any_element());
         }
         out
     }
@@ -1088,7 +1129,10 @@ impl Page {
                 })
         });
         let _ = issue;
-        section("Description")
+        // Ringed while it is edited (Design round 79, `edit=desc`).
+        div()
+            .rounded(px(8.))
+            .border_1()
             .border_color(theme::accent())
             .child(
                 div()
@@ -3091,12 +3135,7 @@ impl Page {
                 .into_any_element()
         });
         let key = issue.row.key.clone();
-        let mut dl = div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .p(px(14.))
-            .text_size(px(12.));
+        let mut dl = div().flex().flex_col().gap(px(10.)).text_size(px(13.));
         for (ix, f) in ordered.into_iter().enumerate() {
             if ix == reporter_place {
                 dl = dl.children(reporter_row.take());
@@ -3176,9 +3215,10 @@ impl Page {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .p(px(14.))
+            .mt(px(4.))
+            .pt(px(12.))
             .border_t_1()
-            .border_color(theme::border())
+            .border_color(theme::island_border())
             .text_size(px(12.))
             .child(
                 div()
@@ -3202,7 +3242,10 @@ impl Page {
                             .child(model::ago(&issue.row.updated)),
                     ),
             );
-        section("Details").child(dl).child(when).into_any_element()
+        side_section("Details")
+            .child(dl)
+            .child(when)
+            .into_any_element()
     }
 
     /// Development, under Details (Design round 75, A1): the branches whose names hold the issue's key and the merge
@@ -3248,7 +3291,7 @@ impl Page {
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::hover()))
         };
-        let mut body = div().flex().flex_col().gap(px(2.)).p(px(14.));
+        let mut body = div().flex().flex_col().gap(px(2.));
         for b in branches {
             let refname = format!("refs/heads/{b}");
             body = body.child(
@@ -3315,7 +3358,7 @@ impl Page {
                     })),
             );
         }
-        Some(section("Development").child(body).into_any_element())
+        Some(side_section("Development").child(body).into_any_element())
     }
 
     /// Activity, under Details (Design round 75, A1): who did what to the issue lately, the newest first, and who made
@@ -3351,7 +3394,7 @@ impl Page {
             "made it".into(),
             model::day_month(&issue.created),
         ));
-        let mut body = div().flex().flex_col().gap(px(10.)).p(px(14.));
+        let mut body = div().flex().flex_col().gap(px(10.));
         for (who, me, name, what, when) in lines {
             body = body.child(
                 div()
@@ -3370,7 +3413,7 @@ impl Page {
                     .child(div().flex_none().text_color(theme::faint()).child(when)),
             );
         }
-        Some(section("Activity").child(body).into_any_element())
+        Some(side_section("Activity").child(body).into_any_element())
     }
 
     /// An issue's workflow over the page: the board's states in order, the one it is in ringed, the moves from it

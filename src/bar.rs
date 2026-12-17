@@ -37,6 +37,47 @@ fn in_jira(url: String) -> BarAction {
     .fold_order(2)
 }
 
+/// An issue's Open in its tracker in words, as Design's issue page has it (round 75): `↗ Open in Jira`, ⌥⌘J.
+fn in_jira_said(url: String) -> BarAction {
+    let fold = url.clone();
+    let words = format!("Open in {}", crate::trackers::tracker_of(&url));
+    BarAction::new(
+        "tasks-jira",
+        controls::bar_button("tasks-jira", "", "", false)
+            .child(
+                icons::icon("external")
+                    .size(px(14.))
+                    .text_color(theme::muted()),
+            )
+            .child(words.clone())
+            .tip("⌥⌘J")
+            .on_click(move |_, _, cx| cx.open_url(&url)),
+    )
+    .folds(MenuItem::new(words, move |_, cx| cx.open_url(&fold)).key("⌥⌘J"))
+    .fold_order(2)
+}
+
+/// Copy the issue's key (Design's issue page, beside Open in Jira).
+fn copy_key(key: String) -> BarAction {
+    let fold = key.clone();
+    BarAction::new(
+        "tasks-copy-key",
+        controls::bar_button("tasks-copy-key", "", "", false)
+            .w(px(28.))
+            .px_0()
+            .justify_center()
+            .child(icons::icon("copy").size(px(14.)).text_color(theme::muted()))
+            .tip(format!("Copy {key}"))
+            .on_click(move |_, _, cx| {
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(key.clone()))
+            }),
+    )
+    .folds(MenuItem::new("Copy the key", move |_, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(fold.clone()))
+    }))
+    .fold_order(3)
+}
+
 /// Connect another tracker to the project.
 fn connect(page: &Entity<Page>) -> BarAction {
     let (p1, p2) = (page.clone(), page.clone());
@@ -111,8 +152,9 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         };
         parts.more = Page::more_items(page, cx);
         if !url.is_empty() {
-            parts.actions.push(in_jira(url));
+            parts.actions.push(in_jira_said(url));
         }
+        parts.actions.push(copy_key(key.clone()));
         return Some(parts);
     }
     if p.drafts {
@@ -197,7 +239,14 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     let faces = page.update(cx, |p, cx| p.faces(cx));
     let on_slot = page.clone();
     // Not reached: the band over the list says it, with Retry (`Page::unreached_band`).
-    let slot = slot.filter(|s| !matches!(s, fresh::Slot::CantReach(_)));
+    // Current, it says nothing: the title bar says when it was fetched (Design's board bar has none), as the
+    // requests' list.
+    let slot = slot.filter(|s| {
+        !matches!(
+            s,
+            fresh::Slot::CantReach(_) | fresh::Slot::Updated(_) | fresh::Slot::Kept(_)
+        )
+    });
     let slot = slot.map(|slot| {
         page.read(cx).fresh.slot(slot, move |action, cx| {
             on_slot.update(cx, |p, cx| p.slot_clicked(action, cx))

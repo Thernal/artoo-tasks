@@ -2493,14 +2493,14 @@ impl Page {
     }
 
     /// Whether issue `r`'s Move to (or what a move asks) is open at `anchor`, and whether the tracker refused its move.
-    fn state_open(&self, r: &Row, anchor: &Anchor, cx: &Context<Self>) -> (bool, bool) {
+    pub(crate) fn state_open(&self, r: &Row, anchor: &Anchor, cx: &Context<Self>) -> (bool, bool) {
         let open = self.pop_at(anchor, PopKind::Move) || self.pop_at(anchor, PopKind::Ask);
         let refused = (self.store.read(cx).refused).contains_key(&(r.key.clone(), "state".into()));
         (open, refused)
     }
 
     /// What opens issue `r`'s Move to at `anchor`, with the menu, what the move asks and the refusal under it.
-    fn state_opener(
+    pub(crate) fn state_opener(
         &mut self,
         r: &Row,
         anchor: Anchor,
@@ -3411,17 +3411,12 @@ impl Page {
                 ))
         });
         let open_key = r.key.clone();
+        // At the top line's end, as Design's preview (round 78, A1): Open in the tracker, then Open.
         let acts = div()
+            .flex_none()
             .flex()
-            .flex_wrap()
             .items_center()
-            .gap(px(8.))
-            .mt(px(16.))
-            .child(
-                controls::primary_button("tasks-pv-open", "Open", "↵").on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| this.open_issue(&open_key, cx)),
-                ),
-            )
+            .gap(px(6.))
             .children(url.map(|url| {
                 let words = format!("Open in {}", crate::trackers::tracker_of(&url));
                 look::small_button("tasks-pv-jira", "")
@@ -3435,7 +3430,12 @@ impl Page {
                     )
                     .tip(format!("{words}  ⌥⌘J"))
                     .on_click(move |_, _, cx| cx.open_url(&url))
-            }));
+            }))
+            .child(
+                controls::primary_button("tasks-pv-open", "Open", "↵").on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| this.open_issue(&open_key, cx)),
+                ),
+            );
         frame()
             .child(
                 div()
@@ -3459,11 +3459,13 @@ impl Page {
                                 &r.key,
                                 div().text_color(theme::accent()).child(r.key.clone()),
                                 cx,
-                            )),
+                            ))
+                            .child(div().flex_1())
+                            .child(acts),
                     )
                     .child(
                         div()
-                            .mt(px(8.))
+                            .mt(px(10.))
                             .text_size(px(18.))
                             .line_height(px(24.))
                             .font_weight(FontWeight::SEMIBOLD)
@@ -3471,8 +3473,7 @@ impl Page {
                             .child(r.summary.clone()),
                     )
                     .child(rows)
-                    .children(desc)
-                    .child(acts),
+                    .children(desc),
             )
             .into_any_element()
     }
