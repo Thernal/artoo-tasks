@@ -75,12 +75,25 @@ fn connect(page: &Entity<Page>) -> BarAction {
     .fold_order(3)
 }
 
+/// The bar's New task, with Design's plus before its words.
+fn new_button() -> Stateful<gpui::Div> {
+    use artoo_plugin_sdk::kit::components::{self, Kind, Size};
+    components::button("tasks-new", Kind::Primary, Size::Bar)
+        .gap(px(6.))
+        .child(
+            icons::icon("plus")
+                .size(px(14.))
+                .text_color(theme::on_accent()),
+        )
+        .child("New task")
+}
+
 /// New task, ⌥⌘N.
 fn new_task(page: &Entity<Page>) -> BarAction {
     let (p1, p2) = (page.clone(), page.clone());
     BarAction::new(
         "tasks-new",
-        controls::bar_button("tasks-new", "New task", "", true)
+        new_button()
             .tip("New task  ⌥⌘N")
             .on_click(move |_, _, cx| p1.update(cx, |p, cx| p.open_sheet(None, None, cx))),
     )
@@ -417,7 +430,7 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
     parts.actions.push(match boardless {
         true => BarAction::new(
             "tasks-new",
-            controls::bar_button("tasks-new", "New task", "", true)
+            new_button()
                 .opacity(0.5)
                 .cursor_default()
                 .tip("No board to put it on"),
