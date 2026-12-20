@@ -123,14 +123,17 @@ fn card(store: &Store, key: &str) -> Option<IssueCard> {
     let held = held(store, key)?;
     let row = held.row;
     let site = store.site_of(held.host)?;
-    let mut fields = vec![(
+    // Its kind, which the card says after its key.
+    let kind = ("Type".to_owned(), row.kind.clone());
+    let who = (
         "Assignee".to_owned(),
         match &row.assignee {
             Some(who) if store.is_me(held.host, Some(who)) => "You".to_owned(),
             Some(who) => who.name.clone(),
             None => "Unassigned".to_owned(),
         },
-    )];
+    );
+    let mut fields = vec![kind, who];
     let (done, all) = row.subtasks;
     if all > 0 {
         fields.push(("Sub-tasks".to_owned(), format!("{done}/{all}")));
@@ -164,7 +167,7 @@ fn card(store: &Store, key: &str) -> Option<IssueCard> {
         )),
         state_tint: Some(match row.state.category.as_str() {
             "done" => theme::added(),
-            "indeterminate" => theme::accent(),
+            "indeterminate" => theme::warning(),
             _ => theme::muted(),
         }),
         epic,
@@ -284,6 +287,7 @@ mod tests {
         assert_eq!(
             read.fields,
             [
+                ("Type".to_owned(), "Bug".to_owned()),
                 ("Assignee".to_owned(), "Juniper Hale".to_owned()),
                 ("Sub-tasks".to_owned(), "1/3".to_owned()),
             ]
