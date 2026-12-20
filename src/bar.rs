@@ -148,14 +148,28 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         parts.actions.push(copy_key(key.clone()));
         return Some(parts);
     }
+    // The list's name and count lead its bar (The Design's 128), no New task: a draft is made from New task's sheet.
     if p.drafts {
         let n = s.kept.drafts.len();
-        let mut parts = BarParts {
+        return Some(BarParts {
             path: Some(path(vec!["Tasks".into()], "Drafts", Some(n.to_string()))),
+            view: Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(13.))
+                    .child(
+                        div()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(theme::text())
+                            .child("Drafts"),
+                    )
+                    .child(div().text_color(theme::faint()).child(n.to_string()))
+                    .into_any_element(),
+            ),
             ..Default::default()
-        };
-        parts.actions.push(new_task(page));
-        return Some(parts);
+        });
     }
     if p.on_boards() {
         // The boards: how many, Connect beside New task.

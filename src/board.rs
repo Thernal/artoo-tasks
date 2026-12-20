@@ -805,6 +805,7 @@ impl Page {
         let name = slice.as_ref().map(|sl| sl.name.clone());
         match (lead_words(&board, &info, name.as_deref()), slice) {
             (Lead::Picker(_), Some(slice)) => Some(self.sprint_picker(&slice, cx)),
+            // Words alone, quiet (The Design's 142: `.sx-none`): nothing to pick.
             (Lead::Board(board), _) if info.sprintless => Some(
                 div()
                     .id("tasks-no-sprints")
@@ -813,13 +814,10 @@ impl Page {
                     .items_center()
                     .gap(px(6.))
                     .h(px(28.))
-                    .px(px(10.))
-                    .rounded(px(6.))
-                    .border_1()
-                    .border_color(theme::border())
-                    .text_size(px(13.))
-                    .text_color(theme::muted())
-                    .child(icons::icon("flag").size(px(14.)).text_color(theme::faint()))
+                    .px(px(4.))
+                    .text_size(px(12.5))
+                    .text_color(theme::faint())
+                    .child(icons::icon("flag").size(px(13.)).text_color(theme::faint()))
                     .child("No sprints")
                     .tip(format!(
                         "{board} has no sprint: its issues as the tracker lists them"
@@ -1049,43 +1047,34 @@ impl Page {
     /// The facts line's sprint picker: the slice shown and ▾, its menu the board's slices.
     fn sprint_picker(&mut self, slice: &SliceShown, cx: &mut Context<Self>) -> AnyElement {
         let open = self.pop_at(&Anchor::Picker, PopKind::Sprints);
-        // The sprint in the bar as words, its flag before its name and when it ends after it (Design round 78:
-        // `.tsprint`); a click opens its menu.
-        let ends = (slice.sprint.as_ref())
-            .and_then(|sp| sp.end.as_ref())
-            .map(|end| format!("ends {}", model::day_words(end)));
-        div()
-            .id("tasks-picker")
-            .relative()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .h(px(28.))
+        // The sprint in the bar as a pill (The Design's 138: `.sx-chip`): its flag, its name, ▾; when it ends is its
+        // head's, under the bar. A click opens its menu.
+        crate::issue::pill_ctl("tasks-picker", open)
             .min_w_0()
-            .px(px(6.))
-            .rounded(px(6.))
+            .flex_shrink(1.)
             .text_size(px(12.5))
-            .cursor_pointer()
-            .hover(|s| s.bg(theme::hover()))
-            .when(open, |d| d.bg(theme::hover()))
+            .when(open, |d| d.bg(theme::overlay(7)))
             // The Backlog's glyph is the archive's, as its row in the menu (Design round 80, A5).
             .child(
                 icons::icon(match slice.id {
                     SliceId::Backlog => "archive",
                     _ => "flag",
                 })
-                .size(px(13.))
+                .size(px(14.))
                 .text_color(theme::faint()),
             )
             .child(
                 div()
                     .max_w(px(280.))
                     .truncate()
-                    .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(theme::text())
                     .child(slice.name.clone()),
             )
-            .children(ends.map(|e| div().flex_none().text_color(theme::muted()).child(e)))
+            .child(
+                icons::icon("chevron")
+                    .size(px(14.))
+                    .text_color(theme::faint()),
+            )
             // The sprint's goal on hover (the owner, 2026-11-26), not a line of its own.
             .map(|d| {
                 let goal = (slice.sprint.as_ref())
@@ -1410,8 +1399,8 @@ impl Page {
         self.frame.list_page(list, preview, cx)
     }
 
-    /// Its site not reached, a copy kept on screen: a band over the list, `Can't reach acme.atlassian.net · boards
-    /// from 14:32` and Retry, as the design has it, not a word in the bar's middle (the owner, 2026-11-26).
+    /// Its site not reached, a copy kept on screen: a band over the list, `acme.atlassian.net not reached. The board as
+    /// it was at 14:32.` and Retry (The Design's 124), not a word in the bar's middle (the owner, 2026-11-26).
     fn unreached_band(&mut self, shown: &Shown, cx: &mut Context<Self>) -> Option<AnyElement> {
         let Some(artoo_plugin_sdk::kit::fresh::Slot::CantReach(at)) = self.store.read(cx).slot()
         else {
@@ -1435,18 +1424,24 @@ impl Page {
                 .text_size(px(12.))
                 .text_color(theme::warning())
                 .child(
+                    icons::icon("cloud-off")
+                        .flex_none()
+                        .size(px(14.))
+                        .text_color(theme::warning()),
+                )
+                .child(
                     div()
                         .flex_none()
-                        .size(px(6.))
-                        .rounded_full()
-                        .bg(theme::warning()),
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(format!("{} not reached.", shown.host)),
                 )
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .child(format!("Can’t reach {} · boards from {at}", shown.host)),
+                        .text_color(theme::body())
+                        .child(format!("The board as it was at {at}.")),
                 )
                 .child(
                     look::small_button("tasks-unreached-retry", "Retry")

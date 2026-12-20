@@ -669,6 +669,12 @@ impl Page {
             self.work_columns = columns;
             return cx.notify();
         }
+        self.set_board_columns(columns, cx);
+    }
+
+    /// The board shown in columns, or as a list, whatever page is on screen: a board opened a moment ago is not
+    /// on screen yet (the snapshot's `tasks:columns`).
+    pub fn set_board_columns(&mut self, columns: bool, cx: &mut Context<Self>) {
         self.store.update(cx, |s, cx| {
             if let Some(b) = s.board.clone() {
                 let v = s.kept.view(&b);

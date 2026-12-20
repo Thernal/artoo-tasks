@@ -165,7 +165,7 @@ fn bare_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
 }
 
 /// A fact of the head as a pill (Design's issue page, round 75: `h.pill`), ringed while its list is open.
-fn pill_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
+pub(crate) fn pill_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
     // The kit's `components::pill` (28 high, 9 in, small at medium on a faint fill in a hairline) is after the SDK
     // this plugin builds on: drawn here the same.
     div()
@@ -574,20 +574,34 @@ impl Page {
             cx,
         )
         .children(dot(unseen.contains("Priority")));
-        let kind = field_ctl(
-            self,
-            "tasks-ctl-type",
-            "issuetype",
+        // The type is the glyph before the key, as The Design's 118 draws the head: no pill of its own; a click on the
+        // glyph opens its list where the tracker lets it change.
+        let kind = if caps.kinds {
+            let anchor = anchor_of("issuetype");
+            let open = self.pop_at(&anchor, PopKind::Field("issuetype".into()));
+            let (k, a) = (key.clone(), anchor.clone());
             div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
+                .id("tasks-ctl-type")
+                .flex_none()
+                .p(px(3.))
+                .rounded(px(4.))
+                .cursor_pointer()
+                .when(open, |s| s.bg(theme::selected()))
+                .hover(|s| s.bg(theme::hover()))
+                .tip(format!("{} · Change type", r.kind))
                 .child(look::kind_mark(&r.kind, r.subtask))
-                .child(r.kind.clone())
-                .into_any_element(),
-            "Type · Change".into(),
-            cx,
-        );
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.open_pop(PopKind::Field("issuetype".into()), a.clone(), &k, cx)
+                }))
+                .children(self.pop_here(&anchor, PopKind::Field("issuetype".into()), cx))
+                .into_any_element()
+        } else {
+            div()
+                .flex_none()
+                .p(px(3.))
+                .child(look::kind_mark(&r.kind, r.subtask))
+                .into_any_element()
+        };
         // An issue of a board without sprints is in none; of one with sprints, in none of them is the Backlog.
         let sprintless = self
             .store
@@ -670,9 +684,6 @@ impl Page {
         if caps.priority {
             facts = facts.child(priority);
         }
-        if caps.kinds {
-            facts = facts.child(kind);
-        }
         if caps.sprints {
             facts = facts.child(sprint);
         }
@@ -689,8 +700,9 @@ impl Page {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .child(look::kind_mark(&r.kind, r.subtask))
+                    .gap(px(5.))
+                    .ml(px(-3.))
+                    .child(kind)
                     .child(
                         div()
                             .flex_none()
@@ -1268,55 +1280,48 @@ impl Page {
         }
     }
 
-    /// A picture from the attachments, read with the site's token, at its own size up to the column's; a click
-    /// opens it whole in the app's viewer, which it is ringed in while it is open there.
+    /// A picture in the words as The Design's 118 draws it (`.ishot`): its glyph and name on a framed chip, the picture
+    /// itself opened whole by a click (135); ringed while it is.
     fn picture(&mut self, a: &Attachment, cx: &mut Context<Self>) -> AnyElement {
-        let image = self.store.read(cx).images.get(&a.id).cloned();
+        let failed = match self.store.read(cx).images.get(&a.id) {
+            Some(Read::Failed(why)) => Some(why.clone()),
+            _ => None,
+        };
         let shown = self.shown_whole(cx).as_deref() == Some(a.id.as_str());
         let id = a.id.clone();
-        let body: AnyElement = match image {
-            Some(Read::Done(image)) => img(image)
-                .max_w_full()
-                .max_h(px(320.))
-                .object_fit(ObjectFit::Contain)
-                .rounded(px(6.))
-                .when(shown, |d| d.border_2().border_color(theme::accent()))
-                .into_any_element(),
-            Some(Read::Failed(why)) => div()
-                .text_size(px(12.))
-                .text_color(theme::faint())
-                .child(why)
-                .into_any_element(),
-            _ => div()
-                .w(px(240.))
-                .h(px(140.))
-                .rounded(px(6.))
-                .bg(theme::hover())
-                .into_any_element(),
-        };
         div()
-            .id(SharedString::from(format!("pic-{}", a.id)))
             .flex()
-            .flex_col()
-            .gap(px(4.))
-            .cursor_pointer()
-            .child(body)
             .child(
                 div()
+                    .id(SharedString::from(format!("pic-{}", a.id)))
                     .flex()
                     .items_center()
-                    .gap(px(4.))
-                    .text_size(px(11.))
-                    .text_color(theme::faint())
+                    .gap(px(8.))
+                    .px(px(14.))
+                    .py(px(10.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(if shown {
+                        theme::accent()
+                    } else {
+                        theme::border()
+                    })
+                    .text_size(px(12.))
+                    .text_color(theme::muted())
+                    .cursor_pointer()
+                    .hover(|s| s.bg(theme::hover()))
                     .child(
                         icons::icon("image")
-                            .size(px(11.))
-                            .text_color(theme::faint()),
+                            .size(px(16.))
+                            .text_color(theme::muted()),
                     )
-                    .child(a.name.clone()),
+                    .child(a.name.clone())
+                    .children(failed.map(|why| div().text_color(theme::faint()).child(why)))
+                    .tip_two(a.name.clone(), "Click to open")
+                    .on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| this.open_whole(&id, cx)),
+                    ),
             )
-            .tip_two(a.name.clone(), "Click to open")
-            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_whole(&id, cx)))
             .into_any_element()
     }
 
@@ -3515,8 +3520,15 @@ impl Page {
             .collect();
         let edges = wf_edges(info.columns.len(), here, &targets);
         let (width, height) = wf_size(info.columns.len());
-        let (faint, accent) = (theme::faint(), theme::accent());
+        let faint = theme::faint();
         let drawn = edges.clone();
+        // Each move from here named on its arrow (The Design's 119): `To review`, `Close · asks Resolution`.
+        let named = |n: usize| {
+            numbered.get(n - 1).map(|m| match m.asks.first() {
+                Some(f) => format!("{} · asks {}", m.name, f.name),
+                None => m.name.clone(),
+            })
+        };
         let mut boxes = div()
             .relative()
             .w(px(width))
@@ -3526,7 +3538,7 @@ impl Page {
                     |_, _, _| {},
                     move |bounds, _, window, _| {
                         for e in &drawn {
-                            paint_edge(window, bounds.origin, e, if e.on { accent } else { faint });
+                            paint_edge(window, bounds.origin, e, faint);
                         }
                     },
                 )
@@ -3534,34 +3546,43 @@ impl Page {
                 .size_full(),
             )
             .children(edges.iter().filter_map(|e| {
-                let n = e.n?;
+                let words = named(e.n?)?;
+                // Over a straight arrow or a curve over the boxes, under a curve under them.
+                let under = e.badge.1 > WF_TOP + WF_BOX_H;
+                let straight = e.a.1 == e.b.1;
+                let top = match (straight, under) {
+                    (true, _) if e.a.0 < e.b.0 => e.badge.1 - 22.,
+                    (true, _) => e.badge.1 + 4.,
+                    (false, true) => e.badge.1 + 2.,
+                    (false, false) => e.badge.1 - 20.,
+                };
                 Some(
                     div()
                         .absolute()
-                        .left(px(e.badge.0 - 9.))
-                        .top(px(e.badge.1 - 9.))
-                        .size(px(18.))
-                        .rounded_full()
-                        .bg(theme::accent())
+                        .left(px(e.badge.0 - 100.))
+                        .top(px(top))
+                        .w(px(200.))
                         .flex()
-                        .items_center()
                         .justify_center()
-                        .text_size(px(11.))
-                        .text_color(theme::on_accent())
-                        .child(n.to_string()),
+                        .text_size(px(11.5))
+                        .text_color(if straight {
+                            theme::muted()
+                        } else {
+                            theme::faint()
+                        })
+                        .whitespace_nowrap()
+                        .child(words),
                 )
             }));
+        let last = info.columns.len().saturating_sub(1);
         for (ix, c) in info.columns.iter().enumerate() {
-            let asks = targets
-                .iter()
-                .find(|(t, _)| *t == ix)
-                .and_then(|_| {
-                    numbered
-                        .iter()
-                        .find(|m| c.states.contains(&m.to.id))
-                        .map(|m| !m.asks.is_empty())
-                })
-                .unwrap_or(false);
+            // Its category's tint (The Design's `.loz`): to do grey, under way blue, done green.
+            let (bg, ink) = match ix {
+                0 => (theme::overlay(8), theme::body()),
+                ix if ix == last => (theme::added_bg(), theme::added()),
+                _ => (theme::info_bg(), theme::info()),
+            };
+            let at = Some(ix) == here;
             boxes = boxes.child(
                 div()
                     .absolute()
@@ -3569,47 +3590,82 @@ impl Page {
                     .top(px(WF_TOP))
                     .w(px(WF_BOX_W))
                     .h(px(WF_BOX_H))
-                    .px(px(10.))
                     .flex()
-                    .flex_col()
+                    .items_center()
                     .justify_center()
-                    .rounded(px(6.))
-                    .border_1()
-                    .border_color(if Some(ix) == here {
-                        theme::accent()
-                    } else {
-                        theme::island_border()
-                    })
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .text_color(theme::text())
-                            .child(c.name.clone()),
-                    )
-                    .when(asks, |d| {
-                        d.child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(theme::faint())
-                                .child("asks Resolution"),
-                        )
-                    }),
+                    .rounded(px(4.))
+                    .bg(bg)
+                    .when(at, |d| d.border_2().border_color(theme::info()))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(ink)
+                    .child(c.name.to_uppercase()),
             );
         }
         if let Some(h) = here {
             boxes = boxes.child(
                 div()
                     .absolute()
-                    .left(px(h as f32 * WF_PITCH))
-                    .top(px(WF_TOP + WF_BOX_H + 6.))
-                    .w(px(WF_BOX_W))
+                    .left(px(h as f32 * WF_PITCH - 20.))
+                    .top(px(WF_TOP + WF_BOX_H + 8.))
+                    .w(px(WF_BOX_W + 40.))
                     .flex()
                     .justify_center()
                     .text_size(px(11.))
-                    .text_color(theme::accent())
-                    .child(self.issue_link("workflow", key, div().child(key.to_owned()), cx)),
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(theme::info())
+                    .child(self.issue_link(
+                        "workflow",
+                        key,
+                        div().child(format!("{key} is here")),
+                        cx,
+                    )),
             );
         }
+        // The moves from here as the foot's buttons (The Design's 119): the first filled, the others outlined, one that
+        // asks for fields with `…`.
+        let from = row.as_ref().map(|r| look::display_state(&r.state.name));
+        let moves_here: Vec<AnyElement> = numbered
+            .iter()
+            .enumerate()
+            .map(|(ix, m)| {
+                let (m, k) = ((*m).clone(), key.to_owned());
+                let words = if m.asks.is_empty() {
+                    m.name.clone()
+                } else {
+                    format!("{}…", m.name)
+                };
+                let id = SharedString::from(format!("wf-move-{ix}"));
+                let button = if ix == 0 {
+                    artoo_plugin_sdk::kit::components::button_with(
+                        id,
+                        artoo_plugin_sdk::kit::components::Kind::Primary,
+                        artoo_plugin_sdk::kit::components::Size::Bar,
+                        Some("arrow-right"),
+                        &words,
+                    )
+                } else {
+                    look::button(id, words)
+                };
+                button
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.workflow = None;
+                        if m.asks.is_empty() {
+                            this.make_move(
+                                &k,
+                                &m,
+                                artoo_plugin_sdk::serde_json::json!({}),
+                                Anchor::Issue,
+                                cx,
+                            );
+                        } else {
+                            this.open_move_to(Anchor::Issue, &k, cx);
+                        }
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            })
+            .collect();
         let shade = div()
             .id("tasks-workflow")
             .w(viewport.width)
@@ -3633,21 +3689,23 @@ impl Page {
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .flex()
                     .flex_col()
-                    .gap(px(16.))
-                    .p(px(18.))
-                    .rounded(px(10.))
-                    .bg(theme::panel())
+                    .rounded(px(14.))
+                    .bg(theme::floating())
                     .border_1()
-                    .border_color(theme::island_border())
+                    .border_color(theme::float_ring())
                     .shadow_lg()
+                    // Its name, where it is read from, ×.
                     .child(
                         div()
+                            .h(px(48.))
+                            .pl(px(20.))
+                            .pr(px(12.))
                             .flex()
                             .items_center()
-                            .gap(px(10.))
+                            .gap(px(8.))
                             .child(
                                 div()
-                                    .text_size(px(14.))
+                                    .text_size(px(15.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(theme::text())
                                     .child("Workflow"),
@@ -3661,31 +3719,52 @@ impl Page {
                                     None => format!("{board} · Jira"),
                                 },
                             ))
-                            .child(div().flex_1()),
+                            .child(div().flex_1())
+                            .child(
+                                artoo_plugin_sdk::kit::components::icon_button(
+                                    "wf-close",
+                                    "x",
+                                    artoo_plugin_sdk::kit::components::Size::Bar,
+                                )
+                                .tip("Close  esc")
+                                .on_click(cx.listener(
+                                    |this, _: &ClickEvent, _, cx| {
+                                        this.workflow = None;
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
                     )
-                    .child(boxes)
+                    .child(div().px(px(30.)).pt(px(8.)).pb(px(14.)).child(boxes))
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            // Every action of a popover at its right end, one height (the owner, 2026-11-26).
+                            .pl(px(20.))
+                            .pr(px(16.))
+                            .py(px(12.))
+                            .border_t_1()
+                            .border_color(theme::border())
+                            .children(from.filter(|_| !moves_here.is_empty()).map(|f| {
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(theme::faint())
+                                    .child(format!("From {f}"))
+                            }))
+                            .children(moves_here)
                             .child(div().flex_1())
+                            // Outlined, never words alone (the owner's rule); its glyph first, as The Design's.
                             .children(url.map(|u| {
-                                look::button(
+                                artoo_plugin_sdk::kit::components::button_with(
                                     "wf-jira",
-                                    format!("Open in {}", crate::trackers::tracker_of(&u)),
+                                    artoo_plugin_sdk::kit::components::Kind::Outlined,
+                                    artoo_plugin_sdk::kit::components::Size::Bar,
+                                    Some("external"),
+                                    &format!("Open in {}", crate::trackers::tracker_of(&u)),
                                 )
                                 .on_click(move |_, _, cx| cx.open_url(&u))
-                            }))
-                            .child(
-                                controls::primary_button("wf-close", "Close", "esc").on_click(
-                                    cx.listener(|this, _: &ClickEvent, _, cx| {
-                                        this.workflow = None;
-                                        cx.notify();
-                                    }),
-                                ),
-                            ),
+                            })),
                     ),
             );
         gpui::deferred(
@@ -3699,10 +3778,10 @@ impl Page {
     }
 }
 
-const WF_BOX_W: f32 = 120.;
-const WF_BOX_H: f32 = 40.;
-const WF_PITCH: f32 = 160.;
-const WF_TOP: f32 = 96.;
+const WF_BOX_W: f32 = 116.;
+const WF_BOX_H: f32 = 30.;
+const WF_PITCH: f32 = 190.;
+const WF_TOP: f32 = 90.;
 
 /// One arrow of the workflow picture: a cubic curve `a` → `b` through `c1`, `c2` (a straight one has its controls on
 /// the line), in the picture's own coordinates; `n` is the number Move to gives it, the badge sits at `badge`.
@@ -3727,7 +3806,7 @@ fn wf_size(count: usize) -> (f32, f32) {
 /// (column, number) from the column `here` in the accent: a neighbour by a straight arrow (forward above the middle of
 /// the boxes' sides, back below it), a state further on by a curve over the boxes, one further back by a curve under.
 fn wf_edges(count: usize, here: Option<usize>, targets: &[(usize, usize)]) -> Vec<WfEdge> {
-    let (fwd, back) = (WF_TOP + 12., WF_TOP + 28.);
+    let (fwd, back) = (WF_TOP + WF_BOX_H * 0.35, WF_TOP + WF_BOX_H * 0.75);
     let x = |ix: usize| ix as f32 * WF_PITCH;
     let straight = |a: (f32, f32), b: (f32, f32), on, n| WfEdge {
         a,
@@ -3792,14 +3871,44 @@ fn wf_edges(count: usize, here: Option<usize>, targets: &[(usize, usize)]) -> Ve
     out
 }
 
-/// Paints `e` from `origin`: its curve and the arrowhead at its end.
+/// Paints `e` from `origin`: its curve and the arrowhead at its end; a curve past a neighbour dashed (The Design's
+/// 119: `.skip`, `.back`).
 fn paint_edge(window: &mut Window, origin: gpui::Point<Pixels>, e: &WfEdge, color: Rgba) {
     let at = |p: (f32, f32)| gpui::point(origin.x + px(p.0), origin.y + px(p.1));
-    let mut line = gpui::PathBuilder::stroke(px(if e.on { 2. } else { 1.25 }));
-    line.move_to(at(e.a));
-    line.cubic_bezier_to(at(e.b), at(e.c1), at(e.c2));
-    if let Ok(path) = line.build() {
-        window.paint_path(path, color);
+    if e.a.1 == e.b.1 {
+        let mut line = gpui::PathBuilder::stroke(px(1.4));
+        line.move_to(at(e.a));
+        line.cubic_bezier_to(at(e.b), at(e.c1), at(e.c2));
+        if let Ok(path) = line.build() {
+            window.paint_path(path, color);
+        }
+    } else {
+        // The curve walked in small steps, every other 4 px drawn.
+        let point = |t: f32| {
+            let u = 1. - t;
+            let f = |a: f32, b: f32, c: f32, d: f32| {
+                u * u * u * a + 3. * u * u * t * b + 3. * u * t * t * c + t * t * t * d
+            };
+            (
+                f(e.a.0, e.c1.0, e.c2.0, e.b.0),
+                f(e.a.1, e.c1.1, e.c2.1, e.b.1),
+            )
+        };
+        let (mut walked, mut last) = (0., e.a);
+        for step in 1..=240 {
+            let p = point(step as f32 / 240.);
+            let len = ((p.0 - last.0).powi(2) + (p.1 - last.1).powi(2)).sqrt();
+            if ((walked / 4.) as u32).is_multiple_of(2) {
+                let mut dash = gpui::PathBuilder::stroke(px(1.4));
+                dash.move_to(at(last));
+                dash.line_to(at(p));
+                if let Ok(path) = dash.build() {
+                    window.paint_path(path, color);
+                }
+            }
+            walked += len;
+            last = p;
+        }
     }
     let (dx, dy) = (e.b.0 - e.c2.0, e.b.1 - e.c2.1);
     let len = (dx * dx + dy * dy).sqrt().max(0.001);

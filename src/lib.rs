@@ -561,7 +561,7 @@ fn install(cx: &mut App) {
             }
             // `tasks:columns` the board in columns; `tasks:sel=<key>` that issue picked in the list.
             if arg == "columns" {
-                snap_view.update(cx, |p, cx| p.set_columns(true, cx));
+                snap_view.update(cx, |p, cx| p.set_board_columns(true, cx));
             }
             if let Some(key) = arg.strip_prefix("sel=") {
                 snap_view.update(cx, |p, cx| p.pick_row(key, cx));
