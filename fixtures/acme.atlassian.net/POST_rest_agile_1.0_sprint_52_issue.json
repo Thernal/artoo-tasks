@@ -1,0 +1,11 @@
+{
+ "answers": [
+  {
+   "when": "\"PFM-436\"",
+   "status": 400,
+   "errorMessages": [
+    "PFM-436 is in a sprint of another board"
+   ]
+  }
+ ]
+}

@@ -107,24 +107,17 @@
   "subtasks": [],
   "issuelinks": [],
   "epic": null,
-  "sprint": {
-   "id": 34,
-   "name": "Sprint 34",
-   "state": "active",
-   "startDate": "2026-11-03T09:00:00.000Z",
-   "endDate": "2026-11-14T17:00:00.000Z",
-   "originBoardId": 7,
-   "goal": "Refunds that add up"
-  },
+  "sprint": null,
   "customfield_10020": [
    {
-    "id": 34,
-    "name": "Sprint 34",
-    "state": "active",
-    "startDate": "2026-11-03T09:00:00.000Z",
-    "endDate": "2026-11-14T17:00:00.000Z",
+    "id": 29,
+    "name": "Sprint 29",
+    "state": "closed",
     "originBoardId": 7,
-    "goal": "Refunds that add up"
+    "goal": "",
+    "startDate": "2026-08-25T09:00:00.000Z",
+    "endDate": "2026-09-05T17:00:00.000Z",
+    "completeDate": "2026-09-05T16:30:00.000Z"
    }
   ],
   "customfield_10016": null,

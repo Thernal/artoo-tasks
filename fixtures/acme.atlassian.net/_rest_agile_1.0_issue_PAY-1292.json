@@ -3,29 +3,29 @@
  "key": "PAY-1292",
  "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31292",
  "fields": {
-  "summary": "Roll it out behind a flag",
+  "summary": "Archive the currency table",
   "issuetype": {
-   "id": "10003",
-   "name": "Sub-task",
-   "subtask": true,
-   "hierarchyLevel": -1
+   "id": "10004",
+   "name": "Bug",
+   "subtask": false,
+   "hierarchyLevel": 0
   },
   "status": {
-   "id": "10002",
-   "name": "Done",
+   "id": "10000",
+   "name": "To Do",
    "statusCategory": {
-    "id": 3,
-    "key": "done",
-    "name": "Done"
+    "id": 2,
+    "key": "new",
+    "name": "To Do"
    }
   },
   "priority": {
-   "id": "2",
-   "name": "High"
+   "id": "4",
+   "name": "Low"
   },
   "assignee": {
-   "accountId": "u-ember",
-   "displayName": "Ember Lind",
+   "accountId": "u-kestrel",
+   "displayName": "Kestrel Okafor",
    "active": true,
    "avatarUrls": {
     "48x48": ""
@@ -33,8 +33,8 @@
    "emailAddress": ""
   },
   "reporter": {
-   "accountId": "u-ember",
-   "displayName": "Ember Lind",
+   "accountId": "u-kestrel",
+   "displayName": "Kestrel Okafor",
    "active": true,
    "avatarUrls": {
     "48x48": ""
@@ -74,9 +74,33 @@
      "body": "A note on PAY-1292, the first.",
      "created": "2026-11-10T09:00:00.000+0000",
      "updated": "2026-11-10T09:00:00.000+0000"
+    },
+    {
+     "id": "312921",
+     "author": {
+      "accountId": "u-kestrel",
+      "displayName": "Kestrel Okafor",
+      "active": true,
+      "avatarUrls": {
+       "48x48": ""
+      },
+      "emailAddress": ""
+     },
+     "updateAuthor": {
+      "accountId": "u-kestrel",
+      "displayName": "Kestrel Okafor",
+      "active": true,
+      "avatarUrls": {
+       "48x48": ""
+      },
+      "emailAddress": ""
+     },
+     "body": "A note on PAY-1292, the second.",
+     "created": "2026-11-11T09:07:00.000+0000",
+     "updated": "2026-11-11T09:07:00.000+0000"
     }
    ],
-   "total": 1,
+   "total": 2,
    "maxResults": 50,
    "startAt": 0
   },
@@ -84,49 +108,11 @@
   "issuelinks": [],
   "epic": null,
   "sprint": null,
-  "customfield_10020": [
-   {
-    "id": 32,
-    "name": "Sprint 32",
-    "state": "closed",
-    "originBoardId": 7,
-    "goal": "",
-    "startDate": "2026-10-06T09:00:00.000Z",
-    "endDate": "2026-10-17T17:00:00.000Z",
-    "completeDate": "2026-10-17T16:30:00.000Z"
-   }
-  ],
+  "customfield_10020": null,
   "customfield_10016": null,
   "duedate": null,
   "components": [],
   "fixVersions": [],
-  "parent": {
-   "id": "31290",
-   "key": "PAY-1290",
-   "self": "https://acme.atlassian.net/rest/api/2/issue/31290",
-   "fields": {
-    "summary": "Throttle dispute evidence",
-    "status": {
-     "id": "10002",
-     "name": "Done",
-     "statusCategory": {
-      "id": 3,
-      "key": "done",
-      "name": "Done"
-     }
-    },
-    "priority": {
-     "id": "3",
-     "name": "Medium"
-    },
-    "issuetype": {
-     "id": "10002",
-     "name": "Task",
-     "subtask": false,
-     "hierarchyLevel": 0
-    }
-   }
-  },
   "description": "",
   "attachment": []
  }

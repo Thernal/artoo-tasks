@@ -217,7 +217,11 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     let url = s
         .site_of(&board.site)
         .map(|site| model::board_url(&site, &board.id));
-    let count = |n: Option<usize>| n.map(|n| format!(" {n}")).unwrap_or_default();
+    // A count in thousands as The Design writes it: `All 2,123`.
+    let count = |n: Option<usize>| {
+        n.map(|n| format!(" {}", crate::slices::grouped(n)))
+            .unwrap_or_default()
+    };
     // While the first read runs, a count not known yet is a tint in its place.
     let reading = s.reading_shown();
     let unknown = |n: Option<usize>| {
@@ -303,9 +307,24 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     if let Some(slot) = slot {
         parts.actions.push(BarAction::new("tasks-fresh", slot));
     }
-    // Group ▾ before List · Board, as Linear's bar has it (Design round 80, A1).
+    // Group ▾ before List · Board, as Linear's bar has it (Design round 80, A1), and Display after it (The Design's
+    // 165: the filter, Group, Display, List · Board, New task).
     if let Some(group) = group {
         parts.actions.push(BarAction::new("tasks-group", group));
+        let d = page.clone();
+        parts.actions.push(BarAction::new(
+            "tasks-display",
+            artoo_plugin_sdk::kit::components::icon_button(
+                "tasks-display",
+                "sliders",
+                artoo_plugin_sdk::kit::components::Size::Bar,
+            )
+            .tip("Display")
+            .on_click(move |e: &gpui::ClickEvent, _, cx| {
+                d.update(cx, |p, cx| p.display_menu(e.position(), cx))
+            })
+            .into_any_element(),
+        ));
     }
     parts.actions.push(
         BarAction::new("tasks-layout", layout)

@@ -74,44 +74,13 @@
   },
   "subtasks": [],
   "issuelinks": [],
-  "epic": {
-   "id": 20360,
-   "key": "PAY-360",
-   "name": "Reconcile merchant reports with the ledger every night",
-   "summary": "Reconcile merchant reports with the ledger every night",
-   "color": {
-    "key": "color_3"
-   },
-   "done": false
-  },
+  "epic": null,
   "sprint": null,
   "customfield_10020": null,
   "customfield_10016": null,
   "duedate": null,
   "components": [],
   "fixVersions": [],
-  "parent": {
-   "id": "20360",
-   "key": "PAY-360",
-   "fields": {
-    "summary": "Reconcile merchant reports with the ledger every night",
-    "status": {
-     "id": "3",
-     "name": "In Progress",
-     "statusCategory": {
-      "id": 4,
-      "key": "indeterminate",
-      "name": "In Progress"
-     }
-    },
-    "issuetype": {
-     "id": "10000",
-     "name": "Epic",
-     "subtask": false,
-     "hierarchyLevel": 1
-    }
-   }
-  },
   "description": "",
   "attachment": []
  }

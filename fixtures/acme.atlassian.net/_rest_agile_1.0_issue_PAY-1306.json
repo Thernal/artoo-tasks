@@ -3,29 +3,29 @@
  "key": "PAY-1306",
  "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31306",
  "fields": {
-  "summary": "Throttle chargeback notices",
+  "summary": "Roll it out behind a flag",
   "issuetype": {
-   "id": "10001",
-   "name": "Story",
-   "subtask": false,
-   "hierarchyLevel": 0
+   "id": "10003",
+   "name": "Sub-task",
+   "subtask": true,
+   "hierarchyLevel": -1
   },
   "status": {
-   "id": "10002",
-   "name": "Done",
+   "id": "10000",
+   "name": "To Do",
    "statusCategory": {
-    "id": 3,
-    "key": "done",
-    "name": "Done"
+    "id": 2,
+    "key": "new",
+    "name": "To Do"
    }
   },
   "priority": {
-   "id": "2",
-   "name": "High"
+   "id": "3",
+   "name": "Medium"
   },
   "assignee": {
-   "accountId": "u-juniper",
-   "displayName": "Juniper Hale",
+   "accountId": "u-kestrel",
+   "displayName": "Kestrel Okafor",
    "active": true,
    "avatarUrls": {
     "48x48": ""
@@ -33,8 +33,8 @@
    "emailAddress": ""
   },
   "reporter": {
-   "accountId": "u-juniper",
-   "displayName": "Juniper Hale",
+   "accountId": "u-kestrel",
+   "displayName": "Kestrel Okafor",
    "active": true,
    "avatarUrls": {
     "48x48": ""
@@ -50,84 +50,44 @@
    "name": "Payments"
   },
   "comment": {
-   "comments": [
-    {
-     "id": "313060",
-     "author": {
-      "accountId": "u-juniper",
-      "displayName": "Juniper Hale",
-      "active": true,
-      "avatarUrls": {
-       "48x48": ""
-      },
-      "emailAddress": ""
-     },
-     "updateAuthor": {
-      "accountId": "u-juniper",
-      "displayName": "Juniper Hale",
-      "active": true,
-      "avatarUrls": {
-       "48x48": ""
-      },
-      "emailAddress": ""
-     },
-     "body": "A note on PAY-1306, the first.",
-     "created": "2026-11-10T09:00:00.000+0000",
-     "updated": "2026-11-10T09:00:00.000+0000"
-    }
-   ],
-   "total": 1,
+   "comments": [],
+   "total": 0,
    "maxResults": 50,
    "startAt": 0
   },
   "subtasks": [],
   "issuelinks": [],
-  "epic": {
-   "id": 20360,
-   "key": "PAY-360",
-   "name": "Reconcile merchant reports with the ledger every night",
-   "summary": "Reconcile merchant reports with the ledger every night",
-   "color": {
-    "key": "color_3"
-   },
-   "done": false
-  },
+  "epic": null,
   "sprint": null,
-  "customfield_10020": [
-   {
-    "id": 33,
-    "name": "Sprint 33",
-    "state": "closed",
-    "originBoardId": 7,
-    "goal": "",
-    "startDate": "2026-10-20T09:00:00.000Z",
-    "endDate": "2026-10-31T17:00:00.000Z",
-    "completeDate": "2026-10-31T16:30:00.000Z"
-   }
-  ],
+  "customfield_10020": null,
   "customfield_10016": null,
   "duedate": null,
   "components": [],
   "fixVersions": [],
   "parent": {
-   "id": "20360",
-   "key": "PAY-360",
+   "id": "31304",
+   "key": "PAY-1304",
+   "self": "https://acme.atlassian.net/rest/api/2/issue/31304",
    "fields": {
-    "summary": "Reconcile merchant reports with the ledger every night",
+    "summary": "Export card tokens",
     "status": {
-     "id": "3",
-     "name": "In Progress",
+     "id": "10000",
+     "name": "To Do",
      "statusCategory": {
-      "id": 4,
-      "key": "indeterminate",
-      "name": "In Progress"
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
      }
     },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
     "issuetype": {
-     "id": "10000",
-     "name": "Epic",
+     "id": "10001",
+     "name": "Story",
      "subtask": false,
-     "hierarchyLevel": 1
+     "hierarchyLevel": 0
     }
    }
   },

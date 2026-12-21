@@ -42,7 +42,8 @@
    "emailAddress": ""
   },
   "labels": [
-   "auth"
+   "auth",
+   "release-2.5"
   ],
   "updated": "2026-11-05T09:00:00.000+0000",
   "created": "2026-11-03T09:00:00.000+0000",
@@ -108,7 +109,16 @@
   },
   "subtasks": [],
   "issuelinks": [],
-  "epic": null,
+  "epic": {
+   "id": 20360,
+   "key": "PAY-360",
+   "name": "Login",
+   "summary": "Login",
+   "color": {
+    "key": "color_3"
+   },
+   "done": false
+  },
   "sprint": {
    "id": 34,
    "name": "Sprint 34",
@@ -116,7 +126,7 @@
    "startDate": "2026-11-03T09:00:00.000Z",
    "endDate": "2026-11-14T17:00:00.000Z",
    "originBoardId": 7,
-   "goal": "Refunds that add up"
+   "goal": ""
   },
   "customfield_10020": [
    {
@@ -126,13 +136,35 @@
     "startDate": "2026-11-03T09:00:00.000Z",
     "endDate": "2026-11-14T17:00:00.000Z",
     "originBoardId": 7,
-    "goal": "Refunds that add up"
+    "goal": ""
    }
   ],
   "customfield_10016": null,
   "duedate": null,
   "components": [],
   "fixVersions": [],
+  "parent": {
+   "id": "20360",
+   "key": "PAY-360",
+   "fields": {
+    "summary": "Login",
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "issuetype": {
+     "id": "10000",
+     "name": "Epic",
+     "subtask": false,
+     "hierarchyLevel": 1
+    }
+   }
+  },
   "description": "After a failed sign-in, the next attempt still shows the old error until it returns.",
   "attachment": []
  }

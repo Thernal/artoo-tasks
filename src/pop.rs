@@ -452,6 +452,7 @@ impl Page {
             asked: Vec::new(),
             find: false,
             past: false,
+            placed: false,
         });
         self.frame.take_keyboard(INPUT_POP, cx);
         cx.notify();
@@ -671,7 +672,14 @@ impl Page {
                     "this board" => board,
                     _ => on.to_owned(),
                 };
-                let mut rows: Vec<PopRow> = (all.iter())
+                // Past five, the menu holds those behind `+N`, the faces standing for the rest, with no counts and
+                // no title, as The Design's 168.
+                let picked: std::collections::HashSet<String> = s.faces.iter().cloned().collect();
+                let standing = crate::board::shown_faces(&all, me.as_ref(), &picked);
+                let behind = all.len() > 5;
+                let mut rows: Vec<PopRow> = (all.iter().enumerate())
+                    .filter(|(ix, _)| !behind || !standing.contains(ix))
+                    .map(|(_, x)| x)
                     .filter(|(p, _)| fits(p.as_ref().map_or("Unassigned", |p| &p.name)))
                     .map(|(p, n)| {
                         let id = p
@@ -689,7 +697,10 @@ impl Page {
                         let face = p.as_ref().map(|p| (p.name.clone(), mine));
                         let mut r =
                             PopRow::new(Lead::CheckFace(on, face), name, Act::Face(Some(id)));
-                        r.hint = Some(n.to_string());
+                        // Those behind `+N` without their counts, as The Design's 168 lists them.
+                        if !behind {
+                            r.hint = Some(n.to_string());
+                        }
                         r
                     })
                     .collect();
@@ -699,7 +710,11 @@ impl Page {
                     rows.push(clear);
                 }
                 Body {
-                    title: format!("People on {board} · {}", all.len()),
+                    title: if behind {
+                        String::new()
+                    } else {
+                        format!("People on {board} · {}", all.len())
+                    },
                     filter: Some("Filter people".into()),
                     rows,
                     foot: None,
@@ -820,9 +835,12 @@ impl Page {
         } else {
             self.pop_card(cx)
         };
-        // The selection bar sits at the list's foot: its menu opens above it, its right edge on the button's.
+        // The selection bar sits at the list's foot: its menu opens above it, its right edge on the button's. The
+        // labels' field opens on the row itself, its chips and what is typed in the value's place (The Design's 133).
         Some(if *anchor == Anchor::Selection {
             anchored_over(card)
+        } else if kind == PopKind::Field("labels".into()) {
+            anchored_on(card)
         } else {
             anchored_under(card)
         })
@@ -925,6 +943,20 @@ impl Page {
             return div().into_any_element();
         };
         let body = self.pop_body(pop, cx);
+        // Opened, the keyboard is on the row ticked: the state it is in, not the first (The Design's 130).
+        if !pop.placed && !body.reading && !body.rows.is_empty() {
+            let ticked =
+                (body.rows.iter()).position(|r| r.checked && !matches!(r.act, Act::Nothing));
+            if let Some(p) = self.pop.as_mut() {
+                p.placed = true;
+                if let (true, Some(ix)) = (p.filter.is_empty(), ticked) {
+                    p.at = ix;
+                }
+            }
+        }
+        let Some(pop) = self.pop.as_ref() else {
+            return div().into_any_element();
+        };
         let at = pop.at.min(body.rows.len().saturating_sub(1));
         let typing = self.typing == Some(INPUT_POP);
         let mut card = div()
@@ -2150,10 +2182,11 @@ fn field_rows(field: &Field, current: &Value, filter: &str, s: &Store, key: &str
         }
     };
     if field.id == "labels" {
-        // The labels the board's issues wear, with how many wear each; the issue's ticked.
-        let rows = s.board_rows().cloned().unwrap_or_default();
+        // The labels the board's issues wear, as read whole or by its slices, with how many wear each; the issue's
+        // ticked.
+        let rows = s.picked_rows();
         let mut labels: Vec<(String, usize)> = Vec::new();
-        for r in &rows {
+        for r in rows {
             for l in &r.labels {
                 match labels.iter_mut().find(|(x, _)| x == l) {
                     Some((_, n)) => *n += 1,
@@ -2259,6 +2292,25 @@ pub fn anchored_under(card: AnyElement) -> AnyElement {
 }
 
 /// `card` above the element it is drawn in, their right edges together, kept inside the window.
+/// `card` over what opened it, its top left on the control's: a field typed into in its own place.
+pub fn anchored_on(card: AnyElement) -> AnyElement {
+    div()
+        .absolute()
+        .left_0()
+        .top_0()
+        .size_0()
+        .child(
+            gpui::deferred(
+                gpui::anchored()
+                    .offset(gpui::point(px(-6.), px(-6.)))
+                    .snap_to_window_with_margin(px(8.))
+                    .child(card),
+            )
+            .with_priority(2),
+        )
+        .into_any_element()
+}
+
 pub fn anchored_over(card: AnyElement) -> AnyElement {
     div()
         .absolute()

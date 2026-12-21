@@ -1,0 +1,80 @@
+{
+ "id": "50091",
+ "key": "PLT-91",
+ "self": "https://acme.atlassian.net/rest/agile/1.0/issue/50091",
+ "fields": {
+  "summary": "One log format for the workers",
+  "issuetype": {
+   "id": "10002",
+   "name": "Task",
+   "subtask": false,
+   "hierarchyLevel": 0
+  },
+  "status": {
+   "id": "10004",
+   "name": "Backlog",
+   "statusCategory": {
+    "id": 2,
+    "key": "new",
+    "name": "To Do"
+   }
+  },
+  "priority": {
+   "id": "3",
+   "name": "Medium"
+  },
+  "assignee": null,
+  "reporter": {
+   "accountId": "u-kestrel",
+   "displayName": "Kestrel Okafor",
+   "active": true,
+   "avatarUrls": {
+    "48x48": ""
+   },
+   "emailAddress": ""
+  },
+  "labels": [],
+  "updated": "2026-11-04T09:00:00.000+0000",
+  "created": "2026-11-03T09:00:00.000+0000",
+  "project": {
+   "id": "10012",
+   "key": "PLT",
+   "name": "Platform"
+  },
+  "comment": {
+   "comments": [],
+   "total": 0,
+   "maxResults": 50,
+   "startAt": 0
+  },
+  "subtasks": [],
+  "issuelinks": [],
+  "epic": null,
+  "sprint": {
+   "id": 34,
+   "name": "Sprint 34",
+   "state": "active",
+   "startDate": "2026-11-03T09:00:00.000Z",
+   "endDate": "2026-11-14T17:00:00.000Z",
+   "originBoardId": 7,
+   "goal": ""
+  },
+  "customfield_10020": [
+   {
+    "id": 34,
+    "name": "Sprint 34",
+    "state": "active",
+    "startDate": "2026-11-03T09:00:00.000Z",
+    "endDate": "2026-11-14T17:00:00.000Z",
+    "originBoardId": 7,
+    "goal": ""
+   }
+  ],
+  "customfield_10016": null,
+  "duedate": null,
+  "components": [],
+  "fixVersions": [],
+  "description": "",
+  "attachment": []
+ }
+}

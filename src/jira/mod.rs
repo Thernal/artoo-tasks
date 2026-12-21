@@ -322,10 +322,15 @@ pub fn from_fixture(
         "" => fixture_purpose(path),
         given => given,
     };
+    // `ARTOO_TASKS_FIXTURE_VARIANT=<name>`: a plain read answered from `<path>@<name>.json` where there is one, for a
+    // picture of a state the fixture's own answers do not hold (more people than fit).
+    let variant = (std::env::var("ARTOO_TASKS_FIXTURE_VARIANT").ok())
+        .filter(|v| !v.is_empty() && purpose.is_empty())
+        .map(|v| fixture_file(dir, site, &format!("{}@{v}", bare(path))));
     let own = (!purpose.is_empty())
         .then(|| fixture_file(dir, site, &format!("{}@{purpose}", bare(path))));
-    let file = own
-        .filter(|f| f.is_file())
+    let file = (variant.filter(|f| f.is_file()))
+        .or(own.filter(|f| f.is_file()))
         .unwrap_or_else(|| fixture_file(dir, site, path));
     let text = std::fs::read_to_string(&file).map_err(|_| Refused {
         code: 404,
@@ -379,14 +384,20 @@ fn fixture_answer(site: &Site, path: &str, mut v: Value) -> Result<Value, Refuse
     if start.is_none() && asked.is_none() {
         return Ok(v);
     }
+    // A total written larger than the list is the tracker's count of what it holds (a Backlog of 2,123), only part of
+    // it listed.
     let mut all = v[list].take().as_array().cloned().unwrap_or_default();
+    let counted = (v["total"].as_u64())
+        .map(|t| t as usize)
+        .filter(|&t| t > all.len())
+        .unwrap_or(0);
     if param(path, "jql").is_some_and(|q| q.contains("not in subTaskIssueTypes()")) {
         all.retain(|i| i["fields"]["issuetype"]["subtask"].as_bool() != Some(true));
     }
     let (start, max, total) = (
         start.unwrap_or(0),
         asked.unwrap_or(most).min(most),
-        all.len(),
+        all.len().max(counted),
     );
     let page: Vec<Value> = all.into_iter().skip(start).take(max).collect();
     let last = start + page.len() >= total;

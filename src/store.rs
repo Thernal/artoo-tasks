@@ -102,6 +102,8 @@ pub struct Store {
     pub missing: Vec<String>,
     /// Who the token is, by site.
     pub me: HashMap<String, Person>,
+    /// Sites whose user was asked for alone, once (`read_who`).
+    asked_who: HashSet<String>,
     /// Every site's boards; failed only when no site's were read.
     pub boards: Option<Read<Vec<Board>>>,
     /// The sites whose boards were not read, and why: said under the others'.
@@ -239,6 +241,7 @@ impl Store {
             here: None,
             missing,
             me: HashMap::new(),
+            asked_who: HashSet::new(),
             boards: None,
             unread: Vec::new(),
             board: kept.last_board.clone(),
@@ -675,6 +678,33 @@ impl Store {
     }
 
     /// The accounts kept that project `project`'s space does not read yet.
+    /// Who each of `sites` is, read once for those not known yet: an account kept for other projects says it on the
+    /// connect page (The Design's 146: Trello · @you).
+    pub fn read_who(&mut self, sites: &[Site], cx: &mut Context<Self>) {
+        let unknown: Vec<Site> = (sites.iter())
+            .filter(|s| !self.me.contains_key(s.key()))
+            .filter(|s| self.asked_who.insert(s.key().to_owned()))
+            .cloned()
+            .collect();
+        for site in unknown {
+            let read = cx.background_spawn(async move {
+                let me = model::myself(&site).ok();
+                (site.key().to_owned(), me)
+            });
+            cx.spawn(async move |this, cx| {
+                let (host, me) = read.await;
+                if let Some(me) = me {
+                    this.update(cx, |this, cx| {
+                        this.me.insert(host, me);
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            })
+            .detach();
+        }
+    }
+
     pub fn sites_not_in(&self, project: &str) -> Vec<Site> {
         let hosts = self.links.get(project);
         (self.sites.iter())
@@ -1478,6 +1508,27 @@ impl Store {
             .or_else(|| self.issue(key).map(|i| &i.row))
     }
 
+    /// The board picked's issues as read, whole or by its slices, each once: what its labels are counted over.
+    pub fn picked_rows(&self) -> Vec<&Row> {
+        let Some(board) = self.board.as_ref() else {
+            return Vec::new();
+        };
+        let mut seen = std::collections::HashSet::new();
+        (self
+            .rows
+            .get(board)
+            .and_then(Read::done)
+            .into_iter()
+            .flatten())
+        .chain(
+            (self.slices.get(board).into_iter())
+                .flat_map(|s| s.reads.values())
+                .flat_map(|r| r.rows.iter()),
+        )
+        .filter(|r| seen.insert(r.key.clone()))
+        .collect()
+    }
+
     /// The board picked's issues as read, sub-tasks among them.
     pub fn board_rows(&self) -> Option<&Vec<Row>> {
         self.board
@@ -1873,6 +1924,11 @@ impl Store {
                 self.from_disk.insert(board.clone());
             }
             "error" => {
+                // The copy kept from yesterday afternoon, as The Design's 124 dates it: `as it was at 14:32`.
+                let now = artoo_plugin_sdk::kit::format::now();
+                let day = now - now.rem_euclid(86_400);
+                self.read_at
+                    .insert(board.clone(), day - 86_400 + 14 * 3600 + 32 * 60);
                 if let Some(slices) = self.slices.get_mut(&board) {
                     for view in &views {
                         if let Some(r) = slices.reads.get_mut(view) {

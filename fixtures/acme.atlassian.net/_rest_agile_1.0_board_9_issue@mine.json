@@ -1,14 +1,14 @@
 {
  "startAt": 0,
- "maxResults": 4,
- "total": 4,
+ "maxResults": 2,
+ "total": 2,
  "issues": [
   {
-   "id": "51003",
-   "key": "PLAT-1003",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/51003",
+   "id": "50090",
+   "key": "PLT-90",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/50090",
    "fields": {
-    "summary": "Audit chargeback notices",
+    "summary": "Move the cron jobs to the queue",
     "issuetype": {
      "id": "10002",
      "name": "Task",
@@ -16,12 +16,12 @@
      "hierarchyLevel": 0
     },
     "status": {
-     "id": "10002",
-     "name": "Done",
+     "id": "3",
+     "name": "In Progress",
      "statusCategory": {
-      "id": 3,
-      "key": "done",
-      "name": "Done"
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
      }
     },
     "priority": {
@@ -47,24 +47,42 @@
      "emailAddress": ""
     },
     "labels": [],
-    "updated": "2026-11-07T09:00:00.000+0000",
+    "updated": "2026-11-03T09:00:00.000+0000",
     "created": "2026-11-03T09:00:00.000+0000",
     "project": {
      "id": "10012",
-     "key": "PLAT",
+     "key": "PLT",
      "name": "Platform"
     },
     "comment": {
      "comments": [],
-     "total": 1,
+     "total": 0,
      "maxResults": 50,
      "startAt": 0
     },
     "subtasks": [],
     "issuelinks": [],
     "epic": null,
-    "sprint": null,
-    "customfield_10020": null,
+    "sprint": {
+     "id": 34,
+     "name": "Sprint 34",
+     "state": "active",
+     "startDate": "2026-11-03T09:00:00.000Z",
+     "endDate": "2026-11-14T17:00:00.000Z",
+     "originBoardId": 7,
+     "goal": ""
+    },
+    "customfield_10020": [
+     {
+      "id": 34,
+      "name": "Sprint 34",
+      "state": "active",
+      "startDate": "2026-11-03T09:00:00.000Z",
+      "endDate": "2026-11-14T17:00:00.000Z",
+      "originBoardId": 7,
+      "goal": ""
+     }
+    ],
     "customfield_10016": null,
     "duedate": null,
     "components": [],
@@ -72,14 +90,14 @@
    }
   },
   {
-   "id": "51012",
-   "key": "PLAT-1012",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/51012",
+   "id": "50080",
+   "key": "PLT-80",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/50080",
    "fields": {
-    "summary": "Explain the nightly ledger close",
+    "summary": "Retry the deploy hook",
     "issuetype": {
-     "id": "10004",
-     "name": "Bug",
+     "id": "10002",
+     "name": "Task",
      "subtask": false,
      "hierarchyLevel": 0
     },
@@ -115,159 +133,31 @@
      "emailAddress": ""
     },
     "labels": [],
-    "updated": "2026-11-07T09:00:00.000+0000",
+    "updated": "2026-11-11T09:00:00.000+0000",
     "created": "2026-11-03T09:00:00.000+0000",
     "project": {
      "id": "10012",
-     "key": "PLAT",
+     "key": "PLT",
      "name": "Platform"
     },
     "comment": {
      "comments": [],
-     "total": 1,
+     "total": 0,
      "maxResults": 50,
      "startAt": 0
     },
     "subtasks": [],
     "issuelinks": [],
     "epic": null,
-    "sprint": null,
-    "customfield_10020": null,
-    "customfield_10016": null,
-    "duedate": null,
-    "components": [],
-    "fixVersions": []
-   }
-  },
-  {
-   "id": "51021",
-   "key": "PLAT-1021",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/51021",
-   "fields": {
-    "summary": "Backfill dispute evidence",
-    "issuetype": {
-     "id": "10001",
-     "name": "Story",
-     "subtask": false,
-     "hierarchyLevel": 0
+    "sprint": {
+     "id": 34,
+     "name": "Sprint 34",
+     "state": "active",
+     "startDate": "2026-11-03T09:00:00.000Z",
+     "endDate": "2026-11-14T17:00:00.000Z",
+     "originBoardId": 7,
+     "goal": ""
     },
-    "status": {
-     "id": "3",
-     "name": "In Progress",
-     "statusCategory": {
-      "id": 4,
-      "key": "indeterminate",
-      "name": "In Progress"
-     }
-    },
-    "priority": {
-     "id": "2",
-     "name": "High"
-    },
-    "assignee": {
-     "accountId": "u-you",
-     "displayName": "Avery Quinn",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "reporter": {
-     "accountId": "u-you",
-     "displayName": "Avery Quinn",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "labels": [],
-    "updated": "2026-11-07T09:00:00.000+0000",
-    "created": "2026-11-03T09:00:00.000+0000",
-    "project": {
-     "id": "10012",
-     "key": "PLAT",
-     "name": "Platform"
-    },
-    "comment": {
-     "comments": [],
-     "total": 1,
-     "maxResults": 50,
-     "startAt": 0
-    },
-    "subtasks": [],
-    "issuelinks": [],
-    "epic": null,
-    "sprint": null,
-    "customfield_10020": null,
-    "customfield_10016": null,
-    "duedate": null,
-    "components": [],
-    "fixVersions": []
-   }
-  },
-  {
-   "id": "51030",
-   "key": "PLAT-1030",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/51030",
-   "fields": {
-    "summary": "Split partial refunds",
-    "issuetype": {
-     "id": "10002",
-     "name": "Task",
-     "subtask": false,
-     "hierarchyLevel": 0
-    },
-    "status": {
-     "id": "10000",
-     "name": "To Do",
-     "statusCategory": {
-      "id": 2,
-      "key": "new",
-      "name": "To Do"
-     }
-    },
-    "priority": {
-     "id": "3",
-     "name": "Medium"
-    },
-    "assignee": {
-     "accountId": "u-you",
-     "displayName": "Avery Quinn",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "reporter": {
-     "accountId": "u-you",
-     "displayName": "Avery Quinn",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "labels": [],
-    "updated": "2026-11-07T09:00:00.000+0000",
-    "created": "2026-11-03T09:00:00.000+0000",
-    "project": {
-     "id": "10012",
-     "key": "PLAT",
-     "name": "Platform"
-    },
-    "comment": {
-     "comments": [],
-     "total": 1,
-     "maxResults": 50,
-     "startAt": 0
-    },
-    "subtasks": [],
-    "issuelinks": [],
-    "epic": null,
-    "sprint": null,
     "customfield_10020": null,
     "customfield_10016": null,
     "duedate": null,

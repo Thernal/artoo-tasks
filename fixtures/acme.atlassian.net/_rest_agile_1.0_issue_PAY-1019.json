@@ -11,12 +11,12 @@
    "hierarchyLevel": 0
   },
   "status": {
-   "id": "10000",
-   "name": "To Do",
+   "id": "10002",
+   "name": "Done",
    "statusCategory": {
-    "id": 2,
-    "key": "new",
-    "name": "To Do"
+    "id": 3,
+    "key": "done",
+    "name": "Done"
    }
   },
   "priority": {
@@ -99,24 +99,17 @@
   "subtasks": [],
   "issuelinks": [],
   "epic": null,
-  "sprint": {
-   "id": 34,
-   "name": "Sprint 34",
-   "state": "active",
-   "startDate": "2026-11-03T09:00:00.000Z",
-   "endDate": "2026-11-14T17:00:00.000Z",
-   "originBoardId": 7,
-   "goal": "Refunds that add up"
-  },
+  "sprint": null,
   "customfield_10020": [
    {
-    "id": 34,
-    "name": "Sprint 34",
-    "state": "active",
-    "startDate": "2026-11-03T09:00:00.000Z",
-    "endDate": "2026-11-14T17:00:00.000Z",
+    "id": 30,
+    "name": "Sprint 30",
+    "state": "closed",
     "originBoardId": 7,
-    "goal": "Refunds that add up"
+    "goal": "",
+    "startDate": "2026-09-08T09:00:00.000Z",
+    "endDate": "2026-09-19T17:00:00.000Z",
+    "completeDate": "2026-09-19T16:30:00.000Z"
    }
   ],
   "customfield_10016": null,

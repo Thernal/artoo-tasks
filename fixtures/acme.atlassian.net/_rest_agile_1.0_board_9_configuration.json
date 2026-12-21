@@ -5,6 +5,14 @@
  "columnConfig": {
   "columns": [
    {
+    "name": "Backlog",
+    "statuses": [
+     {
+      "id": "10004"
+     }
+    ]
+   },
+   {
     "name": "To do",
     "statuses": [
      {
@@ -21,6 +29,14 @@
     ]
    },
    {
+    "name": "In review",
+    "statuses": [
+     {
+      "id": "10001"
+     }
+    ]
+   },
+   {
     "name": "Done",
     "statuses": [
      {
@@ -32,6 +48,6 @@
  },
  "location": {
   "type": "project",
-  "key": "PLAT"
+  "key": "PLT"
  }
 }

@@ -84,9 +84,19 @@
    }
   },
   {
+   "fieldId": "customfield_10016",
+   "required": true,
+   "name": "Story points",
+   "schema": {
+    "type": "number",
+    "custom": "com.atlassian.jira.plugin.system.customfieldtypes:float",
+    "customId": 10016
+   }
+  },
+  {
    "fieldId": "components",
    "required": true,
-   "name": "Components",
+   "name": "Component",
    "schema": {
     "type": "array",
     "items": "component",

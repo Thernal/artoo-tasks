@@ -211,14 +211,29 @@ pub fn shelves(
             let of = |r: &Row, e: Option<&str>| {
                 r.parent.is_none() && r.epic.as_ref().map(|x| x.key.as_str()) == e
             };
+            // The open issues of an epic (or of none) as the list shows them, by state, each followed by its
+            // sub-tasks; a done issue is in its head's `N of M done` alone (The Design's 121).
+            let under = |e: Option<&str>| -> Vec<Row> {
+                let mut out = Vec::new();
+                for p in by_state(
+                    (keep.iter())
+                        .filter(|r| of(r, e) && !r.state.done())
+                        .map(|r| (*r).clone())
+                        .collect(),
+                ) {
+                    let subs: Vec<Row> = (keep.iter())
+                        .filter(|r| r.parent.as_deref() == Some(&p.key))
+                        .map(|r| (*r).clone())
+                        .collect();
+                    out.push(p);
+                    out.extend(subs);
+                }
+                out
+            };
             let mut out: Vec<Shelf> = (epics.iter())
                 .filter_map(|e| {
                     let all: Vec<&&Row> = rows.iter().filter(|r| of(r, Some(&e.key))).collect();
-                    let shown: Vec<Row> = keep
-                        .iter()
-                        .filter(|r| of(r, Some(&e.key)))
-                        .map(|r| (*r).clone())
-                        .collect();
+                    let shown = under(Some(&e.key));
                     (!all.is_empty()).then(|| Shelf {
                         id: format!("epic:{}", e.key),
                         head: Head::Epic {
@@ -226,27 +241,43 @@ pub fn shelves(
                             done: all.iter().filter(|r| r.state.done()).count(),
                             all: all.len(),
                         },
-                        rows: by_state(shown),
+                        rows: shown,
                     })
                 })
                 .collect();
-            let none: Vec<Row> = keep
-                .iter()
-                .filter(|r| of(r, None))
-                .map(|r| (*r).clone())
-                .collect();
+            let none = under(None);
             out.push(Shelf {
                 id: "epic:".into(),
                 head: Head::Epic {
                     epic: None,
                     done: 0,
-                    all: none.len(),
+                    all: none.iter().filter(|r| r.parent.is_none()).count(),
                 },
-                rows: by_state(none),
+                rows: none,
             });
             out
         }
     }
+}
+
+/// A row of the Backlog's next page while it is read: its state's glyph, its key and its title as tints, a face at its
+/// end (The Design's 163).
+fn loading_row(i: usize) -> Div {
+    const TITLES: [f32; LOADING_ROWS] = [220., 160., 250.];
+    let tint = |w: f32, h: f32| artoo_plugin_sdk::kit::fresh::tint(px(w).into(), h);
+    div()
+        .h(px(40.))
+        .px(px(16.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .border_b_1()
+        .border_color(theme::border())
+        .child(tint(14., 14.).rounded_full())
+        .child(tint(28., 8.))
+        .child(tint(TITLES[i % LOADING_ROWS], 8.))
+        .child(div().flex_1())
+        .child(tint(18., 18.).rounded_full())
 }
 
 /// Whether group `id` is Done's column, of a sprint of All active sprints or not.
@@ -411,7 +442,11 @@ pub fn column_state<'a>(
 /// with how many.
 pub fn team(rows: &[&Row], me: Option<&Person>) -> Vec<(Option<Person>, usize)> {
     let mut out: Vec<(Option<Person>, usize)> = Vec::new();
-    for r in rows.iter().filter(|r| r.parent.is_none()) {
+    // The people with issues: no one is not a face (The Design's 120, 168: `Y J K E`, an unassigned issue there).
+    for r in rows
+        .iter()
+        .filter(|r| r.parent.is_none() && r.assignee.is_some())
+    {
         match out
             .iter_mut()
             .find(|(p, _)| p.as_ref().map(|p| &p.id) == r.assignee.as_ref().map(|p| &p.id))
@@ -427,6 +462,39 @@ pub fn team(rows: &[&Row], me: Option<&Person>) -> Vec<(Option<Person>, usize)> 
             .then(b.1.cmp(&a.1))
     });
     out
+}
+
+/// Which of `all` (the people by how many issues) stand as faces beside Mine · All, by their place in it: everyone up
+/// to five; past five, you when you lead, then three more, those picked before the rest. The others are behind `+N`,
+/// its menu theirs (The Design's 168), as `Page::faces` draws them.
+pub fn shown_faces(
+    all: &[(Option<Person>, usize)],
+    me: Option<&Person>,
+    picked: &HashSet<String>,
+) -> Vec<usize> {
+    if all.len() <= 5 {
+        return (0..all.len()).collect();
+    }
+    let id_of = |p: &Option<Person>| p.as_ref().map_or(NONE.to_owned(), |p| p.id.clone());
+    let lead = all
+        .first()
+        .is_some_and(|(p, _)| me.is_some_and(|me| p.as_ref().is_some_and(|p| p.id == me.id)));
+    let start = usize::from(lead);
+    let room = 4 - start;
+    let mut chosen: Vec<usize> = (start..all.len())
+        .filter(|&i| picked.contains(&id_of(&all[i].0)))
+        .take(room)
+        .collect();
+    for (i, one) in all.iter().enumerate().skip(start) {
+        if chosen.len() >= room {
+            break;
+        }
+        if !chosen.contains(&i) && !picked.contains(&id_of(&one.0)) {
+            chosen.push(i);
+        }
+    }
+    chosen.sort_unstable();
+    (0..start).chain(chosen).collect()
 }
 
 /// The people beside Mine · All (`Page::people`): each with how many issues, you first; your own self on the site
@@ -535,7 +603,13 @@ pub enum Line {
     Ranked(usize),
     PartFolding(usize),
     Folding(Option<usize>, usize),
+    /// The Backlog's rows not read yet, as skeleton rows after the last: the first in sight reads the next page (The
+    /// Design's 163).
+    Loading(usize),
 }
+
+/// How many skeleton rows stand for the Backlog's next page.
+const LOADING_ROWS: usize = 3;
 
 /// The name of issue `key`'s line.
 pub fn row_line(key: &str) -> String {
@@ -564,6 +638,11 @@ pub fn list_lines(
                 shelf_lines(&mut out, Some(p), &part.shelves, folded, moving);
             }
         }
+    }
+    // The Backlog with more to read: its next page as skeleton rows, read once they come in sight.
+    let backlog_more = (shown.slice.as_ref()).is_some_and(|s| s.id == SliceId::Backlog && s.more);
+    if backlog_more {
+        out.extend((0..LOADING_ROWS).map(|i| (format!("loading-{i}"), Line::Loading(i))));
     }
     out
 }
@@ -745,12 +824,29 @@ impl Page {
                 .map(|r| (*r).clone())
                 .collect()
         });
-        let parts = match (slices, &slice) {
+        // Display ▾ on the list: its sub-tasks left out, its empty groups left out, as kept for the board.
+        let displayed = |mut groups: Vec<Shelf>| {
+            if !view.board {
+                if view.hide_subtasks {
+                    for g in &mut groups {
+                        g.rows.retain(|r| r.parent.is_none());
+                    }
+                }
+                if view.hide_empty {
+                    groups.retain(|g| !g.rows.is_empty());
+                }
+            }
+            groups
+        };
+        let mut parts = match (slices, &slice) {
             (Some(sl), Some(shown)) if shown.id == SliceId::All => {
                 parts(&info, sl, view.group, &local, me.as_ref())
             }
             _ => Vec::new(),
         };
+        for p in &mut parts {
+            p.shelves = displayed(std::mem::take(&mut p.shelves));
+        }
         Some(Shown {
             host: board.site.clone(),
             slice,
@@ -758,7 +854,7 @@ impl Page {
             ranked,
             empty,
             board_name: board.name.clone(),
-            shelves: shelves(&play, &info, view.group, &local, me.as_ref()),
+            shelves: displayed(shelves(&play, &info, view.group, &local, me.as_ref())),
             count: kept.iter().filter(|r| r.parent.is_none()).count(),
             subtasks: kept.iter().filter(|r| r.parent.is_some()).count(),
             all: play.iter().map(|r| (*r).clone()).collect(),
@@ -1573,7 +1669,9 @@ impl Page {
     fn slice_foot(&mut self, shown: &Shown, cx: &mut Context<Self>) -> Option<AnyElement> {
         let slice = shown.slice.as_ref()?;
         let backlog = slice.id == SliceId::Backlog;
-        if !(backlog || slice.id == SliceId::Board && slice.more) {
+        // The Backlog reads its next page as it is scrolled to, its skeleton rows saying so (The Design's 163): no
+        // foot of its own, the bar's All its count. A big board says how much of it is read.
+        if backlog || !(slice.id == SliceId::Board && slice.more) {
             return None;
         }
         let of = slice.found.unwrap_or(slice.read).max(slice.read);
@@ -1742,12 +1840,17 @@ impl Page {
             Empty::NotYours(count) => (
                 "user",
                 format!("Nothing of yours {here}"),
+                // A board's says where they are (The Design's 125: `6 cards are on this board, …`), a sprint's not (141).
                 count
                     .map(|n| {
-                        format!(
-                            "{}, none of them yours.",
-                            artoo_plugin_sdk::kit::format::plural(n, unit)
-                        )
+                        let many = artoo_plugin_sdk::kit::format::plural(n, unit);
+                        match shown.slice {
+                            None => format!(
+                                "{many} {} on this board, none of them yours.",
+                                if n == 1 { "is" } else { "are" }
+                            ),
+                            Some(_) => format!("{many}, none of them yours."),
+                        }
                     })
                     .unwrap_or_default(),
                 Some(
@@ -1851,6 +1954,20 @@ impl Page {
                 let folded = self.folded(&shelf.id);
                 let rows = self.shelf_rows(shelf, shown, cx);
                 return self.folding(&format!("shelf-{}", shelf.id), !folded, rows);
+            }
+            Line::Loading(i) => {
+                // The list draws only what is in sight: the first skeleton row drawn reads the next page, once.
+                if i == 0 {
+                    let store = self.store.clone();
+                    cx.defer(move |cx| {
+                        store.update(cx, |s, cx| {
+                            if let Some(board) = s.board.clone() {
+                                s.load_more(&board, cx);
+                            }
+                        })
+                    });
+                }
+                loading_row(i).into_any_element()
             }
         })
     }
@@ -2043,10 +2160,12 @@ impl Page {
                         div()
                             .h_full()
                             .w(px(BAR * *done as f32 / (*all).max(1) as f32))
-                            .bg(look::epic_color(&e)),
+                            .bg(theme::accent()),
                     );
+                // How many open issues it holds here, its sub-tasks under them not counted (The Design's 121).
+                let open = shelf.rows.iter().filter(|r| r.parent.is_none()).count();
                 head.child(look::epic_lozenge(&e))
-                    .child(count(shelf.rows.len().to_string()))
+                    .child(count(open.to_string()))
                     .child(bar)
                     .child(
                         div()
@@ -2054,31 +2173,63 @@ impl Page {
                             .child(format!("{done} of {all} done")),
                     )
                     .child(div().flex_1())
+                    // Where else it has issues, New task in it and its fold, under the pointer alone: at rest the
+                    // head is its chip, its count and its bar (The Design's 121).
                     .child(
                         div()
-                            .id(SharedString::from(format!("epic-else-{}", e.key)))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .opacity(0.)
+                            .group_hover("shelf", |s| s.opacity(1.))
                             .child(
-                                icons::icon("layers")
-                                    .size(px(12.))
-                                    .text_color(theme::muted()),
+                                div()
+                                    .id(SharedString::from(format!("epic-else-{}", e.key)))
+                                    .child(
+                                        icons::icon("layers")
+                                            .size(px(12.))
+                                            .text_color(theme::muted()),
+                                    )
+                                    .tip(where_else),
                             )
-                            .tip(where_else),
+                            .child(add(cx, e.name.clone(), Some(e.key.clone()), None))
+                            .child(chevron),
                     )
-                    .child(add(cx, e.name.clone(), Some(e.key.clone()), None))
-                    .child(chevron)
             }
+            // No epic a chip of its own, its dot hollow, its count beside it, as The Design's 121.
             Head::Epic {
                 epic: None, all, ..
             } => head
                 .child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme::text())
+                        .flex_none()
+                        .h(px(20.))
+                        .px(px(8.))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(theme::float_ring())
+                        .text_size(px(11.))
+                        .text_color(theme::body())
+                        .child(
+                            div()
+                                .size(px(7.))
+                                .rounded_full()
+                                .border_1()
+                                .border_color(theme::muted()),
+                        )
                         .child("No epic"),
                 )
-                .child(div().flex_1())
                 .child(count(all.to_string()))
-                .child(chevron),
+                .child(div().flex_1())
+                .child(
+                    div()
+                        .opacity(0.)
+                        .group_hover("shelf", |s| s.opacity(1.))
+                        .child(chevron),
+                ),
         };
         head.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.fold(&id, cx)))
             .into_any_element()
@@ -2624,8 +2775,7 @@ impl Page {
                 };
                 match line.checked_sub(1) {
                     None => cell.child(this.column_head(ix, name, state, shelf.rows.len(), cx)),
-                    Some(r) => cell
-                        .children((shelf.rows.get(r)).map(|r| this.card(r, state.done(), &of, cx))),
+                    Some(r) => cell.children((shelf.rows.get(r)).map(|r| this.card(r, &of, cx))),
                 }
                 .into_any_element()
             });
@@ -2792,10 +2942,10 @@ impl Page {
                 let key = format!("lane-{}", shelf.id);
                 if !folded || self.motion.recent(&key) {
                     let mut cells = div().flex().gap(px(8.));
-                    for (ix, state) in states.iter().enumerate() {
+                    for ix in 0..states.len() {
                         let mut cards = cell();
                         for r in column(ix) {
-                            cards = cards.child(self.card(r, state.done(), shown, cx));
+                            cards = cards.child(self.card(r, shown, cx));
                         }
                         cells = cells.child(cards);
                     }
@@ -2811,11 +2961,9 @@ impl Page {
             }
             LaneLine::Cards(_, at) => {
                 let mut cells = div().flex().gap(px(8.));
-                for (ix, state) in states.iter().enumerate() {
+                for ix in 0..states.len() {
                     let card = column(ix).nth(at);
-                    cells = cells.child(
-                        cell().children(card.map(|r| self.card(r, state.done(), shown, cx))),
-                    );
+                    cells = cells.child(cell().children(card.map(|r| self.card(r, shown, cx))));
                 }
                 let last = at + 1 == deepest(shelf, &shown.info);
                 let lane = part.pb(px(6.)).when(last, |d| d.rounded_b(px(8.)));
@@ -2953,7 +3101,7 @@ impl Page {
             .into_any_element()
     }
 
-    fn card(&mut self, r: &Row, done: bool, shown: &Shown, cx: &mut Context<Self>) -> AnyElement {
+    fn card(&mut self, r: &Row, shown: &Shown, cx: &mut Context<Self>) -> AnyElement {
         let picked = self.pick.as_deref() == Some(&r.key);
         let s = self.store.read(cx);
         let me = shown
@@ -2976,12 +3124,14 @@ impl Page {
             .items_center()
             .gap(px(5.))
             .whitespace_nowrap()
-            .overflow_hidden()
-            .child(look::kind_mark(&r.kind, r.subtask))
-            .child(self.issue_link("card", &r.key, look::key(&r.key), cx));
+            .overflow_hidden();
+        // Its priority, its type and its key, in that order, as The Design's cards (its 120, 165).
         if let Some(p) = &r.priority {
             meta = meta.child(look::priority_fact(&r.key, p));
         }
+        meta = meta
+            .child(look::kind_mark(&r.kind, r.subtask))
+            .child(self.issue_link("card", &r.key, look::key(&r.key), cx));
         // A card says its key, priority and what blocks it; its sub-tasks and comments counted at its end, before the
         // face, as Design's cards (the owner, 2026-12-13; none from 2026-11-26).
         if let Some(b) = r.blocked_by.first() {
@@ -3008,16 +3158,14 @@ impl Page {
             .text_color(theme::muted())
             .child(meta)
             .children(counts)
-            .child(
+            // Its person's face; an unassigned card none, as The Design's (its 165).
+            .children(r.assignee.as_ref().map(|p| {
                 div()
                     .id(SharedString::from(format!("face-{}", r.key)))
                     .flex_none()
-                    .child(look::assignee(r.assignee.as_ref(), me, 16.))
-                    .tip(match &r.assignee {
-                        Some(p) => p.name.clone(),
-                        None => "Unassigned".to_owned(),
-                    }),
-            );
+                    .child(look::assignee(Some(p), me, 16.))
+                    .tip(p.name.clone())
+            }));
         // In a row of its own, as wide as its words: a column stretches what it holds.
         let lozenge = (shown.group != Group::Epic)
             .then(|| {
@@ -3051,7 +3199,8 @@ impl Page {
                     .text_size(px(13.))
                     .line_height(px(18.))
                     .line_clamp(2)
-                    .text_color(if done { theme::muted() } else { theme::text() })
+                    // A done card's words as bright as the rest: its column says it is done (The Design's 120, 165).
+                    .text_color(theme::text())
                     .child(r.summary.clone()),
             )
             .children(lozenge)
@@ -3965,7 +4114,8 @@ mod tests {
         };
         let t = team(&play, Some(&me));
         assert_eq!(t[0].0.as_ref().map(|p| p.id.as_str()), Some("you"));
-        assert!(t.last().unwrap().0.is_none());
+        // No one is not a face (The Design's 120, 168): the unassigned issues are no one's in the team.
+        assert!(t.iter().all(|(p, _)| p.is_some()));
     }
 
     #[test]

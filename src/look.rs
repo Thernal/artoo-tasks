@@ -23,13 +23,14 @@ pub fn info() -> Hsla {
     theme::accent().into()
 }
 
-/// A kind's colour: a bug red, a story green, a task blue, a sub-task a quieter blue, an epic the first code colour.
+/// A kind's colour, The Design's `--type-*`: a bug red, a story green, a task the info blue, a sub-task grey, an epic the
+/// first code colour.
 pub fn kind_color(kind: &str, subtask: bool) -> Hsla {
     match kind.to_lowercase().as_str() {
-        _ if subtask => tint(theme::accent(), 0.7),
+        _ if subtask => theme::muted().into(),
         "bug" => theme::removed().into(),
         "story" => theme::added().into(),
-        "task" => info(),
+        "task" => theme::info().into(),
         "epic" => theme::code(1),
         _ => theme::muted().into(),
     }
@@ -163,45 +164,32 @@ pub fn display_state(name: &str) -> String {
 
 /// Someone's face: their initial on their colour, the accent for you.
 pub fn face(name: &str, me: bool, size: f32) -> Div {
-    discussion::avatar(name, me, size)
+    // You are `Y`, as The Design's faces draw you (its 120, 168: `Y J K E`).
+    discussion::avatar(if me { "You" } else { name }, me, size)
 }
 
 /// An epic's colour from the tracker's palette (1–14) on the code colours; the first when none is said.
 pub fn epic_color(epic: &Epic) -> Hsla {
-    match epic.color {
-        0 => theme::code(1),
-        n => theme::code(u32::from((n - 1) % 8 + 1)),
-    }
+    // The hue of its name, as The Design's `.tag` colours an epic everywhere (its 121, 156).
+    theme::identity(&epic.name).0.into()
 }
 
-/// An epic's lozenge: its name on a tint of its colour, ending in … past 200 px or where its row ends; the whole on a
-/// long hover.
+/// An epic's chip: The Design's `.tag`, a dot in the hue of its name, the name in a hairline round (its 121, 156), ending
+/// in … past 200 px or where its row ends; its key and the whole on a long hover.
 pub fn epic_lozenge(epic: &Epic) -> Stateful<Div> {
-    let c = epic_color(epic);
     let id = SharedString::from(format!("epic-{}", epic.key));
-    // A name kept from before it was read whole may be empty: no tint drawn round nothing.
+    // A name kept from before it was read whole may be empty: no chip drawn round nothing.
     if epic.name.trim().is_empty() {
         return div().id(id).flex_none();
     }
-    // Linear's label chip: a hairline round, the epic's colour its dot (Design round 78, A1).
     div()
         .id(id)
         .tip(format!("Epic {} {}", epic.key, epic.name))
+        .flex()
         .min_w_0()
         .max_w(px(200.))
-        .h(px(20.))
-        .px(px(7.))
-        .flex()
-        .items_center()
-        .gap(px(5.))
-        .rounded_full()
-        .border_1()
-        .border_color(theme::border())
-        .text_color(theme::muted())
-        .text_size(px(11.))
         .overflow_hidden()
-        .child(div().flex_none().size(px(6.)).rounded_full().bg(c))
-        .child(div().truncate().child(epic.name.clone()))
+        .child(components::tag(epic.name.clone()))
 }
 
 /// A label: the kit's tag, a dot in the hue of its name (Design's `.tag`).

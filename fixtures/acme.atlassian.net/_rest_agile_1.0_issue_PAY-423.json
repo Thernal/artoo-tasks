@@ -60,16 +60,7 @@
   },
   "subtasks": [],
   "issuelinks": [],
-  "epic": {
-   "id": 20400,
-   "key": "PAY-400",
-   "name": "Refunds that add up",
-   "summary": "Refunds that add up",
-   "color": {
-    "key": "color_4"
-   },
-   "done": false
-  },
+  "epic": null,
   "sprint": {
    "id": 34,
    "name": "Sprint 34",
@@ -77,7 +68,7 @@
    "startDate": "2026-11-03T09:00:00.000Z",
    "endDate": "2026-11-14T17:00:00.000Z",
    "originBoardId": 7,
-   "goal": "Refunds that add up"
+   "goal": ""
   },
   "customfield_10020": [
    {
@@ -87,35 +78,13 @@
     "startDate": "2026-11-03T09:00:00.000Z",
     "endDate": "2026-11-14T17:00:00.000Z",
     "originBoardId": 7,
-    "goal": "Refunds that add up"
+    "goal": ""
    }
   ],
   "customfield_10016": null,
   "duedate": null,
   "components": [],
   "fixVersions": [],
-  "parent": {
-   "id": "20400",
-   "key": "PAY-400",
-   "fields": {
-    "summary": "Refunds that add up",
-    "status": {
-     "id": "3",
-     "name": "In Progress",
-     "statusCategory": {
-      "id": 4,
-      "key": "indeterminate",
-      "name": "In Progress"
-     }
-    },
-    "issuetype": {
-     "id": "10000",
-     "name": "Epic",
-     "subtask": false,
-     "hierarchyLevel": 1
-    }
-   }
-  },
   "description": "So a rounding question can be answered from the log alone.",
   "attachment": []
  }

@@ -1,0 +1,350 @@
+{
+ "startAt": 0,
+ "maxResults": 3,
+ "total": 3,
+ "issues": [
+  {
+   "id": "90436",
+   "key": "PFM-436",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/90436",
+   "fields": {
+    "summary": "Retry merchant name clean-up",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "4",
+     "name": "Low"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-07T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": {
+     "id": 20901,
+     "key": "PFM-301",
+     "name": "Open banking feeds",
+     "summary": "Open banking feeds",
+     "color": {
+      "key": "color_5"
+     },
+     "done": false
+    },
+    "sprint": {
+     "id": 51,
+     "name": "AI solutions team Q4 Sprint 3",
+     "state": "active",
+     "startDate": "2026-11-18T09:00:00.000Z",
+     "endDate": "2026-12-02T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+    },
+    "customfield_10020": [
+     {
+      "id": 51,
+      "name": "AI solutions team Q4 Sprint 3",
+      "state": "active",
+      "startDate": "2026-11-18T09:00:00.000Z",
+      "endDate": "2026-12-02T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "20901",
+     "key": "PFM-301",
+     "fields": {
+      "summary": "Open banking feeds",
+      "status": {
+       "id": "3",
+       "name": "In Progress",
+       "statusCategory": {
+        "id": 4,
+        "key": "indeterminate",
+        "name": "In Progress"
+       }
+      },
+      "issuetype": {
+       "id": "10000",
+       "name": "Epic",
+       "subtask": false,
+       "hierarchyLevel": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "90407",
+   "key": "PFM-407",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/90407",
+   "fields": {
+    "summary": "Cache the recurring payments",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "2",
+     "name": "High"
+    },
+    "assignee": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-05T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": {
+     "id": 20901,
+     "key": "PFM-301",
+     "name": "Open banking feeds",
+     "summary": "Open banking feeds",
+     "color": {
+      "key": "color_5"
+     },
+     "done": false
+    },
+    "sprint": {
+     "id": 51,
+     "name": "AI solutions team Q4 Sprint 3",
+     "state": "active",
+     "startDate": "2026-11-18T09:00:00.000Z",
+     "endDate": "2026-12-02T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+    },
+    "customfield_10020": [
+     {
+      "id": 51,
+      "name": "AI solutions team Q4 Sprint 3",
+      "state": "active",
+      "startDate": "2026-11-18T09:00:00.000Z",
+      "endDate": "2026-12-02T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "20901",
+     "key": "PFM-301",
+     "fields": {
+      "summary": "Open banking feeds",
+      "status": {
+       "id": "3",
+       "name": "In Progress",
+       "statusCategory": {
+        "id": 4,
+        "key": "indeterminate",
+        "name": "In Progress"
+       }
+      },
+      "issuetype": {
+       "id": "10000",
+       "name": "Epic",
+       "subtask": false,
+       "hierarchyLevel": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "90406",
+   "key": "PFM-406",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/90406",
+   "fields": {
+    "summary": "Fix the recurring payment's next date",
+    "issuetype": {
+     "id": "10004",
+     "name": "Bug",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10001",
+     "name": "In Review",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-04T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": {
+     "id": 20901,
+     "key": "PFM-301",
+     "name": "Open banking feeds",
+     "summary": "Open banking feeds",
+     "color": {
+      "key": "color_5"
+     },
+     "done": false
+    },
+    "sprint": {
+     "id": 51,
+     "name": "AI solutions team Q4 Sprint 3",
+     "state": "active",
+     "startDate": "2026-11-18T09:00:00.000Z",
+     "endDate": "2026-12-02T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+    },
+    "customfield_10020": [
+     {
+      "id": 51,
+      "name": "AI solutions team Q4 Sprint 3",
+      "state": "active",
+      "startDate": "2026-11-18T09:00:00.000Z",
+      "endDate": "2026-12-02T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "20901",
+     "key": "PFM-301",
+     "fields": {
+      "summary": "Open banking feeds",
+      "status": {
+       "id": "3",
+       "name": "In Progress",
+       "statusCategory": {
+        "id": 4,
+        "key": "indeterminate",
+        "name": "In Progress"
+       }
+      },
+      "issuetype": {
+       "id": "10000",
+       "name": "Epic",
+       "subtask": false,
+       "hierarchyLevel": 1
+      }
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,2522 @@
+{
+ "startAt": 0,
+ "maxResults": 26,
+ "total": 26,
+ "issues": [
+  {
+   "id": "91001",
+   "key": "PFM-1001",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91001",
+   "fields": {
+    "summary": "Batch card tokens",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "2",
+     "name": "High"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-05T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91002",
+   "key": "PFM-1002",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91002",
+   "fields": {
+    "summary": "Throttle the risk score",
+    "issuetype": {
+     "id": "10004",
+     "name": "Bug",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "4",
+     "name": "Low"
+    },
+    "assignee": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-06T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91003",
+   "key": "PFM-1003",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91003",
+   "fields": {
+    "summary": "Audit chargeback notices",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-07T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91004",
+   "key": "PFM-1004",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91004",
+   "fields": {
+    "summary": "Archive dispute evidence",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10001",
+     "name": "In Review",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-08T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [
+     {
+      "id": "91005",
+      "key": "PFM-1005",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/91005",
+      "fields": {
+       "summary": "Write the tests for it",
+       "status": {
+        "id": "10001",
+        "name": "In Review",
+        "statusCategory": {
+         "id": 4,
+         "key": "indeterminate",
+         "name": "In Progress"
+        }
+       },
+       "priority": {
+        "id": "1",
+        "name": "Highest"
+       },
+       "issuetype": {
+        "id": "10003",
+        "name": "Sub-task",
+        "subtask": true,
+        "hierarchyLevel": -1
+       }
+      }
+     },
+     {
+      "id": "91006",
+      "key": "PFM-1006",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/91006",
+      "fields": {
+       "summary": "Roll it out behind a flag",
+       "status": {
+        "id": "10002",
+        "name": "Done",
+        "statusCategory": {
+         "id": 3,
+         "key": "done",
+         "name": "Done"
+        }
+       },
+       "priority": {
+        "id": "3",
+        "name": "Medium"
+       },
+       "issuetype": {
+        "id": "10003",
+        "name": "Sub-task",
+        "subtask": true,
+        "hierarchyLevel": -1
+       }
+      }
+     }
+    ],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91005",
+   "key": "PFM-1005",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91005",
+   "fields": {
+    "summary": "Write the tests for it",
+    "issuetype": {
+     "id": "10003",
+     "name": "Sub-task",
+     "subtask": true,
+     "hierarchyLevel": -1
+    },
+    "status": {
+     "id": "10001",
+     "name": "In Review",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-09T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "91004",
+     "key": "PFM-1004",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/91004",
+     "fields": {
+      "summary": "Archive dispute evidence",
+      "status": {
+       "id": "10001",
+       "name": "In Review",
+       "statusCategory": {
+        "id": 4,
+        "key": "indeterminate",
+        "name": "In Progress"
+       }
+      },
+      "priority": {
+       "id": "1",
+       "name": "Highest"
+      },
+      "issuetype": {
+       "id": "10001",
+       "name": "Story",
+       "subtask": false,
+       "hierarchyLevel": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "91006",
+   "key": "PFM-1006",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91006",
+   "fields": {
+    "summary": "Roll it out behind a flag",
+    "issuetype": {
+     "id": "10003",
+     "name": "Sub-task",
+     "subtask": true,
+     "hierarchyLevel": -1
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-10T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "91004",
+     "key": "PFM-1004",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/91004",
+     "fields": {
+      "summary": "Archive dispute evidence",
+      "status": {
+       "id": "10001",
+       "name": "In Review",
+       "statusCategory": {
+        "id": 4,
+        "key": "indeterminate",
+        "name": "In Progress"
+       }
+      },
+      "priority": {
+       "id": "1",
+       "name": "Highest"
+      },
+      "issuetype": {
+       "id": "10001",
+       "name": "Story",
+       "subtask": false,
+       "hierarchyLevel": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "91007",
+   "key": "PFM-1007",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91007",
+   "fields": {
+    "summary": "Document payout holds",
+    "issuetype": {
+     "id": "10004",
+     "name": "Bug",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "4",
+     "name": "Low"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-11T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91008",
+   "key": "PFM-1008",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91008",
+   "fields": {
+    "summary": "Retry the payout calendar",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-03T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91009",
+   "key": "PFM-1009",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91009",
+   "fields": {
+    "summary": "Log failed captures",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-04T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91010",
+   "key": "PFM-1010",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91010",
+   "fields": {
+    "summary": "Show the reconciliation diff",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-05T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91011",
+   "key": "PFM-1011",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91011",
+   "fields": {
+    "summary": "Cache refunds after a gateway timeout",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "2",
+     "name": "High"
+    },
+    "assignee": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-06T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91012",
+   "key": "PFM-1012",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91012",
+   "fields": {
+    "summary": "Explain the nightly ledger close",
+    "issuetype": {
+     "id": "10004",
+     "name": "Bug",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10001",
+     "name": "In Review",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "4",
+     "name": "Low"
+    },
+    "assignee": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-07T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91013",
+   "key": "PFM-1013",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91013",
+   "fields": {
+    "summary": "Rename partial refunds",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-08T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91014",
+   "key": "PFM-1014",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91014",
+   "fields": {
+    "summary": "Split the settlement report",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-09T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [
+     {
+      "id": "91015",
+      "key": "PFM-1015",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/91015",
+      "fields": {
+       "summary": "Write the tests for it",
+       "status": {
+        "id": "3",
+        "name": "In Progress",
+        "statusCategory": {
+         "id": 4,
+         "key": "indeterminate",
+         "name": "In Progress"
+        }
+       },
+       "priority": {
+        "id": "1",
+        "name": "Highest"
+       },
+       "issuetype": {
+        "id": "10003",
+        "name": "Sub-task",
+        "subtask": true,
+        "hierarchyLevel": -1
+       }
+      }
+     },
+     {
+      "id": "91016",
+      "key": "PFM-1016",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/91016",
+      "fields": {
+       "summary": "Roll it out behind a flag",
+       "status": {
+        "id": "10002",
+        "name": "Done",
+        "statusCategory": {
+         "id": 3,
+         "key": "done",
+         "name": "Done"
+        }
+       },
+       "priority": {
+        "id": "3",
+        "name": "Medium"
+       },
+       "issuetype": {
+        "id": "10003",
+        "name": "Sub-task",
+        "subtask": true,
+        "hierarchyLevel": -1
+       }
+      }
+     }
+    ],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91015",
+   "key": "PFM-1015",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91015",
+   "fields": {
+    "summary": "Write the tests for it",
+    "issuetype": {
+     "id": "10003",
+     "name": "Sub-task",
+     "subtask": true,
+     "hierarchyLevel": -1
+    },
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-10T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "91014",
+     "key": "PFM-1014",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/91014",
+     "fields": {
+      "summary": "Split the settlement report",
+      "status": {
+       "id": "3",
+       "name": "In Progress",
+       "statusCategory": {
+        "id": 4,
+        "key": "indeterminate",
+        "name": "In Progress"
+       }
+      },
+      "priority": {
+       "id": "1",
+       "name": "Highest"
+      },
+      "issuetype": {
+       "id": "10001",
+       "name": "Story",
+       "subtask": false,
+       "hierarchyLevel": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "91016",
+   "key": "PFM-1016",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91016",
+   "fields": {
+    "summary": "Roll it out behind a flag",
+    "issuetype": {
+     "id": "10003",
+     "name": "Sub-task",
+     "subtask": true,
+     "hierarchyLevel": -1
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-11T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "91014",
+     "key": "PFM-1014",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/91014",
+     "fields": {
+      "summary": "Split the settlement report",
+      "status": {
+       "id": "3",
+       "name": "In Progress",
+       "statusCategory": {
+        "id": 4,
+        "key": "indeterminate",
+        "name": "In Progress"
+       }
+      },
+      "priority": {
+       "id": "1",
+       "name": "Highest"
+      },
+      "issuetype": {
+       "id": "10001",
+       "name": "Story",
+       "subtask": false,
+       "hierarchyLevel": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "91017",
+   "key": "PFM-1017",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91017",
+   "fields": {
+    "summary": "Batch merchant payouts",
+    "issuetype": {
+     "id": "10004",
+     "name": "Bug",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "4",
+     "name": "Low"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-03T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91018",
+   "key": "PFM-1018",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91018",
+   "fields": {
+    "summary": "Throttle card tokens",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-04T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91019",
+   "key": "PFM-1019",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91019",
+   "fields": {
+    "summary": "Audit the risk score",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-05T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91020",
+   "key": "PFM-1020",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91020",
+   "fields": {
+    "summary": "Archive chargeback notices",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10001",
+     "name": "In Review",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-06T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91021",
+   "key": "PFM-1021",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91021",
+   "fields": {
+    "summary": "Backfill dispute evidence",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "2",
+     "name": "High"
+    },
+    "assignee": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-you",
+     "displayName": "Avery Quinn",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-07T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91022",
+   "key": "PFM-1022",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91022",
+   "fields": {
+    "summary": "Index invoice numbers",
+    "issuetype": {
+     "id": "10004",
+     "name": "Bug",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "priority": {
+     "id": "4",
+     "name": "Low"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-08T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91023",
+   "key": "PFM-1023",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91023",
+   "fields": {
+    "summary": "Document the currency table",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-ember",
+     "displayName": "Ember Lind",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-09T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91024",
+   "key": "PFM-1024",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91024",
+   "fields": {
+    "summary": "Retry fee schedules",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-10T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [
+     {
+      "id": "91025",
+      "key": "PFM-1025",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/91025",
+      "fields": {
+       "summary": "Write the tests for it",
+       "status": {
+        "id": "10000",
+        "name": "To Do",
+        "statusCategory": {
+         "id": 2,
+         "key": "new",
+         "name": "To Do"
+        }
+       },
+       "priority": {
+        "id": "1",
+        "name": "Highest"
+       },
+       "issuetype": {
+        "id": "10003",
+        "name": "Sub-task",
+        "subtask": true,
+        "hierarchyLevel": -1
+       }
+      }
+     },
+     {
+      "id": "91026",
+      "key": "PFM-1026",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/91026",
+      "fields": {
+       "summary": "Roll it out behind a flag",
+       "status": {
+        "id": "10000",
+        "name": "To Do",
+        "statusCategory": {
+         "id": 2,
+         "key": "new",
+         "name": "To Do"
+        }
+       },
+       "priority": {
+        "id": "3",
+        "name": "Medium"
+       },
+       "issuetype": {
+        "id": "10003",
+        "name": "Sub-task",
+        "subtask": true,
+        "hierarchyLevel": -1
+       }
+      }
+     }
+    ],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "91025",
+   "key": "PFM-1025",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91025",
+   "fields": {
+    "summary": "Write the tests for it",
+    "issuetype": {
+     "id": "10003",
+     "name": "Sub-task",
+     "subtask": true,
+     "hierarchyLevel": -1
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "1",
+     "name": "Highest"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-11T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "91024",
+     "key": "PFM-1024",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/91024",
+     "fields": {
+      "summary": "Retry fee schedules",
+      "status": {
+       "id": "10000",
+       "name": "To Do",
+       "statusCategory": {
+        "id": 2,
+        "key": "new",
+        "name": "To Do"
+       }
+      },
+      "priority": {
+       "id": "1",
+       "name": "Highest"
+      },
+      "issuetype": {
+       "id": "10001",
+       "name": "Story",
+       "subtask": false,
+       "hierarchyLevel": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "91026",
+   "key": "PFM-1026",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91026",
+   "fields": {
+    "summary": "Roll it out behind a flag",
+    "issuetype": {
+     "id": "10003",
+     "name": "Sub-task",
+     "subtask": true,
+     "hierarchyLevel": -1
+    },
+    "status": {
+     "id": "10000",
+     "name": "To Do",
+     "statusCategory": {
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-03T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10015",
+     "key": "PFM",
+     "name": "AI & PFM Squad"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": {
+     "id": 50,
+     "name": "Int.TS squad-2026/Q4 sprint4",
+     "state": "active",
+     "startDate": "2026-11-17T09:00:00.000Z",
+     "endDate": "2026-11-28T17:00:00.000Z",
+     "originBoardId": 12,
+     "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+    },
+    "customfield_10020": [
+     {
+      "id": 50,
+      "name": "Int.TS squad-2026/Q4 sprint4",
+      "state": "active",
+      "startDate": "2026-11-17T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z",
+      "originBoardId": 12,
+      "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": [],
+    "parent": {
+     "id": "91024",
+     "key": "PFM-1024",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/91024",
+     "fields": {
+      "summary": "Retry fee schedules",
+      "status": {
+       "id": "10000",
+       "name": "To Do",
+       "statusCategory": {
+        "id": 2,
+        "key": "new",
+        "name": "To Do"
+       }
+      },
+      "priority": {
+       "id": "1",
+       "name": "Highest"
+      },
+      "issuetype": {
+       "id": "10001",
+       "name": "Story",
+       "subtask": false,
+       "hierarchyLevel": 0
+      }
+     }
+    }
+   }
+  }
+ ]
+}

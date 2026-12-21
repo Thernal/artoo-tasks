@@ -41,7 +41,9 @@
    },
    "emailAddress": ""
   },
-  "labels": [],
+  "labels": [
+   "release-2.5"
+  ],
   "updated": "2026-11-11T09:00:00.000+0000",
   "created": "2026-11-03T09:00:00.000+0000",
   "project": {
@@ -65,7 +67,7 @@
    "startDate": "2026-11-03T09:00:00.000Z",
    "endDate": "2026-11-14T17:00:00.000Z",
    "originBoardId": 7,
-   "goal": "Refunds that add up"
+   "goal": ""
   },
   "customfield_10020": null,
   "customfield_10016": null,

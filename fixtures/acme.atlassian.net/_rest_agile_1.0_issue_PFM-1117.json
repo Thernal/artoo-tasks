@@ -1,0 +1,95 @@
+{
+ "id": "91117",
+ "key": "PFM-1117",
+ "self": "https://acme.atlassian.net/rest/agile/1.0/issue/91117",
+ "fields": {
+  "summary": "Backfill statement totals",
+  "issuetype": {
+   "id": "10004",
+   "name": "Bug",
+   "subtask": false,
+   "hierarchyLevel": 0
+  },
+  "status": {
+   "id": "10001",
+   "name": "In Review",
+   "statusCategory": {
+    "id": 4,
+    "key": "indeterminate",
+    "name": "In Progress"
+   }
+  },
+  "priority": {
+   "id": "4",
+   "name": "Low"
+  },
+  "assignee": {
+   "accountId": "u-juniper",
+   "displayName": "Juniper Hale",
+   "active": true,
+   "avatarUrls": {
+    "48x48": ""
+   },
+   "emailAddress": ""
+  },
+  "reporter": {
+   "accountId": "u-juniper",
+   "displayName": "Juniper Hale",
+   "active": true,
+   "avatarUrls": {
+    "48x48": ""
+   },
+   "emailAddress": ""
+  },
+  "labels": [],
+  "updated": "2026-11-04T09:00:00.000+0000",
+  "created": "2026-11-03T09:00:00.000+0000",
+  "project": {
+   "id": "10015",
+   "key": "PFM",
+   "name": "AI & PFM Squad"
+  },
+  "comment": {
+   "comments": [
+    {
+     "id": "911170",
+     "author": {
+      "accountId": "u-juniper",
+      "displayName": "Juniper Hale",
+      "active": true,
+      "avatarUrls": {
+       "48x48": ""
+      },
+      "emailAddress": ""
+     },
+     "updateAuthor": {
+      "accountId": "u-juniper",
+      "displayName": "Juniper Hale",
+      "active": true,
+      "avatarUrls": {
+       "48x48": ""
+      },
+      "emailAddress": ""
+     },
+     "body": "A note on PFM-1117, the first.",
+     "created": "2026-11-10T09:00:00.000+0000",
+     "updated": "2026-11-10T09:00:00.000+0000"
+    }
+   ],
+   "total": 1,
+   "maxResults": 50,
+   "startAt": 0
+  },
+  "subtasks": [],
+  "issuelinks": [],
+  "epic": null,
+  "sprint": null,
+  "customfield_10020": null,
+  "customfield_10016": null,
+  "duedate": null,
+  "components": [],
+  "fixVersions": [],
+  "description": "",
+  "attachment": []
+ }
+}

@@ -39,11 +39,11 @@
      "allowedValues": [
       {
        "id": "1",
-       "name": "Done"
+       "name": "Fixed"
       },
       {
        "id": "2",
-       "name": "Won't do"
+       "name": "Won't fix"
       },
       {
        "id": "3",

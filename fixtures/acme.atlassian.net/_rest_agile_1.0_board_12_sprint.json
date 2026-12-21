@@ -1,0 +1,32 @@
+{
+ "isLast": true,
+ "values": [
+  {
+   "id": 50,
+   "name": "Int.TS squad-2026/Q4 sprint4",
+   "state": "active",
+   "startDate": "2026-11-17T09:00:00.000Z",
+   "endDate": "2026-11-28T17:00:00.000Z",
+   "originBoardId": 12,
+   "goal": "Statement import and the weekly digest for every market, with the digest's numbers checked against the ledger before it is sent"
+  },
+  {
+   "id": 51,
+   "name": "AI solutions team Q4 Sprint 3",
+   "state": "active",
+   "startDate": "2026-11-18T09:00:00.000Z",
+   "endDate": "2026-12-02T17:00:00.000Z",
+   "originBoardId": 12,
+   "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+  },
+  {
+   "id": 52,
+   "name": "AI solutions team Q4 Sprint 4",
+   "state": "future",
+   "originBoardId": 12,
+   "startDate": "2026-12-03T09:00:00.000Z",
+   "endDate": "2026-12-16T17:00:00.000Z",
+   "goal": ""
+  }
+ ]
+}

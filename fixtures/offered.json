@@ -1,0 +1,15 @@
+[
+ {
+  "id": "youtrack",
+  "name": "YouTrack",
+  "hosts": [
+   "*.youtrack.cloud"
+  ],
+  "user": null,
+  "token_page": [
+   "Make one in your YouTrack profile",
+   "https://www.jetbrains.com/help/youtrack/cloud/Manage-Permanent-Token.html"
+  ],
+  "unit": "project"
+ }
+]

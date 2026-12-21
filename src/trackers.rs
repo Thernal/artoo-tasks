@@ -59,13 +59,34 @@ pub fn trello() -> TrackerKind {
 
 /// Reads the kinds other plugins offer; one offered in another shape is left out and said on the log.
 pub fn read_offered(cx: &App) {
-    let (kinds, why) = artoo_tasks_api::offered(cx);
+    let (mut kinds, why) = artoo_tasks_api::offered(cx);
     for why in why {
         eprintln!("artoo-tasks: a tracker is offered in a shape this plugin does not read: {why}");
     }
+    kinds.extend(fixture_offered());
     if let Ok(mut offered) = OFFERED.write() {
         *offered = kinds;
     }
+}
+
+/// The kinds the fixture's `offered.json` says another plugin offers, as the gallery draws Add an account with a
+/// tracker from a plugin (The Design's 145: YouTrack); none outside a fixture. Asked, each says it is a picture.
+fn fixture_offered() -> Vec<(TrackerKind, artoo_tasks_api::Call)> {
+    let Some(dir) = std::env::var_os("ARTOO_TASKS_FIXTURE") else {
+        return Vec::new();
+    };
+    let path = std::path::Path::new(&dir).join("offered.json");
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let kinds: Vec<TrackerKind> = artoo_plugin_sdk::serde_json::from_str(&text).unwrap_or_default();
+    (kinds.into_iter())
+        .map(|k| {
+            let call: artoo_tasks_api::Call =
+                std::sync::Arc::new(|_, _| Err("A tracker of the fixture: nothing to read".into()));
+            (k, call)
+        })
+        .collect()
 }
 
 /// Every kind, in the order a host is claimed: Trello, those offered, then Jira, which takes any host.

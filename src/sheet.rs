@@ -250,9 +250,8 @@ impl Page {
             creating: false,
             defaulted: None,
         };
-        if let Some(me) = me {
-            sheet.set("assignee", person_value(&me, cloud), "You".into());
-        }
+        // No one has it until picked, its chip saying Assignee, as The Design's New task (127, 154).
+        let _ = (me, cloud);
         if let (Some(sp), None) = (sprint, &parent) {
             sheet.set("sprint", json!(sp.id), sp.name.clone());
         }
@@ -369,7 +368,8 @@ impl Page {
         }
     }
 
-    /// The create screen's defaults (a priority's `Medium`) filled in where nothing is set, once for each kind.
+    /// The create screen's defaults filled in where nothing is set, once for each kind; not the priority, whose chip
+    /// says Priority until picked as The Design's New task (127), the tracker giving its own when none is sent.
     fn sheet_defaults(&mut self, cx: &mut Context<Self>) {
         let screen = self.sheet_screen(cx);
         let Some(sheet) = self.sheet.as_mut() else {
@@ -383,7 +383,7 @@ impl Page {
         }
         sheet.defaulted = Some(kind);
         for f in &screen {
-            if sheet.value(&f.id).is_some() || f.many() {
+            if sheet.value(&f.id).is_some() || f.many() || f.id == "priority" {
                 continue;
             }
             // A field whose values are the board's states (Trello's list) starts in the column's.
@@ -1043,6 +1043,8 @@ impl Page {
         let open = self.pop_at(&anchor, PopKind::Sheet(field.into()));
         let picked = field.to_owned();
         let set = words.is_some();
+        // The head's crumbs are The Design's `.nt-h .pill`, 24 high, the type's with its ▾.
+        let crumb = matches!(field, "project" | "issuetype");
         div()
             .relative()
             .flex_none()
@@ -1052,19 +1054,21 @@ impl Page {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .h(px(26.))
+                    // The Design's `.nt-props .pill`: 28 high; one the project needs ringed in its `--warning`
+                    // at 45 %, a 5 px dot of it after the name (127).
+                    .h(px(if crumb { 24. } else { 28. }))
                     .px(px(8.))
                     .rounded(px(6.))
                     .border_1()
                     .border_color(if open {
-                        theme::focus()
+                        theme::focus().into()
                     } else if wanted {
-                        theme::warning()
+                        look::tint(theme::needs_you(), 0.45)
                     } else {
-                        theme::border()
+                        theme::border().into()
                     })
                     .text_size(px(12.))
-                    .text_color(if set { theme::text() } else { theme::muted() })
+                    .text_color(if set { theme::text() } else { theme::body() })
                     .cursor_pointer()
                     .hover(|s| s.bg(theme::hover()))
                     .child(lead)
@@ -1075,7 +1079,14 @@ impl Page {
                             .child(words.unwrap_or_else(|| empty.to_owned())),
                     )
                     .when(wanted, |d| {
-                        d.child(div().size(px(6.)).rounded_full().bg(theme::warning()))
+                        d.child(div().size(px(5.)).rounded_full().bg(theme::needs_you()))
+                    })
+                    .when(field == "issuetype", |d| {
+                        d.child(
+                            icons::icon("chevron")
+                                .size(px(12.))
+                                .text_color(theme::muted()),
+                        )
                     })
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.open_sheet_pop(&picked, cx)
@@ -1232,9 +1243,11 @@ impl Page {
             clip: false,
         };
         // On the sheet's own colour, no box of its own while it has not the keyboard (Design round 78, C1).
+        // Its words under the title's first letter, as The Design's `.nt-desc` (127): the input's own inset taken back.
         let description = self.sheet.as_ref().map(|s| {
             s.description
                 .render_input(look, acts, cx)
+                .ml(px(-14.))
                 .bg(theme::floating())
         });
         // The head: the project and the kind as crumbs, each its menu, then what is being made (Design round 78, C1).
@@ -1365,7 +1378,7 @@ impl Page {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .h(px(26.))
+                    .h(px(28.))
                     .px(px(8.))
                     .rounded(px(6.))
                     .border_1()

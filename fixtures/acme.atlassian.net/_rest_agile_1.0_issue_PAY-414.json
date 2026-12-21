@@ -42,7 +42,9 @@
    "emailAddress": ""
   },
   "labels": [
-   "ledger"
+   "ledger",
+   "release-2.5",
+   "reconciliation"
   ],
   "updated": "2026-11-03T09:00:00.000+0000",
   "created": "2026-11-03T09:00:00.000+0000",
@@ -60,12 +62,12 @@
   "subtasks": [],
   "issuelinks": [],
   "epic": {
-   "id": 20360,
-   "key": "PAY-360",
-   "name": "Reconcile merchant reports with the ledger every night",
-   "summary": "Reconcile merchant reports with the ledger every night",
+   "id": 20380,
+   "key": "PAY-380",
+   "name": "Ledger v2",
+   "summary": "Ledger v2",
    "color": {
-    "key": "color_3"
+    "key": "color_8"
    },
    "done": false
   },
@@ -76,7 +78,7 @@
    "startDate": "2026-11-03T09:00:00.000Z",
    "endDate": "2026-11-14T17:00:00.000Z",
    "originBoardId": 7,
-   "goal": "Refunds that add up"
+   "goal": ""
   },
   "customfield_10020": [
    {
@@ -86,7 +88,7 @@
     "startDate": "2026-11-03T09:00:00.000Z",
     "endDate": "2026-11-14T17:00:00.000Z",
     "originBoardId": 7,
-    "goal": "Refunds that add up"
+    "goal": ""
    }
   ],
   "customfield_10016": null,
@@ -94,10 +96,10 @@
   "components": [],
   "fixVersions": [],
   "parent": {
-   "id": "20360",
-   "key": "PAY-360",
+   "id": "20380",
+   "key": "PAY-380",
    "fields": {
-    "summary": "Reconcile merchant reports with the ledger every night",
+    "summary": "Ledger v2",
     "status": {
      "id": "3",
      "name": "In Progress",

@@ -1,0 +1,119 @@
+{
+ "id": "90409",
+ "key": "PFM-409",
+ "self": "https://acme.atlassian.net/rest/agile/1.0/issue/90409",
+ "fields": {
+  "summary": "Retry savings goal progress",
+  "issuetype": {
+   "id": "10001",
+   "name": "Story",
+   "subtask": false,
+   "hierarchyLevel": 0
+  },
+  "status": {
+   "id": "10000",
+   "name": "To Do",
+   "statusCategory": {
+    "id": 2,
+    "key": "new",
+    "name": "To Do"
+   }
+  },
+  "priority": {
+   "id": "3",
+   "name": "Medium"
+  },
+  "assignee": {
+   "accountId": "u-ember",
+   "displayName": "Ember Lind",
+   "active": true,
+   "avatarUrls": {
+    "48x48": ""
+   },
+   "emailAddress": ""
+  },
+  "reporter": {
+   "accountId": "u-ember",
+   "displayName": "Ember Lind",
+   "active": true,
+   "avatarUrls": {
+    "48x48": ""
+   },
+   "emailAddress": ""
+  },
+  "labels": [],
+  "updated": "2026-11-07T09:00:00.000+0000",
+  "created": "2026-11-03T09:00:00.000+0000",
+  "project": {
+   "id": "10015",
+   "key": "PFM",
+   "name": "AI & PFM Squad"
+  },
+  "comment": {
+   "comments": [],
+   "total": 0,
+   "maxResults": 50,
+   "startAt": 0
+  },
+  "subtasks": [],
+  "issuelinks": [],
+  "epic": {
+   "id": 20902,
+   "key": "PFM-302",
+   "name": "Savings goals",
+   "summary": "Savings goals",
+   "color": {
+    "key": "color_6"
+   },
+   "done": false
+  },
+  "sprint": {
+   "id": 51,
+   "name": "AI solutions team Q4 Sprint 3",
+   "state": "active",
+   "startDate": "2026-11-18T09:00:00.000Z",
+   "endDate": "2026-12-02T17:00:00.000Z",
+   "originBoardId": 12,
+   "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+  },
+  "customfield_10020": [
+   {
+    "id": 51,
+    "name": "AI solutions team Q4 Sprint 3",
+    "state": "active",
+    "startDate": "2026-11-18T09:00:00.000Z",
+    "endDate": "2026-12-02T17:00:00.000Z",
+    "originBoardId": 12,
+    "goal": "Spending insights that learn from a user's corrections, so the monthly summary stops asking twice about the same merchant and the same category"
+   }
+  ],
+  "customfield_10016": null,
+  "duedate": null,
+  "components": [],
+  "fixVersions": [],
+  "parent": {
+   "id": "20902",
+   "key": "PFM-302",
+   "fields": {
+    "summary": "Savings goals",
+    "status": {
+     "id": "3",
+     "name": "In Progress",
+     "statusCategory": {
+      "id": 4,
+      "key": "indeterminate",
+      "name": "In Progress"
+     }
+    },
+    "issuetype": {
+     "id": "10000",
+     "name": "Epic",
+     "subtask": false,
+     "hierarchyLevel": 1
+    }
+   }
+  },
+  "description": "",
+  "attachment": []
+ }
+}

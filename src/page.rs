@@ -119,6 +119,8 @@ pub struct Pop {
     pub find: bool,
     /// The sprint picker's Past sprints unfolded.
     pub past: bool,
+    /// The keyboard's row put on the one ticked, once the rows are there (The Design's 130: the state it is in).
+    pub placed: bool,
 }
 
 /// Where a note for the agent is being written.
@@ -699,6 +701,43 @@ impl Page {
             }
             cx.notify();
         });
+    }
+
+    /// Display ▾ (The Design's board bar, `sliders`): the list with its sub-tasks or without, its empty groups or
+    /// without, kept for the board.
+    pub fn display_menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let now = {
+            let s = self.store.read(cx);
+            s.board.as_ref().map(|b| s.kept.view(b)).unwrap_or_default()
+        };
+        let page = cx.entity().downgrade();
+        let toggle = |words: &'static str, on: bool, flip: fn(View) -> View| {
+            let page = page.clone();
+            MenuItem::new(words, move |_, cx| {
+                page.update(cx, |p, cx| {
+                    p.store.update(cx, |s, cx| {
+                        if let Some(b) = s.board.clone() {
+                            let v = s.kept.view(&b);
+                            s.kept.set_view(b, flip(v));
+                        }
+                        cx.notify();
+                    })
+                })
+                .ok();
+            })
+            .checked(on)
+        };
+        let items = vec![
+            toggle("Sub-tasks", !now.hide_subtasks, |v| View {
+                hide_subtasks: !v.hide_subtasks,
+                ..v
+            }),
+            toggle("Empty groups", !now.hide_empty, |v| View {
+                hide_empty: !v.hide_empty,
+                ..v
+            }),
+        ];
+        self.frame.menu(at, vec![items], cx);
     }
 
     /// G, or Group ▾: State, Story, Epic.

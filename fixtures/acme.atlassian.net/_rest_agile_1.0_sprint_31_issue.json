@@ -4,11 +4,11 @@
  "total": 12,
  "issues": [
   {
-   "id": "31275",
-   "key": "PAY-1275",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31275",
+   "id": "31025",
+   "key": "PAY-1025",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31025",
    "fields": {
-    "summary": "Audit the currency table",
+    "summary": "Log the payout calendar",
     "issuetype": {
      "id": "10002",
      "name": "Task",
@@ -27,187 +27,6 @@
     "priority": {
      "id": "3",
      "name": "Medium"
-    },
-    "assignee": {
-     "accountId": "u-ember",
-     "displayName": "Ember Lind",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "reporter": {
-     "accountId": "u-ember",
-     "displayName": "Ember Lind",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "labels": [],
-    "updated": "2026-11-09T09:00:00.000+0000",
-    "created": "2026-11-03T09:00:00.000+0000",
-    "project": {
-     "id": "10010",
-     "key": "PAY",
-     "name": "Payments"
-    },
-    "comment": {
-     "comments": [],
-     "total": 0,
-     "maxResults": 50,
-     "startAt": 0
-    },
-    "subtasks": [],
-    "issuelinks": [],
-    "epic": null,
-    "sprint": null,
-    "customfield_10020": [
-     {
-      "id": 31,
-      "name": "Sprint 31",
-      "state": "closed",
-      "originBoardId": 7,
-      "goal": "",
-      "startDate": "2026-09-22T09:00:00.000Z",
-      "endDate": "2026-10-03T17:00:00.000Z",
-      "completeDate": "2026-10-03T16:30:00.000Z"
-     }
-    ],
-    "customfield_10016": null,
-    "duedate": null,
-    "components": [],
-    "fixVersions": []
-   }
-  },
-  {
-   "id": "31276",
-   "key": "PAY-1276",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31276",
-   "fields": {
-    "summary": "Archive payout holds",
-    "issuetype": {
-     "id": "10001",
-     "name": "Story",
-     "subtask": false,
-     "hierarchyLevel": 0
-    },
-    "status": {
-     "id": "10002",
-     "name": "Done",
-     "statusCategory": {
-      "id": 3,
-      "key": "done",
-      "name": "Done"
-     }
-    },
-    "priority": {
-     "id": "2",
-     "name": "High"
-    },
-    "assignee": null,
-    "reporter": {
-     "accountId": "u-kestrel",
-     "displayName": "Kestrel Okafor",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "labels": [],
-    "updated": "2026-11-10T09:00:00.000+0000",
-    "created": "2026-11-03T09:00:00.000+0000",
-    "project": {
-     "id": "10010",
-     "key": "PAY",
-     "name": "Payments"
-    },
-    "comment": {
-     "comments": [],
-     "total": 1,
-     "maxResults": 50,
-     "startAt": 0
-    },
-    "subtasks": [],
-    "issuelinks": [],
-    "epic": {
-     "id": 20400,
-     "key": "PAY-400",
-     "name": "Refunds that add up",
-     "summary": "Refunds that add up",
-     "color": {
-      "key": "color_4"
-     },
-     "done": false
-    },
-    "sprint": null,
-    "customfield_10020": [
-     {
-      "id": 31,
-      "name": "Sprint 31",
-      "state": "closed",
-      "originBoardId": 7,
-      "goal": "",
-      "startDate": "2026-09-22T09:00:00.000Z",
-      "endDate": "2026-10-03T17:00:00.000Z",
-      "completeDate": "2026-10-03T16:30:00.000Z"
-     }
-    ],
-    "customfield_10016": null,
-    "duedate": null,
-    "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20400",
-     "key": "PAY-400",
-     "fields": {
-      "summary": "Refunds that add up",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
-     }
-    }
-   }
-  },
-  {
-   "id": "31277",
-   "key": "PAY-1277",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31277",
-   "fields": {
-    "summary": "Backfill tax lines on receipts",
-    "issuetype": {
-     "id": "10004",
-     "name": "Bug",
-     "subtask": false,
-     "hierarchyLevel": 0
-    },
-    "status": {
-     "id": "10002",
-     "name": "Done",
-     "statusCategory": {
-      "id": 3,
-      "key": "done",
-      "name": "Done"
-     }
-    },
-    "priority": {
-     "id": "4",
-     "name": "Low"
     },
     "assignee": {
      "accountId": "u-kestrel",
@@ -243,16 +62,7 @@
     },
     "subtasks": [],
     "issuelinks": [],
-    "epic": {
-     "id": 20380,
-     "key": "PAY-380",
-     "name": "Idempotent refunds API",
-     "summary": "Idempotent refunds API",
-     "color": {
-      "key": "color_8"
-     },
-     "done": false
-    },
+    "epic": null,
     "sprint": null,
     "customfield_10020": [
      {
@@ -269,40 +79,18 @@
     "customfield_10016": null,
     "duedate": null,
     "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20380",
-     "key": "PAY-380",
-     "fields": {
-      "summary": "Idempotent refunds API",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
-     }
-    }
+    "fixVersions": []
    }
   },
   {
-   "id": "31278",
-   "key": "PAY-1278",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31278",
+   "id": "31026",
+   "key": "PAY-1026",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31026",
    "fields": {
-    "summary": "Index webhook deliveries",
+    "summary": "Show failed captures",
     "issuetype": {
-     "id": "10002",
-     "name": "Task",
+     "id": "10001",
+     "name": "Story",
      "subtask": false,
      "hierarchyLevel": 0
     },
@@ -316,8 +104,8 @@
      }
     },
     "priority": {
-     "id": "3",
-     "name": "Medium"
+     "id": "2",
+     "name": "High"
     },
     "assignee": {
      "accountId": "u-kestrel",
@@ -351,11 +139,161 @@
      "maxResults": 50,
      "startAt": 0
     },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": null,
+    "customfield_10020": [
+     {
+      "id": 31,
+      "name": "Sprint 31",
+      "state": "closed",
+      "originBoardId": 7,
+      "goal": "",
+      "startDate": "2026-09-22T09:00:00.000Z",
+      "endDate": "2026-10-03T17:00:00.000Z",
+      "completeDate": "2026-10-03T16:30:00.000Z"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "31027",
+   "key": "PAY-1027",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31027",
+   "fields": {
+    "summary": "Cache the reconciliation diff",
+    "issuetype": {
+     "id": "10004",
+     "name": "Bug",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "4",
+     "name": "Low"
+    },
+    "assignee": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-04T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10010",
+     "key": "PAY",
+     "name": "Payments"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": null,
+    "customfield_10020": [
+     {
+      "id": 31,
+      "name": "Sprint 31",
+      "state": "closed",
+      "originBoardId": 7,
+      "goal": "",
+      "startDate": "2026-09-22T09:00:00.000Z",
+      "endDate": "2026-10-03T17:00:00.000Z",
+      "completeDate": "2026-10-03T16:30:00.000Z"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "31028",
+   "key": "PAY-1028",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31028",
+   "fields": {
+    "summary": "Explain refunds after a gateway timeout",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": null,
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-05T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10010",
+     "key": "PAY",
+     "name": "Payments"
+    },
+    "comment": {
+     "comments": [],
+     "total": 2,
+     "maxResults": 50,
+     "startAt": 0
+    },
     "subtasks": [
      {
-      "id": "31279",
-      "key": "PAY-1279",
-      "self": "https://acme.atlassian.net/rest/api/2/issue/31279",
+      "id": "31029",
+      "key": "PAY-1029",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/31029",
       "fields": {
        "summary": "Write the tests for it",
        "status": {
@@ -380,9 +318,9 @@
       }
      },
      {
-      "id": "31280",
-      "key": "PAY-1280",
-      "self": "https://acme.atlassian.net/rest/api/2/issue/31280",
+      "id": "31030",
+      "key": "PAY-1030",
+      "self": "https://acme.atlassian.net/rest/api/2/issue/31030",
       "fields": {
        "summary": "Roll it out behind a flag",
        "status": {
@@ -408,16 +346,7 @@
      }
     ],
     "issuelinks": [],
-    "epic": {
-     "id": 20360,
-     "key": "PAY-360",
-     "name": "Reconcile merchant reports with the ledger every night",
-     "summary": "Reconcile merchant reports with the ledger every night",
-     "color": {
-      "key": "color_3"
-     },
-     "done": false
-    },
+    "epic": null,
     "sprint": null,
     "customfield_10020": [
      {
@@ -434,35 +363,13 @@
     "customfield_10016": null,
     "duedate": null,
     "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20360",
-     "key": "PAY-360",
-     "fields": {
-      "summary": "Reconcile merchant reports with the ledger every night",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
-     }
-    }
+    "fixVersions": []
    }
   },
   {
-   "id": "31279",
-   "key": "PAY-1279",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31279",
+   "id": "31029",
+   "key": "PAY-1029",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31029",
    "fields": {
     "summary": "Write the tests for it",
     "issuetype": {
@@ -484,15 +391,7 @@
      "id": "3",
      "name": "Medium"
     },
-    "assignee": {
-     "accountId": "u-kestrel",
-     "displayName": "Kestrel Okafor",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
+    "assignee": null,
     "reporter": {
      "accountId": "u-kestrel",
      "displayName": "Kestrel Okafor",
@@ -503,7 +402,7 @@
      "emailAddress": ""
     },
     "labels": [],
-    "updated": "2026-11-04T09:00:00.000+0000",
+    "updated": "2026-11-06T09:00:00.000+0000",
     "created": "2026-11-03T09:00:00.000+0000",
     "project": {
      "id": "10010",
@@ -512,7 +411,7 @@
     },
     "comment": {
      "comments": [],
-     "total": 0,
+     "total": 2,
      "maxResults": 50,
      "startAt": 0
     },
@@ -537,11 +436,11 @@
     "components": [],
     "fixVersions": [],
     "parent": {
-     "id": "31278",
-     "key": "PAY-1278",
-     "self": "https://acme.atlassian.net/rest/api/2/issue/31278",
+     "id": "31028",
+     "key": "PAY-1028",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/31028",
      "fields": {
-      "summary": "Index webhook deliveries",
+      "summary": "Explain refunds after a gateway timeout",
       "status": {
        "id": "10002",
        "name": "Done",
@@ -566,9 +465,9 @@
    }
   },
   {
-   "id": "31280",
-   "key": "PAY-1280",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31280",
+   "id": "31030",
+   "key": "PAY-1030",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31030",
    "fields": {
     "summary": "Roll it out behind a flag",
     "issuetype": {
@@ -590,15 +489,7 @@
      "id": "1",
      "name": "Highest"
     },
-    "assignee": {
-     "accountId": "u-kestrel",
-     "displayName": "Kestrel Okafor",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
+    "assignee": null,
     "reporter": {
      "accountId": "u-kestrel",
      "displayName": "Kestrel Okafor",
@@ -609,7 +500,7 @@
      "emailAddress": ""
     },
     "labels": [],
-    "updated": "2026-11-05T09:00:00.000+0000",
+    "updated": "2026-11-07T09:00:00.000+0000",
     "created": "2026-11-03T09:00:00.000+0000",
     "project": {
      "id": "10010",
@@ -618,7 +509,7 @@
     },
     "comment": {
      "comments": [],
-     "total": 1,
+     "total": 0,
      "maxResults": 50,
      "startAt": 0
     },
@@ -643,11 +534,11 @@
     "components": [],
     "fixVersions": [],
     "parent": {
-     "id": "31278",
-     "key": "PAY-1278",
-     "self": "https://acme.atlassian.net/rest/api/2/issue/31278",
+     "id": "31028",
+     "key": "PAY-1028",
+     "self": "https://acme.atlassian.net/rest/api/2/issue/31028",
      "fields": {
-      "summary": "Index webhook deliveries",
+      "summary": "Explain refunds after a gateway timeout",
       "status": {
        "id": "10002",
        "name": "Done",
@@ -672,11 +563,11 @@
    }
   },
   {
-   "id": "31281",
-   "key": "PAY-1281",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31281",
+   "id": "31031",
+   "key": "PAY-1031",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31031",
    "fields": {
-    "summary": "Log the nightly ledger close",
+    "summary": "Validate the settlement report",
     "issuetype": {
      "id": "10001",
      "name": "Story",
@@ -695,226 +586,6 @@
     "priority": {
      "id": "2",
      "name": "High"
-    },
-    "assignee": {
-     "accountId": "u-ember",
-     "displayName": "Ember Lind",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "reporter": {
-     "accountId": "u-ember",
-     "displayName": "Ember Lind",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "labels": [],
-    "updated": "2026-11-06T09:00:00.000+0000",
-    "created": "2026-11-03T09:00:00.000+0000",
-    "project": {
-     "id": "10010",
-     "key": "PAY",
-     "name": "Payments"
-    },
-    "comment": {
-     "comments": [],
-     "total": 0,
-     "maxResults": 50,
-     "startAt": 0
-    },
-    "subtasks": [],
-    "issuelinks": [],
-    "epic": {
-     "id": 20380,
-     "key": "PAY-380",
-     "name": "Idempotent refunds API",
-     "summary": "Idempotent refunds API",
-     "color": {
-      "key": "color_8"
-     },
-     "done": false
-    },
-    "sprint": null,
-    "customfield_10020": [
-     {
-      "id": 31,
-      "name": "Sprint 31",
-      "state": "closed",
-      "originBoardId": 7,
-      "goal": "",
-      "startDate": "2026-09-22T09:00:00.000Z",
-      "endDate": "2026-10-03T17:00:00.000Z",
-      "completeDate": "2026-10-03T16:30:00.000Z"
-     }
-    ],
-    "customfield_10016": null,
-    "duedate": null,
-    "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20380",
-     "key": "PAY-380",
-     "fields": {
-      "summary": "Idempotent refunds API",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
-     }
-    }
-   }
-  },
-  {
-   "id": "31282",
-   "key": "PAY-1282",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31282",
-   "fields": {
-    "summary": "Show partial refunds",
-    "issuetype": {
-     "id": "10004",
-     "name": "Bug",
-     "subtask": false,
-     "hierarchyLevel": 0
-    },
-    "status": {
-     "id": "10002",
-     "name": "Done",
-     "statusCategory": {
-      "id": 3,
-      "key": "done",
-      "name": "Done"
-     }
-    },
-    "priority": {
-     "id": "4",
-     "name": "Low"
-    },
-    "assignee": {
-     "accountId": "u-you",
-     "displayName": "Avery Quinn",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "reporter": {
-     "accountId": "u-you",
-     "displayName": "Avery Quinn",
-     "active": true,
-     "avatarUrls": {
-      "48x48": ""
-     },
-     "emailAddress": ""
-    },
-    "labels": [],
-    "updated": "2026-11-07T09:00:00.000+0000",
-    "created": "2026-11-03T09:00:00.000+0000",
-    "project": {
-     "id": "10010",
-     "key": "PAY",
-     "name": "Payments"
-    },
-    "comment": {
-     "comments": [],
-     "total": 1,
-     "maxResults": 50,
-     "startAt": 0
-    },
-    "subtasks": [],
-    "issuelinks": [],
-    "epic": {
-     "id": 20360,
-     "key": "PAY-360",
-     "name": "Reconcile merchant reports with the ledger every night",
-     "summary": "Reconcile merchant reports with the ledger every night",
-     "color": {
-      "key": "color_3"
-     },
-     "done": false
-    },
-    "sprint": null,
-    "customfield_10020": [
-     {
-      "id": 31,
-      "name": "Sprint 31",
-      "state": "closed",
-      "originBoardId": 7,
-      "goal": "",
-      "startDate": "2026-09-22T09:00:00.000Z",
-      "endDate": "2026-10-03T17:00:00.000Z",
-      "completeDate": "2026-10-03T16:30:00.000Z"
-     }
-    ],
-    "customfield_10016": null,
-    "duedate": null,
-    "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20360",
-     "key": "PAY-360",
-     "fields": {
-      "summary": "Reconcile merchant reports with the ledger every night",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
-     }
-    }
-   }
-  },
-  {
-   "id": "31283",
-   "key": "PAY-1283",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31283",
-   "fields": {
-    "summary": "Cache the settlement report",
-    "issuetype": {
-     "id": "10002",
-     "name": "Task",
-     "subtask": false,
-     "hierarchyLevel": 0
-    },
-    "status": {
-     "id": "10002",
-     "name": "Done",
-     "statusCategory": {
-      "id": 3,
-      "key": "done",
-      "name": "Done"
-     }
-    },
-    "priority": {
-     "id": "3",
-     "name": "Medium"
     },
     "assignee": {
      "accountId": "u-kestrel",
@@ -971,14 +642,14 @@
    }
   },
   {
-   "id": "31284",
-   "key": "PAY-1284",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31284",
+   "id": "31032",
+   "key": "PAY-1032",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31032",
    "fields": {
-    "summary": "Explain statement totals",
+    "summary": "Export statement totals",
     "issuetype": {
-     "id": "10001",
-     "name": "Story",
+     "id": "10004",
+     "name": "Bug",
      "subtask": false,
      "hierarchyLevel": 0
     },
@@ -992,8 +663,8 @@
      }
     },
     "priority": {
-     "id": "1",
-     "name": "Highest"
+     "id": "4",
+     "name": "Low"
     },
     "assignee": {
      "accountId": "u-ember",
@@ -1029,16 +700,7 @@
     },
     "subtasks": [],
     "issuelinks": [],
-    "epic": {
-     "id": 20400,
-     "key": "PAY-400",
-     "name": "Refunds that add up",
-     "summary": "Refunds that add up",
-     "color": {
-      "key": "color_4"
-     },
-     "done": false
-    },
+    "epic": null,
     "sprint": null,
     "customfield_10020": [
      {
@@ -1055,37 +717,15 @@
     "customfield_10016": null,
     "duedate": null,
     "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20400",
-     "key": "PAY-400",
-     "fields": {
-      "summary": "Refunds that add up",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
-     }
-    }
+    "fixVersions": []
    }
   },
   {
-   "id": "31285",
-   "key": "PAY-1285",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31285",
+   "id": "31033",
+   "key": "PAY-1033",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31033",
    "fields": {
-    "summary": "Rename merchant onboarding checks",
+    "summary": "Batch merchant onboarding checks",
     "issuetype": {
      "id": "10002",
      "name": "Task",
@@ -1131,16 +771,7 @@
     },
     "subtasks": [],
     "issuelinks": [],
-    "epic": {
-     "id": 20380,
-     "key": "PAY-380",
-     "name": "Idempotent refunds API",
-     "summary": "Idempotent refunds API",
-     "color": {
-      "key": "color_8"
-     },
-     "done": false
-    },
+    "epic": null,
     "sprint": null,
     "customfield_10020": [
      {
@@ -1157,37 +788,15 @@
     "customfield_10016": null,
     "duedate": null,
     "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20380",
-     "key": "PAY-380",
-     "fields": {
-      "summary": "Idempotent refunds API",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
-     }
-    }
+    "fixVersions": []
    }
   },
   {
-   "id": "31286",
-   "key": "PAY-1286",
-   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31286",
+   "id": "31034",
+   "key": "PAY-1034",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31034",
    "fields": {
-    "summary": "Split merchant payouts",
+    "summary": "Throttle merchant payouts",
     "issuetype": {
      "id": "10001",
      "name": "Story",
@@ -1204,8 +813,8 @@
      }
     },
     "priority": {
-     "id": "2",
-     "name": "High"
+     "id": "1",
+     "name": "Highest"
     },
     "assignee": {
      "accountId": "u-kestrel",
@@ -1241,16 +850,7 @@
     },
     "subtasks": [],
     "issuelinks": [],
-    "epic": {
-     "id": 20360,
-     "key": "PAY-360",
-     "name": "Reconcile merchant reports with the ledger every night",
-     "summary": "Reconcile merchant reports with the ledger every night",
-     "color": {
-      "key": "color_3"
-     },
-     "done": false
-    },
+    "epic": null,
     "sprint": null,
     "customfield_10020": [
      {
@@ -1267,29 +867,165 @@
     "customfield_10016": null,
     "duedate": null,
     "components": [],
-    "fixVersions": [],
-    "parent": {
-     "id": "20360",
-     "key": "PAY-360",
-     "fields": {
-      "summary": "Reconcile merchant reports with the ledger every night",
-      "status": {
-       "id": "3",
-       "name": "In Progress",
-       "statusCategory": {
-        "id": 4,
-        "key": "indeterminate",
-        "name": "In Progress"
-       }
-      },
-      "issuetype": {
-       "id": "10000",
-       "name": "Epic",
-       "subtask": false,
-       "hierarchyLevel": 1
-      }
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "31035",
+   "key": "PAY-1035",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31035",
+   "fields": {
+    "summary": "Audit card tokens",
+    "issuetype": {
+     "id": "10002",
+     "name": "Task",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
      }
-    }
+    },
+    "priority": {
+     "id": "3",
+     "name": "Medium"
+    },
+    "assignee": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-kestrel",
+     "displayName": "Kestrel Okafor",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-03T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10010",
+     "key": "PAY",
+     "name": "Payments"
+    },
+    "comment": {
+     "comments": [],
+     "total": 0,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": null,
+    "customfield_10020": [
+     {
+      "id": 31,
+      "name": "Sprint 31",
+      "state": "closed",
+      "originBoardId": 7,
+      "goal": "",
+      "startDate": "2026-09-22T09:00:00.000Z",
+      "endDate": "2026-10-03T17:00:00.000Z",
+      "completeDate": "2026-10-03T16:30:00.000Z"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
+   }
+  },
+  {
+   "id": "31036",
+   "key": "PAY-1036",
+   "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31036",
+   "fields": {
+    "summary": "Archive the risk score",
+    "issuetype": {
+     "id": "10001",
+     "name": "Story",
+     "subtask": false,
+     "hierarchyLevel": 0
+    },
+    "status": {
+     "id": "10002",
+     "name": "Done",
+     "statusCategory": {
+      "id": 3,
+      "key": "done",
+      "name": "Done"
+     }
+    },
+    "priority": {
+     "id": "2",
+     "name": "High"
+    },
+    "assignee": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "reporter": {
+     "accountId": "u-juniper",
+     "displayName": "Juniper Hale",
+     "active": true,
+     "avatarUrls": {
+      "48x48": ""
+     },
+     "emailAddress": ""
+    },
+    "labels": [],
+    "updated": "2026-11-04T09:00:00.000+0000",
+    "created": "2026-11-03T09:00:00.000+0000",
+    "project": {
+     "id": "10010",
+     "key": "PAY",
+     "name": "Payments"
+    },
+    "comment": {
+     "comments": [],
+     "total": 1,
+     "maxResults": 50,
+     "startAt": 0
+    },
+    "subtasks": [],
+    "issuelinks": [],
+    "epic": null,
+    "sprint": null,
+    "customfield_10020": [
+     {
+      "id": 31,
+      "name": "Sprint 31",
+      "state": "closed",
+      "originBoardId": 7,
+      "goal": "",
+      "startDate": "2026-09-22T09:00:00.000Z",
+      "endDate": "2026-10-03T17:00:00.000Z",
+      "completeDate": "2026-10-03T16:30:00.000Z"
+     }
+    ],
+    "customfield_10016": null,
+    "duedate": null,
+    "components": [],
+    "fixVersions": []
    }
   }
  ]

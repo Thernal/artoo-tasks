@@ -28,11 +28,16 @@ fn asks(kind: &artoo_tasks_api::TrackerKind) -> String {
         _ => "a",
     };
     let own = kind.hosts.iter().any(|h| !h.starts_with('*'));
-    match (kind.user.as_ref().map(|(user, _)| user), own) {
+    let words = match (kind.user.as_ref().map(|(user, _)| user), own) {
         (Some(user), true) => format!("{} {user} and a token", capital(a(user))),
         (Some(user), false) => format!("A site, {} {user} and a token", a(user)),
         (None, true) => "A token".into(),
         (None, false) => "A site and a token".into(),
+    };
+    // A kind another plugin offers says whose it is (The Design's 145: `from the YouTrack plugin`).
+    match kind.id.as_str() {
+        trackers::TRELLO => words,
+        _ => format!("{words} · from the {} plugin", kind.name),
     }
 }
 
@@ -131,15 +136,22 @@ impl Page {
         };
         // While an account is being added, the card is its form alone, so Connect stays in sight.
         let kept = self.store.read(cx).sites_not_in(project);
+        // A Trello account says whom it is, its user name read once (The Design's 146).
+        let trello: Vec<_> = (kept.iter()).filter(|s| s.trello()).cloned().collect();
+        if !trello.is_empty() {
+            self.store.update(cx, |s, cx| s.read_who(&trello, cx));
+        }
         let mut card = div().w_full().flex().flex_col().gap(px(16.));
         if !kept.is_empty() {
             let mut yours = group("Your accounts");
             for (n, site) in kept.into_iter().enumerate() {
                 let host = site.key().to_owned();
                 let kind = trackers::kind(&site.kind);
-                // Jira Cloud's user is an email, said; another kind's (Trello's API key) is not.
-                let about = match (&site.user, site.cloud()) {
-                    (Some(user), true) => format!("{user} · Jira Cloud"),
+                // Jira Cloud's user is an email, said; Trello's (its API key) is not, its user name is.
+                let me = self.store.read(cx).me.get(&host).cloned();
+                let about = match (&site.user, site.cloud(), me) {
+                    (Some(user), true, _) => format!("{user} · Jira Cloud"),
+                    (_, _, Some(me)) if site.trello() => format!("{} · @{}", site.tracker(), me.id),
                     _ => site.tracker(),
                 };
                 let (store, project) = (self.store.clone(), project.to_owned());

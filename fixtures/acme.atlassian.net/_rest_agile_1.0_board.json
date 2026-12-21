@@ -24,7 +24,7 @@
    "name": "Platform",
    "type": "kanban",
    "location": {
-    "projectKey": "PLAT",
+    "projectKey": "PLT",
     "projectName": "Platform"
    }
   },
@@ -44,6 +44,15 @@
    "location": {
     "projectKey": "CHK",
     "projectName": "Checkout"
+   }
+  },
+  {
+   "id": 12,
+   "name": "AI & PFM Squad",
+   "type": "scrum",
+   "location": {
+    "projectKey": "PFM",
+    "projectName": "AI & PFM Squad"
    }
   }
  ]

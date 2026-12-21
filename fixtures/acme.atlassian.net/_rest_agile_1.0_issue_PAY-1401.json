@@ -57,44 +57,13 @@
   },
   "subtasks": [],
   "issuelinks": [],
-  "epic": {
-   "id": 20380,
-   "key": "PAY-380",
-   "name": "Idempotent refunds API",
-   "summary": "Idempotent refunds API",
-   "color": {
-    "key": "color_8"
-   },
-   "done": false
-  },
+  "epic": null,
   "sprint": null,
   "customfield_10020": null,
   "customfield_10016": null,
   "duedate": null,
   "components": [],
   "fixVersions": [],
-  "parent": {
-   "id": "20380",
-   "key": "PAY-380",
-   "fields": {
-    "summary": "Idempotent refunds API",
-    "status": {
-     "id": "3",
-     "name": "In Progress",
-     "statusCategory": {
-      "id": 4,
-      "key": "indeterminate",
-      "name": "In Progress"
-     }
-    },
-    "issuetype": {
-     "id": "10000",
-     "name": "Epic",
-     "subtask": false,
-     "hierarchyLevel": 1
-    }
-   }
-  },
   "description": "",
   "attachment": []
  }

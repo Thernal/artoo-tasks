@@ -3,12 +3,12 @@
  "key": "PAY-1016",
  "self": "https://acme.atlassian.net/rest/agile/1.0/issue/31016",
  "fields": {
-  "summary": "Roll it out behind a flag",
+  "summary": "Export merchant onboarding checks",
   "issuetype": {
-   "id": "10003",
-   "name": "Sub-task",
-   "subtask": true,
-   "hierarchyLevel": -1
+   "id": "10001",
+   "name": "Story",
+   "subtask": false,
+   "hierarchyLevel": 0
   },
   "status": {
    "id": "10002",
@@ -20,12 +20,12 @@
    }
   },
   "priority": {
-   "id": "3",
-   "name": "Medium"
+   "id": "2",
+   "name": "High"
   },
   "assignee": {
-   "accountId": "u-ember",
-   "displayName": "Ember Lind",
+   "accountId": "u-kestrel",
+   "displayName": "Kestrel Okafor",
    "active": true,
    "avatarUrls": {
     "48x48": ""
@@ -33,8 +33,8 @@
    "emailAddress": ""
   },
   "reporter": {
-   "accountId": "u-ember",
-   "displayName": "Ember Lind",
+   "accountId": "u-kestrel",
+   "displayName": "Kestrel Okafor",
    "active": true,
    "avatarUrls": {
     "48x48": ""
@@ -74,66 +74,111 @@
      "body": "A note on PAY-1016, the first.",
      "created": "2026-11-10T09:00:00.000+0000",
      "updated": "2026-11-10T09:00:00.000+0000"
+    },
+    {
+     "id": "310161",
+     "author": {
+      "accountId": "u-kestrel",
+      "displayName": "Kestrel Okafor",
+      "active": true,
+      "avatarUrls": {
+       "48x48": ""
+      },
+      "emailAddress": ""
+     },
+     "updateAuthor": {
+      "accountId": "u-kestrel",
+      "displayName": "Kestrel Okafor",
+      "active": true,
+      "avatarUrls": {
+       "48x48": ""
+      },
+      "emailAddress": ""
+     },
+     "body": "A note on PAY-1016, the second.",
+     "created": "2026-11-11T09:07:00.000+0000",
+     "updated": "2026-11-11T09:07:00.000+0000"
     }
    ],
-   "total": 1,
+   "total": 2,
    "maxResults": 50,
    "startAt": 0
   },
-  "subtasks": [],
+  "subtasks": [
+   {
+    "id": "31017",
+    "key": "PAY-1017",
+    "self": "https://acme.atlassian.net/rest/api/2/issue/31017",
+    "fields": {
+     "summary": "Write the tests for it",
+     "status": {
+      "id": "10002",
+      "name": "Done",
+      "statusCategory": {
+       "id": 3,
+       "key": "done",
+       "name": "Done"
+      }
+     },
+     "priority": {
+      "id": "2",
+      "name": "High"
+     },
+     "issuetype": {
+      "id": "10003",
+      "name": "Sub-task",
+      "subtask": true,
+      "hierarchyLevel": -1
+     }
+    }
+   },
+   {
+    "id": "31018",
+    "key": "PAY-1018",
+    "self": "https://acme.atlassian.net/rest/api/2/issue/31018",
+    "fields": {
+     "summary": "Roll it out behind a flag",
+     "status": {
+      "id": "10002",
+      "name": "Done",
+      "statusCategory": {
+       "id": 3,
+       "key": "done",
+       "name": "Done"
+      }
+     },
+     "priority": {
+      "id": "4",
+      "name": "Low"
+     },
+     "issuetype": {
+      "id": "10003",
+      "name": "Sub-task",
+      "subtask": true,
+      "hierarchyLevel": -1
+     }
+    }
+   }
+  ],
   "issuelinks": [],
   "epic": null,
-  "sprint": {
-   "id": 34,
-   "name": "Sprint 34",
-   "state": "active",
-   "startDate": "2026-11-03T09:00:00.000Z",
-   "endDate": "2026-11-14T17:00:00.000Z",
-   "originBoardId": 7,
-   "goal": "Refunds that add up"
-  },
+  "sprint": null,
   "customfield_10020": [
    {
-    "id": 34,
-    "name": "Sprint 34",
-    "state": "active",
-    "startDate": "2026-11-03T09:00:00.000Z",
-    "endDate": "2026-11-14T17:00:00.000Z",
+    "id": 30,
+    "name": "Sprint 30",
+    "state": "closed",
     "originBoardId": 7,
-    "goal": "Refunds that add up"
+    "goal": "",
+    "startDate": "2026-09-08T09:00:00.000Z",
+    "endDate": "2026-09-19T17:00:00.000Z",
+    "completeDate": "2026-09-19T16:30:00.000Z"
    }
   ],
   "customfield_10016": null,
   "duedate": null,
   "components": [],
   "fixVersions": [],
-  "parent": {
-   "id": "31014",
-   "key": "PAY-1014",
-   "self": "https://acme.atlassian.net/rest/api/2/issue/31014",
-   "fields": {
-    "summary": "Split the settlement report",
-    "status": {
-     "id": "3",
-     "name": "In Progress",
-     "statusCategory": {
-      "id": 4,
-      "key": "indeterminate",
-      "name": "In Progress"
-     }
-    },
-    "priority": {
-     "id": "1",
-     "name": "Highest"
-    },
-    "issuetype": {
-     "id": "10001",
-     "name": "Story",
-     "subtask": false,
-     "hierarchyLevel": 0
-    }
-   }
-  },
   "description": "",
   "attachment": []
  }

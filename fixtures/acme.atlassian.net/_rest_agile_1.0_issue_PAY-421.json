@@ -42,7 +42,9 @@
    "emailAddress": ""
   },
   "labels": [
-   "refunds"
+   "refunds",
+   "release-2.5",
+   "retries"
   ],
   "updated": "2026-11-10T09:00:00.000+0000",
   "created": "2026-11-03T09:00:00.000+0000",
@@ -109,12 +111,12 @@
   "subtasks": [],
   "issuelinks": [],
   "epic": {
-   "id": 20380,
-   "key": "PAY-380",
-   "name": "Idempotent refunds API",
-   "summary": "Idempotent refunds API",
+   "id": 20400,
+   "key": "PAY-400",
+   "name": "Refunds that add up",
+   "summary": "Refunds that add up",
    "color": {
-    "key": "color_8"
+    "key": "color_4"
    },
    "done": false
   },
@@ -125,7 +127,7 @@
    "startDate": "2026-11-03T09:00:00.000Z",
    "endDate": "2026-11-14T17:00:00.000Z",
    "originBoardId": 7,
-   "goal": "Refunds that add up"
+   "goal": ""
   },
   "customfield_10020": [
    {
@@ -135,7 +137,7 @@
     "startDate": "2026-11-03T09:00:00.000Z",
     "endDate": "2026-11-14T17:00:00.000Z",
     "originBoardId": 7,
-    "goal": "Refunds that add up"
+    "goal": ""
    }
   ],
   "customfield_10016": 2,
@@ -148,10 +150,10 @@
   ],
   "fixVersions": [],
   "parent": {
-   "id": "20380",
-   "key": "PAY-380",
+   "id": "20400",
+   "key": "PAY-400",
    "fields": {
-    "summary": "Idempotent refunds API",
+    "summary": "Refunds that add up",
     "status": {
      "id": "3",
      "name": "In Progress",

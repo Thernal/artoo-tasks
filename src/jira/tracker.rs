@@ -585,9 +585,10 @@ fn news_of(v: &Value, me: &Person, cloud: bool) -> Vec<News> {
                     .unwrap_or_default();
                 let to = item["toString"].as_str().unwrap_or_default();
                 let (told, says, was) = match field {
+                    // As The Design's Inbox says it (216): `Assigned to you by Kestrel Okafor`.
                     "assignee" if item["to"].as_str() == Some(me.id.as_str()) => (
                         Told::Assigned,
-                        format!("{} assigned it to you", who.name),
+                        format!("Assigned to you by {}", who.name),
                         item["fromString"].as_str().map(str::to_owned),
                     ),
                     "status" if mine => (
@@ -1209,7 +1210,7 @@ mod tests {
             said,
             vec![
                 ("PAY-412", Told::Mentioned, "Ember Lind mentioned you"),
-                ("PAY-412", Told::Assigned, "Juniper Hale assigned it to you"),
+                ("PAY-412", Told::Assigned, "Assigned to you by Juniper Hale"),
                 ("PAY-390", Told::Changed, "Kestrel Okafor moved it to Done"),
             ]
         );
@@ -1535,26 +1536,31 @@ mod tests {
             ..Default::default()
         };
         let read = |p: &str| jira::from_fixture(&dir, &site, p, "");
-        let count = |ask: Ask| slice(&read, site.cloud(), "7", &ask).unwrap().total;
+        let count = |board: &str, ask: Ask| slice(&read, site.cloud(), board, &ask).unwrap().total;
+        // Payments as The Design's board draws it, the squad's sprint and its Backlog as its sprint screens do.
         assert_eq!(
             (
-                count(Ask::sprint(34)),
-                count(Ask::sprint(36)),
-                count(Ask::backlog())
+                count("7", Ask::sprint(34)),
+                count("12", Ask::sprint(51)),
+                count("7", Ask::backlog()),
+                count("12", Ask::backlog())
             ),
-            (78, 136, 300)
+            (14, 9, 300, 2123)
         );
-        let mine = count(Ask {
-            mine: true,
-            ..Ask::sprint(34)
-        });
-        assert!(mine > 0 && mine < 78);
+        let mine = count(
+            "7",
+            Ask {
+                mine: true,
+                ..Ask::sprint(34)
+            },
+        );
+        assert!(mine > 0 && mine < 14);
         let whole = Ask {
             max: 1000,
-            ..Ask::sprint(36)
+            ..Ask::sprint(50)
         };
-        let sprint = slice(&read, site.cloud(), "7", &whole).unwrap();
-        assert!(sprint.total >= 136);
+        let sprint = slice(&read, site.cloud(), "12", &whole).unwrap();
+        assert!(sprint.total >= 20);
         assert_eq!(sprint.rows.len(), sprint.total);
         let backlog = Ask {
             max: 50,
@@ -1566,7 +1572,12 @@ mod tests {
         assert!(!info.sprintless && !info.sprints_unread);
         assert_eq!(
             info.sprints.iter().map(|s| s.id).collect::<Vec<_>>(),
-            [34, 35, 36]
+            [34, 35]
+        );
+        let squad = board_info(&read, "12").unwrap();
+        assert_eq!(
+            squad.sprints.iter().map(|s| s.id).collect::<Vec<_>>(),
+            [50, 51, 52]
         );
         assert!(board_info(&read, "8").unwrap().sprintless);
         assert!(board_info(&read, "10").unwrap().sprintless);

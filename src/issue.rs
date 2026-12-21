@@ -880,10 +880,16 @@ impl Page {
     /// The issue's state as the head's first pill (Design round 75): its ring, its name and ▾, opening Move to.
     fn state_pill(&mut self, r: &Row, cx: &mut Context<Self>) -> AnyElement {
         let (open, refused) = self.state_open(r, &Anchor::Issue, cx);
+        // A move that asks first: the pill says where it goes while its card is open (The Design's 169).
+        let asking = (self.pop.as_ref())
+            .filter(|p| p.kind == PopKind::Ask && p.anchor == Anchor::Issue && p.key == r.key)
+            .and_then(|p| p.ask.as_ref())
+            .map(|m| m.to.clone());
+        let state = asking.unwrap_or_else(|| r.state.clone());
         let pill = pill_ctl(format!("st-{}-{}", Anchor::Issue.id(), r.key), open)
             .when(refused, |d| d.border_color(theme::removed()))
-            .child(look::state_mark(&r.state, 14.))
-            .child(look::display_state(&r.state.name).to_string())
+            .child(look::state_mark(&state, 14.))
+            .child(look::display_state(&state.name).to_string())
             .child(
                 icons::icon("chevron-down")
                     .size(px(11.))
@@ -964,8 +970,10 @@ impl Page {
             } else {
                 p.id.clone()
             };
+            // You are `@you`, as The Design's comments write you (its 170).
+            let me = s.me.get(&issue.site).is_some_and(|me| me.id == p.id);
             if !out.iter().any(|(t, _)| *t == tracker) {
-                out.push((tracker, handle(&p.name)));
+                out.push((tracker, if me { "you".into() } else { handle(&p.name) }));
             }
         }
         out
@@ -1227,7 +1235,7 @@ impl Page {
             let mine = desc.edit.text().to_owned();
             let compare = self.issue.compare;
             let ago = if key_at > 0 {
-                format!(", {}", look::short_ago(key_at))
+                format!(", {}", artoo_plugin_sdk::kit::format::ago(key_at))
             } else {
                 String::new()
             };
@@ -1582,10 +1590,19 @@ impl Page {
         let mut list = div().flex().flex_col();
         let site = issue.site.clone();
         let me_of = |p: Option<&Person>| self.store.read(cx).is_me(&site, p);
+        // Jira's sub-task list holds no one's name: who has each is the board's row of it, when read (The Design's
+        // 156: each sub-task's face).
         let rows: Vec<(Row, bool)> = issue
             .subtasks
             .iter()
-            .map(|s| (s.clone(), me_of(s.assignee.as_ref())))
+            .map(|s| {
+                let mut s = s.clone();
+                if s.assignee.is_none() {
+                    s.assignee = (self.store.read(cx).row(&s.key)).and_then(|r| r.assignee.clone());
+                }
+                let me = me_of(s.assignee.as_ref());
+                (s, me)
+            })
             .collect();
         let refused_key = self.refusal.as_ref().map(|(_, k)| k.clone());
         // The sub-task in the way of the issue's own move, marked while its refusal stands (Design 131).
@@ -1967,11 +1984,12 @@ impl Page {
             Some(Read::Done(k)) => k.clone(),
             _ => Vec::new(),
         };
+        // Each type's outward way first, `blocks` before `is blocked by`: Link starts on it (The Design's 158).
         let mut out = Vec::new();
         for (name, inward, outward) in kinds {
-            out.push((name.clone(), inward.clone(), false));
+            out.push((name.clone(), outward.clone(), true));
             if outward != inward {
-                out.push((name, outward, true));
+                out.push((name, inward, false));
             }
         }
         out
@@ -2564,15 +2582,8 @@ impl Page {
                     .text_size(px(12.))
                     .text_color(theme::muted())
                     .child(issue.comments.len().to_string()),
-            )
-            .when(!pending.is_empty(), |d| {
-                d.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(theme::agent())
-                        .child(format!("· {} pending", pending.len())),
-                )
-            });
+            );
+        // A pending note says so on its own card, Waiting for you: the head counts what is posted (The Design's 170).
         let mut list = div().flex().flex_col().gap(px(14.)).px(px(16.)).py(px(12.));
         if issue.comments.is_empty() && pending.is_empty() {
             list = list.child(
@@ -2687,7 +2698,7 @@ impl Page {
                             .child(
                                 div()
                                     .text_color(theme::faint())
-                                    .child(model::ago(&c.created)),
+                                    .child(short_when(&c.created)),
                             )
                             .when(edited, |d| {
                                 d.child(div().text_color(theme::faint()).child("· edited"))
@@ -2760,7 +2771,7 @@ impl Page {
                     .child(
                         div()
                             .text_color(theme::faint())
-                            .child(artoo_plugin_sdk::kit::format::ago(p.at)),
+                            .child(artoo_plugin_sdk::kit::format::short_ago(p.at)),
                     ),
             )
             .child(
@@ -3360,7 +3371,7 @@ impl Page {
         }
     }
 
-    /// Details: the edit screen's other fields, each a control; who reported it; when it was made and changed.
+    /// Details: the edit screen's other fields, each a control; who reported it.
     fn details(&mut self, issue: &Issue, cx: &mut Context<Self>) -> AnyElement {
         let s = self.store.read(cx);
         let screen: Vec<Field> = match s.screens.get(&issue.row.key) {
@@ -3475,41 +3486,8 @@ impl Page {
             );
         }
         dl = dl.children(reporter_row.take());
-        let when = div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .mt(px(4.))
-            .pt(px(12.))
-            .border_t_1()
-            .border_color(theme::island_border())
-            .text_size(px(12.))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(10.))
-                    .child(div().w(px(84.)).text_color(theme::faint()).child("Created"))
-                    .child(
-                        div()
-                            .text_color(theme::faint())
-                            .child(model::day_month(&issue.created)),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(10.))
-                    .child(div().w(px(84.)).text_color(theme::faint()).child("Updated"))
-                    .child(
-                        div()
-                            .text_color(theme::faint())
-                            .child(model::ago(&issue.row.updated)),
-                    ),
-            );
-        side_section("Details")
-            .child(dl)
-            .child(when)
-            .into_any_element()
+        // When it was made and changed are Activity's first and last rows, not Details' (The Design's 156).
+        side_section("Details").child(dl).into_any_element()
     }
 
     /// Development, under Details (Design round 75, A1): the branches whose names hold the issue's key and the merge
@@ -3535,8 +3513,16 @@ impl Page {
                     .collect()
             })
             .unwrap_or_default();
-        // A request's branch is said on its row.
-        branches.retain(|b| !requests.iter().any(|m| m.source == *b));
+        // A request's branch a row of its own over it, when it was last pushed after it (The Design's 156).
+        let mut pushed: Vec<(String, Option<i64>)> = (requests.iter())
+            .map(|m| (m.source.clone(), Some(m.updated)))
+            .collect();
+        for b in branches {
+            if !pushed.iter().any(|(p, _)| *p == b) {
+                pushed.push((b, None));
+            }
+        }
+        let branches = pushed;
         if branches.is_empty() && requests.is_empty() {
             return None;
         }
@@ -3556,7 +3542,7 @@ impl Page {
                 .hover(|s| s.bg(theme::hover()))
         };
         let mut body = div().flex().flex_col().gap(px(2.));
-        for b in branches {
+        for (b, when) in branches {
             let refname = format!("refs/heads/{b}");
             body = body.child(
                 row(SharedString::from(format!("dev-branch-{b}")))
@@ -3569,10 +3555,19 @@ impl Page {
                         div()
                             .min_w_0()
                             .truncate()
+                            .px(px(6.))
+                            .rounded(px(4.))
+                            .bg(theme::hover())
                             .font_family(theme::code_font())
                             .text_color(theme::text())
                             .child(b.clone()),
                     )
+                    .children(when.map(|t| {
+                        div()
+                            .flex_none()
+                            .text_color(theme::faint())
+                            .child(artoo_plugin_sdk::kit::format::short_ago(t))
+                    }))
                     .tip_two(b, "Open the branch")
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         let route = BranchRoute {
@@ -3621,6 +3616,18 @@ impl Page {
                         this.frame.open(RequestRoute { number }.route(), cx);
                     })),
             );
+            // Its description closing the issue: the tracker closes it when the request is merged (The Design's 156).
+            if m.state == MrState::Opened && closes(&m.description, key) {
+                body = body.child(
+                    div()
+                        .h(px(24.))
+                        .flex()
+                        .items_center()
+                        .text_size(px(12.))
+                        .text_color(theme::faint())
+                        .child(format!("!{number} closes it on merge")),
+                );
+            }
         }
         Some(side_section("Development").child(body).into_any_element())
     }
@@ -3648,16 +3655,10 @@ impl Page {
                 }),
             );
             let (who, me, name) = who_words(c.who.as_ref());
-            lines.push((who, me, name, change_words(c, to_me), model::ago(&c.at)));
+            lines.push((who, me, name, change_words(c, to_me), short_when(&c.at)));
         }
         let (who, me, name) = who_words(issue.reporter.as_ref());
-        lines.push((
-            who,
-            me,
-            name,
-            "made it".into(),
-            model::day_month(&issue.created),
-        ));
+        lines.push((who, me, name, "made it".into(), short_when(&issue.created)));
         let mut body = div().flex().flex_col().gap(px(10.));
         for (who, me, name, what, when) in lines {
             body = body.child(
@@ -3667,13 +3668,18 @@ impl Page {
                     .gap(px(8.))
                     .text_size(px(12.))
                     .child(div().pt(px(1.)).child(look::face(&name, me, 16.)))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_color(theme::muted())
-                            .child(format!("{who} {what}")),
-                    )
+                    // Who in the text's colour, what they did after it, as The Design's Activity (156).
+                    .child(div().flex_1().min_w_0().text_color(theme::muted()).child({
+                        let lead = who.len();
+                        gpui::StyledText::new(format!("{who} {what}")).with_highlights([(
+                            0..lead,
+                            gpui::HighlightStyle {
+                                color: Some(theme::text().into()),
+                                font_weight: Some(FontWeight::MEDIUM),
+                                ..Default::default()
+                            },
+                        )])
+                    }))
                     .child(div().flex_none().text_color(theme::faint()).child(when)),
             );
         }
@@ -4135,11 +4141,46 @@ enum Piece {
     Picture(Attachment),
 }
 
-/// The Details rows the design names, in its order: Labels, Due, Components, Story points, Fix version.
+/// A time of the tracker's as The Design's side column says it: `3h`, `2d`, `Nov 3`.
+fn short_when(text: &str) -> String {
+    match model::stamp(text) {
+        Some(at) => artoo_plugin_sdk::kit::format::short_ago(at),
+        None => model::day_month(text),
+    }
+}
+
+/// Whether a request's description closes issue `key` on merge: `Closes PAY-412`, `fixes`, `resolves`, as GitLab's and
+/// GitHub's closing words.
+fn closes(description: &str, key: &str) -> bool {
+    let words: Vec<String> = (description.split(|c: char| c.is_whitespace() || c == ','))
+        .map(|w| {
+            w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-')
+                .to_lowercase()
+        })
+        .filter(|w| !w.is_empty())
+        .collect();
+    let key = key.to_lowercase();
+    words.windows(2).any(|w| {
+        matches!(
+            w[0].as_str(),
+            "close"
+                | "closes"
+                | "closed"
+                | "fix"
+                | "fixes"
+                | "fixed"
+                | "resolve"
+                | "resolves"
+                | "resolved"
+        ) && w[1] == key
+    })
+}
+
+/// The Details rows the design names, in its order: Labels, Component, Due, Story points, Fix version (its 156).
 const DESIGNED: [&str; 5] = [
     "labels",
-    "duedate",
     "components",
+    "duedate",
     "customfield_10016",
     "fixVersions",
 ];

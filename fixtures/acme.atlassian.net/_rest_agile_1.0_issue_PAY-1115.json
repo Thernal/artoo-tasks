@@ -11,12 +11,12 @@
    "hierarchyLevel": -1
   },
   "status": {
-   "id": "3",
-   "name": "In Progress",
+   "id": "10000",
+   "name": "To Do",
    "statusCategory": {
-    "id": 4,
-    "key": "indeterminate",
-    "name": "In Progress"
+    "id": 2,
+    "key": "new",
+    "name": "To Do"
    }
   },
   "priority": {
@@ -75,26 +75,8 @@
   "subtasks": [],
   "issuelinks": [],
   "epic": null,
-  "sprint": {
-   "id": 36,
-   "name": "Reconciliation squad Q4 sprint 3",
-   "state": "active",
-   "startDate": "2026-11-10T09:00:00.000Z",
-   "endDate": "2026-11-21T17:00:00.000Z",
-   "originBoardId": 7,
-   "goal": "Move every nightly reconciliation job onto the replica, retire the old ledger exporter and get the merchant statement totals to match the bank to the cent before the quarter closes"
-  },
-  "customfield_10020": [
-   {
-    "id": 36,
-    "name": "Reconciliation squad Q4 sprint 3",
-    "state": "active",
-    "startDate": "2026-11-10T09:00:00.000Z",
-    "endDate": "2026-11-21T17:00:00.000Z",
-    "originBoardId": 7,
-    "goal": "Move every nightly reconciliation job onto the replica, retire the old ledger exporter and get the merchant statement totals to match the bank to the cent before the quarter closes"
-   }
-  ],
+  "sprint": null,
+  "customfield_10020": null,
   "customfield_10016": null,
   "duedate": null,
   "components": [],
@@ -106,12 +88,12 @@
    "fields": {
     "summary": "Throttle the nightly ledger close",
     "status": {
-     "id": "3",
-     "name": "In Progress",
+     "id": "10000",
+     "name": "To Do",
      "statusCategory": {
-      "id": 4,
-      "key": "indeterminate",
-      "name": "In Progress"
+      "id": 2,
+      "key": "new",
+      "name": "To Do"
      }
     },
     "priority": {

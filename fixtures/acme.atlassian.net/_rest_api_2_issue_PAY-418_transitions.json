@@ -16,6 +16,21 @@
    "fields": {}
   },
   {
+   "id": "31",
+   "name": "Review",
+   "to": {
+    "id": "10001",
+    "name": "In Review",
+    "statusCategory": {
+     "id": 4,
+     "key": "indeterminate",
+     "name": "In Progress"
+    }
+   },
+   "hasScreen": false,
+   "fields": {}
+  },
+  {
    "id": "41",
    "name": "Done",
    "to": {
@@ -39,11 +54,11 @@
      "allowedValues": [
       {
        "id": "1",
-       "name": "Done"
+       "name": "Fixed"
       },
       {
        "id": "2",
-       "name": "Won't do"
+       "name": "Won't fix"
       },
       {
        "id": "3",

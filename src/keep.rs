@@ -43,6 +43,10 @@ pub struct View {
     /// Columns side by side, not the list.
     pub board: bool,
     pub group: Group,
+    /// Display ▾: the list without sub-tasks under their parents.
+    pub hide_subtasks: bool,
+    /// Display ▾: the list without the groups that hold nothing.
+    pub hide_empty: bool,
 }
 
 /// An issue not created yet: what New task had when it was kept.
@@ -148,6 +152,8 @@ impl Kept {
                     let view = View {
                         board: x["board_view"].as_bool() == Some(true),
                         group: Group::read(x["group"].as_str()?),
+                        hide_subtasks: x["hide_subtasks"].as_bool() == Some(true),
+                        hide_empty: x["hide_empty"].as_bool() == Some(true),
                     };
                     Some((board_id(x)?, view))
                 })
@@ -209,6 +215,12 @@ impl Kept {
                 let mut x = board_json(b);
                 x["board_view"] = json!(v.board);
                 x["group"] = json!(v.group.word());
+                if v.hide_subtasks {
+                    x["hide_subtasks"] = json!(true);
+                }
+                if v.hide_empty {
+                    x["hide_empty"] = json!(true);
+                }
                 x
             }).collect::<Vec<_>>(),
             "drafts": self.drafts.iter().map(|d| json!({
@@ -304,6 +316,8 @@ mod tests {
             View {
                 board: true,
                 group: Group::Epic,
+                hide_subtasks: true,
+                ..View::default()
             },
         );
         kept.drafts.push(Draft {
@@ -347,7 +361,9 @@ mod tests {
             back.view(&("acme.atlassian.net".into(), "7".into())),
             View {
                 board: true,
-                group: Group::Epic
+                group: Group::Epic,
+                hide_subtasks: true,
+                ..View::default()
             }
         );
         assert_eq!(back.drafts, kept.drafts);
