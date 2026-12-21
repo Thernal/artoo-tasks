@@ -1496,8 +1496,9 @@ impl Page {
     }
 
     /// Its site not reached, a copy kept on screen: a band across the list under its bar, square, `acme.atlassian.net
-    /// not reached. The board as it was at 14:32.` and Retry (The Design's 124), in the colours of the merge requests'
-    /// band when their host is out of reach (the owner, 2026-12-21).
+    /// not reached`, the hour of the copy shown by a clock (`The board as it was at 14:32` its tooltip: the owner,
+    /// 2026-12-22, the sentence too long to catch the eye) and Retry (The Design's 124), in the colours of the merge
+    /// requests' band when their host is out of reach (the owner, 2026-12-21).
     fn unreached_band(&mut self, shown: &Shown, cx: &mut Context<Self>) -> Option<AnyElement> {
         let Some(artoo_plugin_sdk::kit::fresh::Slot::CantReach(at)) = self.store.read(cx).slot()
         else {
@@ -1527,15 +1528,24 @@ impl Page {
                     div()
                         .flex_none()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(format!("{} not reached.", shown.host)),
+                        .child(format!("{} not reached", shown.host)),
                 )
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(format!("The board as it was at {at}.")),
+                        .id("tasks-unreached-at")
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
+                        .child(
+                            icons::icon("clock")
+                                .size(px(12.))
+                                .text_color(theme::attention_text()),
+                        )
+                        .child(at.to_string())
+                        .tip(format!("The board as it was at {at}")),
                 )
+                .child(div().flex_1())
                 .child(
                     look::button("tasks-unreached-retry", "Retry")
                         .tip("Read again  ⌘R")
@@ -2428,13 +2438,9 @@ impl Page {
                             .items_center()
                             .gap(px(8.))
                             .h(px(20.))
-                            // Its glyph's left edge on the kind's mark under it, the title where it was (the owner,
-                            // 2026-12-21; The Design's 163): the button's inset taken back.
-                            .children(
-                                ring.map(|ring| {
-                                    div().flex_none().ml(px(-3.)).mr(px(3.)).child(ring)
-                                }),
-                            )
+                            // Its glyph over the kind's mark under it, the title over the key: the 20 px button takes
+                            // the mark's 10 (the owner, 2026-12-22: in line with the row under it, The Design's 163).
+                            .children(ring.map(|ring| div().flex_none().mx(px(-5.)).child(ring)))
                             .when(!row_pops.is_empty(), |d| {
                                 d.child(
                                     div()

@@ -840,7 +840,7 @@ impl Page {
         Some(if *anchor == Anchor::Selection {
             anchored_over(card)
         } else if kind == PopKind::Field("labels".into()) {
-            anchored_on(card)
+            in_place(card)
         } else {
             anchored_under(card)
         })
@@ -959,15 +959,16 @@ impl Page {
         };
         let at = pop.at.min(body.rows.len().saturating_sub(1));
         let typing = self.typing == Some(INPUT_POP);
+        let fills = matches!(&pop.kind, PopKind::Field(id) if id == "labels");
         let mut card = div()
             .id("tasks-pop")
             .w(px(match &pop.kind {
                 PopKind::Epic | PopKind::MoveTo => 340.,
                 PopKind::Sprints => 400.,
-                // The labels' field in the value's place, its chips wrapping in it (The Design's 133).
-                PopKind::Field(id) if id == "labels" => 220.,
                 _ => 260.,
             }))
+            // The labels' field in the value's place and its width, its chips wrapping in it (The Design's 133).
+            .when(fills, |d| d.w_full())
             .max_h(px(420.))
             .flex()
             .flex_col()
@@ -2297,10 +2298,8 @@ pub fn anchored_under(card: AnyElement) -> AnyElement {
         .into_any_element()
 }
 
-/// `card` above the element it is drawn in, their right edges together, kept inside the window.
-/// `card` over what opened it, its top left on the control's: a field typed into in its own place.
-/// A popup's margin from the window's edges: 8, and on the right clear of the window's rail of tools too (40), so a
-/// field opened at the issue's right edge stays on its page (the owner, 2026-12-21: The Design's 133).
+/// A popup's margin from the window's edges once it would run past them: 8, and on the right clear of the window's
+/// rail of tools too (40).
 fn clear_of_rail() -> gpui::Edges<gpui::Pixels> {
     gpui::Edges {
         top: px(8.),
@@ -2310,17 +2309,24 @@ fn clear_of_rail() -> gpui::Edges<gpui::Pixels> {
     }
 }
 
-pub fn anchored_on(card: AnyElement) -> AnyElement {
+/// `card` over what opened it, in its width: a field typed into in its own place, its top left on the control's and
+/// its right edge on the control's, so it never runs past the page (the owner, 2026-12-22: The Design's 133). gpui's
+/// own snapping keeps a popup inside the window alone, not inside its page.
+pub fn in_place(card: AnyElement) -> AnyElement {
     div()
         .absolute()
         .left_0()
+        .right_0()
         .top_0()
-        .size_0()
+        .h(px(0.))
         .child(
             gpui::deferred(
-                gpui::anchored()
-                    .offset(gpui::point(px(-6.), px(-6.)))
-                    .snap_to_window_with_margin(clear_of_rail())
+                div()
+                    .absolute()
+                    .top(px(-6.))
+                    .left(px(-6.))
+                    // Over the control's own edge too, lit while it is open.
+                    .right(px(-2.))
                     .child(card),
             )
             .with_priority(2),
@@ -2328,6 +2334,7 @@ pub fn anchored_on(card: AnyElement) -> AnyElement {
         .into_any_element()
 }
 
+/// `card` above the element it is drawn in, their right edges together, kept inside the window.
 pub fn anchored_over(card: AnyElement) -> AnyElement {
     div()
         .absolute()

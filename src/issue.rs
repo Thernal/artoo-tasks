@@ -145,6 +145,16 @@ fn ctl(id: impl Into<SharedString>, on: bool, tip: impl Into<SharedString>) -> g
     bare_ctl(id, on).tip(tip)
 }
 
+/// The empty sub-task row's +, in a sub-task's 20 px glyph place: the words after it start where the keys do.
+fn sub_mark(color: gpui::Rgba) -> Div {
+    div()
+        .flex_none()
+        .w(px(20.))
+        .flex()
+        .justify_center()
+        .child(icons::icon("plus").size(px(13.)).text_color(color))
+}
+
 /// `ctl` before its tooltip.
 fn bare_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<Div> {
     div()
@@ -1675,7 +1685,7 @@ impl Page {
                     .text_color(theme::faint())
                     .cursor_text()
                     .hover(|s| s.bg(theme::hover()))
-                    .child(icons::icon("plus").size(px(13.)).text_color(theme::faint()))
+                    .child(sub_mark(theme::faint()))
                     .child(div().flex_1().child("Add a sub-task"))
                     .tip("Add a sub-task  N")
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.start_sub(cx))),
@@ -1710,16 +1720,16 @@ impl Page {
                 .items_center()
                 .gap(px(10.))
                 .h(px(34.))
-                // Its ring on the column's edge, under the head's rule, its + where the rows' marks are (the owner,
-                // 2026-12-21: in line with the rows above).
+                // Its ring on the column's edge, its + where the rows' glyphs are and the words where their keys start
+                // (the owner, 2026-12-22: in line with the rows above, as The Design's 134): 8 + 1 + 7 = the rows' 16.
                 .mx(px(8.))
-                .pl(px(4.))
+                .pl(px(7.))
                 .pr(px(12.))
                 .rounded(px(6.))
                 .border_1()
                 .border_color(theme::focus())
                 .text_size(px(13.))
-                .child(icons::icon("plus").size(px(13.)).text_color(theme::muted()))
+                .child(sub_mark(theme::muted()))
                 .child(field.flex_1())
                 .tip_two(
                     "↵ creates it, ⇧↵ more fields",
