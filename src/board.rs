@@ -1838,7 +1838,8 @@ impl Page {
                 )
             }
             Empty::NotYours(count) => (
-                "user",
+                // A task ticked, as The Design's 125 draws it: not a person.
+                "square-check",
                 format!("Nothing of yours {here}"),
                 // A board's says where they are (The Design's 125: `6 cards are on this board, …`), a sprint's not (141).
                 count
@@ -2427,7 +2428,13 @@ impl Page {
                             .items_center()
                             .gap(px(8.))
                             .h(px(20.))
-                            .children(ring)
+                            // Its glyph's left edge on the kind's mark under it, the title where it was (the owner,
+                            // 2026-12-21; The Design's 163): the button's inset taken back.
+                            .children(
+                                ring.map(|ring| {
+                                    div().flex_none().ml(px(-3.)).mr(px(3.)).child(ring)
+                                }),
+                            )
                             .when(!row_pops.is_empty(), |d| {
                                 d.child(
                                     div()
@@ -2937,7 +2944,8 @@ impl Page {
         let (lane, last) = match line {
             LaneLine::Whole(_) => {
                 let mut lane = (part.pb(px(6.)).rounded(px(8.)))
-                    .child(self.lane_head(shelf, folded, shown, cx));
+                    .child(self.lane_head(shelf, folded, shown, cx))
+                    .when(!folded, |d| d.child(div().h(px(6.))));
                 // Its cards fold in and out moving; folded and still, they are not drawn.
                 let key = format!("lane-{}", shelf.id);
                 if !folded || self.motion.recent(&key) {
@@ -2954,8 +2962,10 @@ impl Page {
                 (lane, true)
             }
             LaneLine::Head(_) => {
+                // A little air between the story's head and its first cards (the owner, 2026-12-21).
                 let lane = (part.rounded_t(px(8.)))
                     .when(folded, |d| d.pb(px(6.)).rounded_b(px(8.)))
+                    .when(!folded, |d| d.pb(px(6.)))
                     .child(self.lane_head(shelf, folded, shown, cx));
                 (lane, folded)
             }

@@ -89,6 +89,8 @@ pub struct Sheet {
     pub creating: bool,
     /// The kind whose create screen's defaults were filled in, once each.
     pub defaulted: Option<String>,
+    /// The files picked with the clip, attached once it is made (The Design's 127: Attach a file).
+    pub files: Vec<std::path::PathBuf>,
 }
 
 impl Sheet {
@@ -249,6 +251,7 @@ impl Page {
             refused: None,
             creating: false,
             defaulted: None,
+            files: Vec::new(),
         };
         // No one has it until picked, its chip saying Assignee, as The Design's New task (127, 154).
         let _ = (me, cloud);
@@ -829,11 +832,12 @@ impl Page {
         let Some(site) = self.store.read(cx).site_of(&sheet.host) else {
             return;
         };
-        let (epic, sprint, draft, column) = (
+        let (epic, sprint, draft, column, files) = (
             sheet.epic.clone(),
             sheet.value("sprint").and_then(|(_, v, _)| v.as_u64()),
             sheet.draft,
             sheet.column.clone(),
+            sheet.files.clone(),
         );
         let made = cx.background_spawn(async move {
             let made = model::write(&site, &Write::created(fields))?;
@@ -852,6 +856,13 @@ impl Page {
                 && let Err(why) = model::write(&site, &Write::in_sprint(&key, Some(sprint)))
             {
                 after.push(format!("Not put in the sprint: {why}"));
+            }
+            // The files picked with the clip, each its own call as an issue's + Add makes it.
+            for file in &files {
+                if let Err(why) = model::attach(&site, &key, file) {
+                    let name = file.file_name().map(|n| n.to_string_lossy().into_owned());
+                    after.push(format!("{} not attached: {why}", name.unwrap_or_default()));
+                }
             }
             Ok::<_, String>((key, after))
         });
@@ -890,6 +901,33 @@ impl Page {
         })
         .detach();
         cx.notify();
+    }
+
+    /// The clip: files picked, attached to the task once it is made.
+    fn pick_sheet_files(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            this.update(cx, |p, cx| {
+                if let Some(s) = p.sheet.as_mut() {
+                    for path in paths.into_iter().filter(|p| p.is_file()) {
+                        if !s.files.contains(&path) {
+                            s.files.push(path);
+                        }
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// ⌘S: kept on this Mac as a draft, the sheet closed.
@@ -1009,6 +1047,7 @@ impl Page {
             creating: false,
             // A draft keeps what it was left with: no default fills a field emptied on purpose.
             defaulted: (!d.kind.0.is_empty()).then(|| d.kind.0.clone()),
+            files: Vec::new(),
         });
         self.sheet_kinds(cx);
         self.sheet_shown.set(true);
@@ -1069,6 +1108,8 @@ impl Page {
                     })
                     .text_size(px(12.))
                     .text_color(if set { theme::text() } else { theme::body() })
+                    // A pill's faint fill on the dialog (The Design's 127), as the kit's pills have it.
+                    .bg(theme::overlay(3))
                     .cursor_pointer()
                     .hover(|s| s.bg(theme::hover()))
                     .child(lead)
@@ -1121,6 +1162,13 @@ impl Page {
         let summary = sheet.summary.clone();
         let refused = sheet.refused.clone();
         let creating = sheet.creating;
+        let files: Vec<String> = (sheet.files.iter())
+            .map(|f| {
+                f.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .collect();
         let words_of = |id: &str| {
             sheet
                 .value(id)
@@ -1248,6 +1296,7 @@ impl Page {
             s.description
                 .render_input(look, acts, cx)
                 .ml(px(-14.))
+                .mt(px(-12.))
                 .bg(theme::floating())
         });
         // The head: the project and the kind as crumbs, each its menu, then what is being made (Design round 78, C1).
@@ -1393,10 +1442,8 @@ impl Page {
         if has_priority {
             let lead = match &priority {
                 Some(p) => look::priority(p, false).into_any_element(),
-                None => icons::icon("chevrons-up-down")
-                    .size(px(12.))
-                    .text_color(theme::muted())
-                    .into_any_element(),
+                // None yet: the bars at Medium, as The Design's New task draws Priority (127).
+                None => look::priority("Medium", false).into_any_element(),
             };
             chips = chips.child(self.sheet_chip("priority", lead, priority, "Priority", false, cx));
         }
@@ -1534,9 +1581,55 @@ impl Page {
                             .items_center()
                             .gap(px(8.))
                             .h(px(52.))
-                            .px(px(16.))
+                            .px(px(12.))
                             .border_t_1()
                             .border_color(theme::border())
+                            // The clip first, its files after it (The Design's 127 `nt-f`: Attach a file).
+                            .child(
+                                components::icon_button(
+                                    "sheet-attach",
+                                    "paperclip",
+                                    components::Size::Bar,
+                                )
+                                .tip("Attach a file")
+                                .on_click(cx.listener(
+                                    |this, _: &ClickEvent, _, cx| this.pick_sheet_files(cx),
+                                )),
+                            )
+                            .children(files.iter().enumerate().map(|(ix, name)| {
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .h(px(24.))
+                                    .pl(px(8.))
+                                    .pr(px(2.))
+                                    .rounded(px(6.))
+                                    .border_1()
+                                    .border_color(theme::border())
+                                    .bg(theme::overlay(3))
+                                    .text_size(px(12.))
+                                    .text_color(theme::body())
+                                    .child(div().max_w(px(160.)).truncate().child(name.clone()))
+                                    .child(
+                                        components::icon_button(
+                                            SharedString::from(format!("sheet-file-{ix}")),
+                                            "x",
+                                            components::Size::Inner,
+                                        )
+                                        .tip("Not this one")
+                                        .on_click(
+                                            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                                if let Some(s) = this.sheet.as_mut()
+                                                    && ix < s.files.len()
+                                                {
+                                                    s.files.remove(ix);
+                                                }
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    )
+                            }))
                             // Every action of a popover at its right end, one height (the owner, 2026-11-26).
                             .child(div().flex_1())
                             .child(
@@ -1620,9 +1713,13 @@ impl Page {
                     .items_center()
                     .gap(px(10.))
                     .rounded(px(artoo_plugin_sdk::kit::ROW_RADIUS))
+                    // The accent's edge bending with the row's corners, as a comment's (the owner, 2026-12-21).
                     .when(on, |x| {
-                        x.bg(theme::selected())
-                            .child(controls::rail(theme::accent(), 2., 0.))
+                        x.bg(theme::selected()).child(controls::edge(
+                            theme::accent(),
+                            2.,
+                            artoo_plugin_sdk::kit::ROW_RADIUS,
+                        ))
                     })
                     .when(!on, |x| x.hover(|x| x.bg(theme::hover())))
                     .cursor_pointer()
@@ -2072,6 +2169,7 @@ mod tests {
             refused: None,
             creating: false,
             defaulted: None,
+            files: Vec::new(),
         };
         s.toggle("labels", json!("ledger"), "ledger");
         s.toggle("labels", json!("refunds"), "refunds");

@@ -900,7 +900,7 @@ impl Page {
             .gap(px(6.))
             .p(px(12.))
             .rounded(px(8.))
-            .bg(theme::panel())
+            .bg(theme::floating())
             .border_1()
             .border_color(theme::removed())
             .shadow_lg()
@@ -961,9 +961,11 @@ impl Page {
         let typing = self.typing == Some(INPUT_POP);
         let mut card = div()
             .id("tasks-pop")
-            .w(px(match pop.kind {
+            .w(px(match &pop.kind {
                 PopKind::Epic | PopKind::MoveTo => 340.,
                 PopKind::Sprints => 400.,
+                // The labels' field in the value's place, its chips wrapping in it (The Design's 133).
+                PopKind::Field(id) if id == "labels" => 220.,
                 _ => 260.,
             }))
             .max_h(px(420.))
@@ -971,9 +973,10 @@ impl Page {
             .flex_col()
             .py(px(4.))
             .rounded(px(8.))
-            .bg(theme::panel())
+            // What floats, as the kit's menus: a step over the page (The Design's 122, 123, 130).
+            .bg(theme::floating())
             .border_1()
-            .border_color(theme::island_border())
+            .border_color(theme::float_ring())
             .shadow_lg()
             .text_size(px(13.))
             .occlude()
@@ -1255,7 +1258,10 @@ impl Page {
                     .gap(px(8.))
                     .rounded(px(5.))
                     .when_some(tip, |d, tip| d.tip(tip))
-                    .when(ix == at && enabled, |d| d.bg(theme::selected()))
+                    // The row the keys are on, the one already chosen too (The Design's 122: To do, ticked).
+                    .when(ix == at && (enabled || r.checked), |d| {
+                        d.bg(theme::selected())
+                    })
                     .when(enabled, |d| {
                         d.cursor_pointer().hover(|s| s.bg(theme::hover()))
                     })
@@ -2283,7 +2289,7 @@ pub fn anchored_under(card: AnyElement) -> AnyElement {
             gpui::deferred(
                 gpui::anchored()
                     .offset(gpui::point(px(0.), px(6.)))
-                    .snap_to_window_with_margin(px(8.))
+                    .snap_to_window_with_margin(clear_of_rail())
                     .child(card),
             )
             .with_priority(2),
@@ -2293,6 +2299,17 @@ pub fn anchored_under(card: AnyElement) -> AnyElement {
 
 /// `card` above the element it is drawn in, their right edges together, kept inside the window.
 /// `card` over what opened it, its top left on the control's: a field typed into in its own place.
+/// A popup's margin from the window's edges: 8, and on the right clear of the window's rail of tools too (40), so a
+/// field opened at the issue's right edge stays on its page (the owner, 2026-12-21: The Design's 133).
+fn clear_of_rail() -> gpui::Edges<gpui::Pixels> {
+    gpui::Edges {
+        top: px(8.),
+        right: px(48.),
+        bottom: px(8.),
+        left: px(8.),
+    }
+}
+
 pub fn anchored_on(card: AnyElement) -> AnyElement {
     div()
         .absolute()
@@ -2303,7 +2320,7 @@ pub fn anchored_on(card: AnyElement) -> AnyElement {
             gpui::deferred(
                 gpui::anchored()
                     .offset(gpui::point(px(-6.), px(-6.)))
-                    .snap_to_window_with_margin(px(8.))
+                    .snap_to_window_with_margin(clear_of_rail())
                     .child(card),
             )
             .with_priority(2),
@@ -2322,7 +2339,7 @@ pub fn anchored_over(card: AnyElement) -> AnyElement {
                 gpui::anchored()
                     .anchor(gpui::Anchor::BottomRight)
                     .offset(gpui::point(px(0.), px(-6.)))
-                    .snap_to_window_with_margin(px(8.))
+                    .snap_to_window_with_margin(clear_of_rail())
                     .child(card),
             )
             .with_priority(2),

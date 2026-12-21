@@ -1710,7 +1710,11 @@ impl Page {
                 .items_center()
                 .gap(px(10.))
                 .h(px(34.))
-                .px(px(12.))
+                // Its ring on the column's edge, under the head's rule, its + where the rows' marks are (the owner,
+                // 2026-12-21: in line with the rows above).
+                .mx(px(8.))
+                .pl(px(4.))
+                .pr(px(12.))
                 .rounded(px(6.))
                 .border_1()
                 .border_color(theme::focus())
