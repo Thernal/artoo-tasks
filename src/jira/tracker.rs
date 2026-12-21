@@ -925,8 +925,14 @@ fn request(w: &Write, cloud: bool) -> (&'static str, String, Option<Value>) {
     match w {
         Write::Move { key, step, asked } => {
             let mut body = json!({ "transition": { "id": step } });
-            if asked.as_object().is_some_and(|o| !o.is_empty()) {
-                body["fields"] = asked.clone();
+            // A comment written with the move goes as the transition's update, the fields asked as its fields.
+            let mut fields = asked.clone();
+            let comment = fields.as_object_mut().and_then(|o| o.remove("comment"));
+            if let Some(text) = comment.as_ref().and_then(Value::as_str) {
+                body["update"] = json!({ "comment": [{ "add": { "body": text } }] });
+            }
+            if fields.as_object().is_some_and(|o| !o.is_empty()) {
+                body["fields"] = fields;
             }
             ("POST", format!("{}/transitions", issue(key)), Some(body))
         }

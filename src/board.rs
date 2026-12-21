@@ -1319,9 +1319,9 @@ impl Page {
                 _ => {}
             }
             let body = self.empty_body(&empty, &shown, cx);
+            // The empty state says the count itself: no facts line over it (Design 125, 141).
             return (self.page_frame())
                 .relative()
-                .children(facts)
                 .children(banner)
                 .child(body)
                 .child(self.fresh.hairline(cx))
@@ -1399,8 +1399,9 @@ impl Page {
         self.frame.list_page(list, preview, cx)
     }
 
-    /// Its site not reached, a copy kept on screen: a band over the list, `acme.atlassian.net not reached. The board as
-    /// it was at 14:32.` and Retry (The Design's 124), not a word in the bar's middle (the owner, 2026-11-26).
+    /// Its site not reached, a copy kept on screen: a band across the list under its bar, square, `acme.atlassian.net
+    /// not reached. The board as it was at 14:32.` and Retry (The Design's 124), in the colours of the merge requests'
+    /// band when their host is out of reach (the owner, 2026-12-21).
     fn unreached_band(&mut self, shown: &Shown, cx: &mut Context<Self>) -> Option<AnyElement> {
         let Some(artoo_plugin_sdk::kit::fresh::Slot::CantReach(at)) = self.store.read(cx).slot()
         else {
@@ -1412,22 +1413,19 @@ impl Page {
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .h(px(32.))
-                .px(px(12.))
-                // The island's top corners are its own: a clip is square (the owner, 2026-11-26).
-                .when(!artoo_plugin_sdk::kit::flat(), |s| {
-                    s.rounded_t(px(artoo_plugin_sdk::kit::ISLAND_RADIUS - 1.))
-                })
+                .h(px(40.))
+                .pl(px(12.))
+                .pr(px(8.))
                 .border_b_1()
-                .border_color(theme::border())
-                .bg(theme::warning_bg())
-                .text_size(px(12.))
-                .text_color(theme::warning())
+                .border_color(theme::tint(theme::T::Warning, 22))
+                .bg(theme::tint(theme::T::Warning, 8))
+                .text_size(px(12.5))
+                .text_color(theme::attention_text())
                 .child(
                     icons::icon("cloud-off")
                         .flex_none()
                         .size(px(14.))
-                        .text_color(theme::warning()),
+                        .text_color(theme::attention_text()),
                 )
                 .child(
                     div()
@@ -1440,11 +1438,10 @@ impl Page {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_color(theme::body())
                         .child(format!("The board as it was at {at}.")),
                 )
                 .child(
-                    look::small_button("tasks-unreached-retry", "Retry")
+                    look::button("tasks-unreached-retry", "Retry")
                         .tip("Read again  ⌘R")
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.read_again(cx))),
                 )
@@ -1637,11 +1634,22 @@ impl Page {
             return skeleton_in_page("tasks-rows", 8).into_any_element();
         }
         let unit = item_word(&shown.host);
-        let here = match shown.slice.as_ref().map(|sl| &sl.id) {
-            Some(SliceId::Sprint(_)) => "in this sprint",
-            Some(SliceId::Backlog) => "in the Backlog",
-            Some(SliceId::All) => "in the active sprints",
-            _ => "on this board",
+        // Where, by its name as Design's empty states say it (141, 125): `in Sprint 3`, `on Design QA`.
+        let sprint_name = (shown.slice.as_ref())
+            .and_then(|sl| sl.sprint.as_ref())
+            .map(|s| s.name.clone());
+        let board_name = shown
+            .board_name
+            .trim_end_matches(" Board")
+            .trim_end_matches(" board")
+            .to_owned();
+        let here = match (shown.slice.as_ref().map(|sl| &sl.id), sprint_name) {
+            (Some(SliceId::Sprint(_)), Some(name)) => format!("in {name}"),
+            (Some(SliceId::Sprint(_)), None) => "in this sprint".to_owned(),
+            (Some(SliceId::Backlog), _) => "in the Backlog".to_owned(),
+            (Some(SliceId::All), _) => "in the active sprints".to_owned(),
+            _ if board_name.is_empty() => "on this board".to_owned(),
+            _ => format!("on {board_name}"),
         };
         // Each Linear's empty state: a glyph, what is the case, why when it changes what you do, and the way on as an
         // outlined button (Design round 80, C1).
@@ -1671,21 +1679,41 @@ impl Page {
                     ),
                 )
             }
-            Empty::Unplanned(name) => (
-                "flag",
-                format!("Nothing planned in {name} yet"),
-                (sprint.and_then(|s| s.start.as_deref()))
-                    .map(|d| format!("It starts {}.", crate::model::day_words(d)))
-                    .unwrap_or_default(),
-                Some(
-                    action("tasks-plan", "Plan from Backlog".into())
-                        .tip("The Backlog, to move issues in from")
-                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.show_slice(SliceId::Backlog, cx)
-                        }))
-                        .into_any_element(),
-                ),
-            ),
+            // Planned in the tracker, as Design's empty state says (141): its board opened there.
+            Empty::Unplanned(name) => {
+                let tracker = crate::trackers::tracker_of(&shown.host);
+                let s = self.store.read(cx);
+                let url = (s.board.clone())
+                    .and_then(|(host, id)| Some(crate::model::board_url(&s.site_of(&host)?, &id)));
+                let why = match sprint.and_then(|s| s.start.as_deref()) {
+                    Some(d) => format!(
+                        "It starts {}; issues are planned into it in {tracker}.",
+                        crate::model::day_words(d)
+                    ),
+                    None => format!("Issues are planned into it in {tracker}."),
+                };
+                (
+                    "flag",
+                    format!("Nothing planned in {name}"),
+                    why,
+                    url.map(|url| {
+                        controls::outline_button("")
+                            .id("tasks-plan")
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(
+                                icons::icon("external")
+                                    .size(px(12.))
+                                    .text_color(theme::muted()),
+                            )
+                            .child(format!("Plan in {tracker}"))
+                            .tip(format!("The board in {tracker}"))
+                            .on_click(move |_: &ClickEvent, _, cx: &mut App| cx.open_url(&url))
+                            .into_any_element()
+                    }),
+                )
+            }
             Empty::Nothing => ("archive", format!("No {unit}s {here}"), String::new(), None),
             Empty::Hidden { words, people } => {
                 let names = self.people_names(people, shown);
@@ -1726,11 +1754,7 @@ impl Page {
                     action(
                         "tasks-all",
                         match count {
-                            Some(n) => format!(
-                                "Show all {} {unit}{}",
-                                slices::grouped(*n),
-                                if *n == 1 { "" } else { "s" }
-                            ),
+                            Some(n) => format!("Show all {}", slices::grouped(*n)),
                             None => "Show all".into(),
                         },
                     )
@@ -1865,9 +1889,11 @@ impl Page {
             .flex()
             .items_center()
             .gap(px(8.))
-            .h(px(32.))
+            // A board's group head on its own colour, 35 high over its rule (Design round 78, A1; the theme's
+            // `--background-06`).
+            .h(px(36.))
             .px(px(14.))
-            .bg(theme::base())
+            .bg(theme::dialog())
             .border_b_1()
             .border_color(theme::border())
             .text_size(px(12.))
@@ -2121,9 +2147,24 @@ impl Page {
         }
         let who = self.who_control(r, me, anchor.clone(), who_open, cx);
         // Its state only where its group does not say it (Design round 78, A1), its glyph before the title; it, the
-        // row's menu and S change it.
-        let ring =
-            (shown.group != Group::State).then(|| self.state_ring_control(r, anchor.clone(), cx));
+        // row's menu and S change it. The Backlog is ranked, not grouped: each row says its state (Design round 80,
+        // A5; the owner, 2026-12-21).
+        let ring = (shown.group != Group::State || shown.ranked.is_some())
+            .then(|| self.state_ring_control(r, anchor.clone(), cx));
+        // Grouped by state, no glyph to hang it on: ⌥S's Move to, what it asks and a refusal open under the title's
+        // start (Design round 78, A4).
+        let row_pops: Vec<AnyElement> = match ring {
+            Some(_) => Vec::new(),
+            None => {
+                let mut pops: Vec<AnyElement> = self
+                    .pop_here(&anchor, PopKind::Move, cx)
+                    .into_iter()
+                    .collect();
+                pops.extend(self.pop_here(&anchor, PopKind::Ask, cx));
+                pops.extend(self.refusal_here(&anchor, &r.key, cx));
+                pops
+            }
+        };
         let (more_key, menu_key) = (key.clone(), key.clone());
         let more = div()
             .id(SharedString::from(format!("row-more-{}", r.key)))
@@ -2236,6 +2277,18 @@ impl Page {
                             .gap(px(8.))
                             .h(px(20.))
                             .children(ring)
+                            .when(!row_pops.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .relative()
+                                        .flex_none()
+                                        .w(px(0.))
+                                        // The row's gap taken back: the title stays where it was.
+                                        .mr(px(-8.))
+                                        .h(px(20.))
+                                        .children(row_pops),
+                                )
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -2558,9 +2611,6 @@ impl Page {
             let ids = std::iter::once(String::new())
                 .chain(shelf.rows.iter().map(|r| row_line(&r.key)))
                 .collect();
-            // The Backlog column stands apart on the panel's colour, the others on the window's (the owner,
-            // 2026-11-26: the backlog's colours as the design's).
-            let backlog = name.eq_ignore_ascii_case("backlog");
             let lines = self.column_lines.entry(name.clone()).or_default();
             let state = lines.show(&shown.listed(), ids);
             let of = shown.clone();
@@ -2590,14 +2640,11 @@ impl Page {
                     .p(px(6.))
                     .pb(px(0.))
                     .rounded(px(8.))
-                    .bg(if backlog {
-                        theme::panel()
-                    } else {
-                        theme::base()
-                    })
-                    .when(backlog, |d| {
-                        d.border_1().border_color(theme::island_border())
-                    })
+                    // Each column a box a shade over the page in its hairline, the Backlog's as the rest (Design
+                    // round 80, C3: the board in columns as it was redrawn last).
+                    .bg(theme::card())
+                    .border_1()
+                    .border_color(theme::border())
                     // Tasks' own page holds the boards' cards together: none is dropped into its kinds.
                     .when(!own, |d| {
                         d.drag_over::<Dragged>(|d, _, _, _| d.bg(theme::hover()))
@@ -2734,12 +2781,7 @@ impl Page {
         };
         let column =
             |ix: usize| (shelf.rows.iter()).filter(move |r| shown.info.column_of(&r.state) == ix);
-        let part = div()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .px(px(6.))
-            .bg(theme::base());
+        let part = div().flex_none().flex().flex_col().px(px(6.));
         let folded = self.folded(&shelf.id);
         let cell = || div().flex_1().min_w(px(180.)).flex().flex_col().gap(px(6.));
         let (lane, last) = match line {
@@ -2845,10 +2887,12 @@ impl Page {
                     .child(look::kind_mark(&row.kind, row.subtask))
                     .child(self.issue_link("lane", &row.key, look::key(&row.key), cx))
                     .child(title(row.summary.clone()))
-                    .child(look::count_chip(format!("{done} of {all}")))
-                    .child(div().flex_1())
+                    // As The Design's lane (153): the story's state glyph, how far its sub-tasks are, a bar and
+                    // `1 of 3`, its person; nothing at the far end.
+                    .child(self.state_ring_control(row, Anchor::Row(row.key.clone()), cx))
+                    .child(lane_bar(*done, *all))
+                    .child(faint(format!("{done} of {all}")))
                     .children(row.assignee.as_ref().map(|p| look::face(&p.name, me, 16.)))
-                    .child(self.state_control(row, Anchor::Row(row.key.clone()), true, cx))
                     .tip(format!("{} {}", row.key, row.summary))
                     .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
                         this.pick_row(&key, cx);
@@ -2992,8 +3036,8 @@ impl Page {
             .pt(px(10.))
             .pb(px(8.))
             .rounded(px(6.))
-            // On the editor's colour, lighter than the column under it, as the design's cards.
-            .bg(theme::editor())
+            // A shade over its column, as the design's cards (`--background-04`).
+            .bg(theme::floating())
             .border_1()
             .border_color(if picked {
                 theme::accent()
@@ -3428,7 +3472,34 @@ impl Page {
                     cx.listener(move |this, _: &ClickEvent, _, cx| this.open_issue(&open_key, cx)),
                 ),
             );
+        // Its head a row of its own over a rule, as the list's bar beside it (Design 167): the kind, the key, ⋯, Open.
+        let head = div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .h(px(44.))
+            .px(px(20.))
+            .border_b_1()
+            .border_color(theme::border())
+            .text_size(px(12.))
+            .text_color(theme::muted())
+            .child(look::kind_mark(&r.kind, r.subtask))
+            .child(
+                self.issue_link(
+                    "pv",
+                    &r.key,
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme::text())
+                        .child(r.key.clone()),
+                    cx,
+                ),
+            )
+            .child(div().flex_1())
+            .child(acts);
         frame()
+            .child(head)
             .child(
                 div()
                     .id("tasks-pv")
@@ -3437,27 +3508,9 @@ impl Page {
                     .min_w_0()
                     .overflow_y_scroll()
                     .px(px(20.))
-                    .py(px(18.))
+                    .py(px(14.))
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .text_size(px(12.))
-                            .text_color(theme::muted())
-                            .child(look::kind_mark(&r.kind, r.subtask))
-                            .child(self.issue_link(
-                                "pv",
-                                &r.key,
-                                div().text_color(theme::accent()).child(r.key.clone()),
-                                cx,
-                            ))
-                            .child(div().flex_1())
-                            .child(acts),
-                    )
-                    .child(
-                        div()
-                            .mt(px(10.))
                             .text_size(px(18.))
                             .line_height(px(24.))
                             .font_weight(FontWeight::SEMIBOLD)
@@ -3703,6 +3756,23 @@ pub fn skeleton_in_page(id: &'static str, rows: usize) -> Div {
         .px(px(16.))
         .py(px(16.))
         .child(controls::skeleton(id, rows))
+}
+
+/// A story lane's progress (The Design's 153): a 40 px bar, the accent to `done` of `all`.
+fn lane_bar(done: usize, all: usize) -> Div {
+    let part = if all == 0 {
+        0.
+    } else {
+        done as f32 / all as f32
+    };
+    div()
+        .flex_none()
+        .w(px(40.))
+        .h(px(4.))
+        .rounded_full()
+        .bg(theme::hover())
+        .overflow_hidden()
+        .child(div().h_full().w(px(40. * part)).bg(theme::accent()))
 }
 
 #[cfg(test)]

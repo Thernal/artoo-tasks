@@ -15,7 +15,7 @@ use artoo_plugin_sdk::gpui::{
 };
 use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::toast::Tone;
-use artoo_plugin_sdk::kit::{icons, input, px, theme};
+use artoo_plugin_sdk::kit::{controls, icons, input, px, theme};
 use artoo_plugin_sdk::serde_json::{Value, json};
 use artoo_plugin_sdk::shell::{Toast, Typed};
 
@@ -33,8 +33,10 @@ pub enum Lead {
     /// A check and the person's face, or nobody's ring: People beside Mine · All, as the design draws them.
     CheckFace(bool, Option<(String, bool)>),
     Icon(&'static str),
-    /// A chevron: what unfolds, turned when open.
-    Turn(bool),
+    /// A ring: no value, as `No epic` (Design round 79, B3).
+    Ring,
+    /// A label's dot, in the hue of its name.
+    Hue(String),
 }
 
 /// A row's check, ticked or not: the kit's checkbox.
@@ -64,6 +66,8 @@ pub enum Act {
     Past,
     /// The issues moved to a sprint or the Backlog; its top when it says so.
     MoveTo(SliceId, bool),
+    /// A page of the tracker opened: `Open the epic in Jira`.
+    Url(String),
     Nothing,
 }
 
@@ -73,8 +77,12 @@ pub struct PopRow {
     pub text: String,
     /// Faint after the text: `· now Kestrel`.
     pub sub: Option<String>,
-    /// At its end: a key (`1`, `I`) or a count (`2 open`).
+    /// At its end: a count (`2 open`, `1/5`).
     pub hint: Option<String>,
+    /// A glyph before the hint: the issues' check before a slice's count, `☑ 214` (Design round 80, A1).
+    pub hint_glyph: Option<&'static str>,
+    /// A chevron after the hint: what opens further, `41 ›`.
+    pub more: Option<bool>,
     pub key: Option<char>,
     pub checked: bool,
     /// A rule before it.
@@ -99,6 +107,8 @@ impl PopRow {
             text: text.into(),
             sub: None,
             hint: None,
+            hint_glyph: None,
+            more: None,
             key: None,
             checked: false,
             rule: false,
@@ -130,14 +140,14 @@ fn open_of(rows: &[Row], who: Option<&Person>) -> usize {
         .count()
 }
 
-/// A menu of one value numbered as Move to is: its first nine values picked by 1–9 while nothing is typed in it.
+/// A menu of one value numbered as Move to is: its first nine values picked by 1–9 while nothing is typed in it, the
+/// numbers unsaid (no keys in sight, the owner, 2026-11-26).
 fn numbered(rows: &mut [PopRow]) {
     let one = |r: &PopRow| {
         matches!(r.act, Act::Set(..) | Act::Epic(_) | Act::Sheet(..)) && r.key.is_none()
     };
     for (n, r) in (1..=9).zip(rows.iter_mut().filter(|r| one(r))) {
         r.key = char::from_digit(n, 10);
-        r.hint.get_or_insert_with(|| n.to_string());
     }
 }
 
@@ -501,13 +511,13 @@ impl Page {
                             continue;
                         };
                         n += 1;
+                        // The state alone, as Design's menu: its key unsaid, the move's own name in its tooltip.
                         let mut r = PopRow::new(Lead::State(state), name, Act::Move(m.clone()));
                         if n <= 9 {
-                            r.hint = Some(n.to_string());
                             r.key = char::from_digit(n, 10);
                         }
                         if m.name != m.to.name && !m.name.is_empty() {
-                            r.sub = Some(format!("· {}", m.name));
+                            r.tip = Some(m.name.clone());
                         }
                         rows.push(r);
                     }
@@ -517,8 +527,7 @@ impl Page {
                             .is_some_and(|site| site.caps().workflow)
                     {
                         let mut wf =
-                            PopRow::new(Lead::Icon("branch"), "View workflow…", Act::Workflow);
-                        wf.hint = Some("W".into());
+                            PopRow::new(Lead::Icon("workflow"), "View workflow…", Act::Workflow);
                         wf.key = Some('w');
                         wf.rule = true;
                         rows.push(wf);
@@ -527,8 +536,9 @@ impl Page {
                 if let Some(Read::Failed(why)) = s.moves.get(&pop.key) {
                     rows.push(PopRow::new(Lead::Icon("alert"), why.clone(), Act::Nothing));
                 }
+                // No title over it: the filter heads it (Design round 79, A1).
                 Body {
-                    title: format!("Move {} to", pop.key),
+                    title: String::new(),
                     filter: Some("Change state…".into()),
                     rows,
                     foot: None,
@@ -548,7 +558,6 @@ impl Page {
                         "Assign to me",
                         Act::Assign(Some(me.clone())),
                     );
-                    r.hint = Some("I".into());
                     r.key = Some('i');
                     rows.push(r);
                 }
@@ -603,35 +612,44 @@ impl Page {
                             })
                             .collect();
                         let done = all.iter().filter(|r| r.state.done()).count();
+                        // Its colour's dot, its name and `1/5` done (Design round 79, B3).
                         let mut r = PopRow::new(
                             Lead::Epic(e.clone()),
-                            e.key.clone(),
+                            e.name.clone(),
                             Act::Epic(Some(e.key.clone())),
                         );
-                        r.hint = Some(format!("{done} of {} done", all.len()));
+                        r.hint = Some(format!("{done}/{}", all.len()));
                         r.checked = now.as_deref() == Some(&e.key);
                         r
                     })
                     .collect();
-                let mut none = PopRow::new(Lead::None, "No epic", Act::Epic(None));
-                none.rule = !rows.is_empty();
+                let mut none = PopRow::new(Lead::Ring, "No epic", Act::Epic(None));
                 none.checked = now.is_none();
                 rows.push(none);
                 if f.is_empty() {
                     numbered(&mut rows);
                 }
-                let site = s.site_of(&host);
-                let foot = now.as_ref().map(|k| format!("Open {k} in Jira ↗"));
-                // At the foot's right end, as the design has it (the owner, 2026-11-26), not a row of its own.
-                let link = (foot.zip(now.zip(site)))
-                    .map(|(words, (k, site))| (words, format!("{}/browse/{k}", site.url)));
+                // The epic's own page, a row after a rule (Design round 79, B3).
+                if let Some((k, site)) = now.zip(s.site_of(&host)) {
+                    let mut open = PopRow::new(
+                        Lead::Icon("external"),
+                        format!(
+                            "Open the epic in {}",
+                            crate::trackers::tracker_of(&site.url)
+                        ),
+                        Act::Url(format!("{}/browse/{k}", site.url)),
+                    );
+                    open.rule = true;
+                    rows.push(open);
+                }
+                let _ = board;
                 Body {
-                    title: format!("Epic of {}", pop.key),
-                    filter: Some(format!("Filter epics in {board}")),
+                    title: String::new(),
+                    filter: Some("Change epic…".into()),
                     rows,
                     foot: None,
                     reading: false,
-                    link,
+                    link: None,
                 }
             }
             PopKind::Sprints => sprint_rows(s, pop),
@@ -743,10 +761,15 @@ impl Page {
                     Some(f) if f.values.is_empty() && !f.many() => {
                         Some(format!("Type {}", f.name.to_lowercase()))
                     }
+                    Some(f) if f.id == "labels" => Some("Add a label".into()),
                     _ => Some(format!("Filter {}", name.to_lowercase())),
                 };
                 Body {
-                    title: format!("{name} of {}", pop.key),
+                    title: if id == "labels" {
+                        String::new()
+                    } else {
+                        format!("{name} of {}", pop.key)
+                    },
                     filter,
                     rows,
                     foot: None,
@@ -805,6 +828,27 @@ impl Page {
         })
     }
 
+    /// The tracker's refusal of a move of issue `key` and the issue in its way, when the page shows it in a band:
+    /// what it was refused, the tracker's reason and the key the reason names.
+    pub fn refused_here(
+        &self,
+        key: &str,
+        cx: &Context<Self>,
+    ) -> Option<(String, String, Option<String>)> {
+        if self
+            .refusal
+            .as_ref()
+            .is_none_or(|(a, k)| *a != Anchor::Issue || k != key)
+        {
+            return None;
+        }
+        let why = (self.store.read(cx).refused)
+            .get(&(key.to_owned(), "state".into()))
+            .cloned()?;
+        let other = in_the_way(&why, key);
+        Some((self.refused_to.clone().unwrap_or_default(), why, other))
+    }
+
     /// The tracker's refusal of a move, under the chip: its reason, the issue in the way opened from it.
     pub fn refusal_here(
         &mut self,
@@ -812,10 +856,12 @@ impl Page {
         key: &str,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if self
-            .refusal
-            .as_ref()
-            .is_none_or(|(a, k)| a != anchor || k != key)
+        // The issue page says it in a band of its own under its head (Design 131).
+        if *anchor == Anchor::Issue
+            || self
+                .refusal
+                .as_ref()
+                .is_none_or(|(a, k)| a != anchor || k != key)
         {
             return None;
         }
@@ -827,17 +873,7 @@ impl Page {
             .cloned()?;
         let to = self.refused_to.clone().unwrap_or_default();
         // An issue key in the reason opens.
-        let other = why
-            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
-            .find(|w| {
-                w.split_once('-').is_some_and(|(p, n)| {
-                    !p.is_empty()
-                        && p.chars().all(|c| c.is_ascii_uppercase())
-                        && n.chars().all(|c| c.is_ascii_digit())
-                        && !n.is_empty()
-                })
-            });
-        let other = other.filter(|o| *o != key).map(str::to_owned);
+        let other = in_the_way(&why, key);
         let card = div()
             .id("tasks-refused")
             .w(px(280.))
@@ -921,19 +957,19 @@ impl Page {
                         .child(body.title.clone()),
                 )
             });
-        // The sprint picker's filter takes letters once `/` or a click asks for it.
-        let find_key = (pop.kind == PopKind::Sprints && !pop.find).then(|| {
-            div()
-                .flex_none()
-                .px(px(5.))
-                .rounded(px(3.))
-                .bg(theme::hover())
-                .text_size(px(11.))
-                .text_color(theme::faint())
-                .child("/")
-        });
+        // The filter heads the menu, a row of its own over a rule, as Design's menus (Design round 79, A1); the sprint
+        // picker's takes letters once `/` or a click asks for it, its key unsaid.
         if let Some(placeholder) = &body.filter {
             let shown = pop.filter.clone();
+            // The labels the issue wears, chips before what is typed, each × taking it off (Design 133).
+            let chips: Vec<String> = match &pop.kind {
+                PopKind::Field(id) if id == "labels" => (self.store.read(cx).row(&pop.key))
+                    .map(|r| r.labels.clone())
+                    .unwrap_or_default(),
+                _ => Vec::new(),
+            };
+            let labels =
+                !chips.is_empty() || matches!(&pop.kind, PopKind::Field(id) if id == "labels");
             let field = input::field(&shown, typing, placeholder, &input::Look::default(), || {
                 input::text_body(
                     &shown,
@@ -947,28 +983,47 @@ impl Page {
             card = card.child(artoo_plugin_sdk::shell::input_box(
                 div()
                     .id("tasks-pop-filter")
-                    .mx(px(8.))
-                    .my(px(4.))
-                    .h(px(26.))
-                    .px(px(8.))
+                    .mt(px(-4.))
+                    .mb(px(4.))
+                    .h(px(36.))
+                    .px(px(12.))
                     .flex()
+                    .flex_none()
                     .items_center()
-                    .gap(px(6.))
-                    .rounded(px(6.))
-                    .bg(theme::base())
-                    .border_1()
-                    .border_color(if typing {
-                        theme::focus()
-                    } else {
-                        theme::island_border()
+                    .gap(px(8.))
+                    .border_b_1()
+                    .border_color(theme::border())
+                    .when(labels, |d| {
+                        d.h_auto().min_h(px(36.)).py(px(6.)).flex_wrap().gap(px(4.))
                     })
-                    .child(
-                        icons::icon("search")
-                            .size(px(12.))
-                            .text_color(theme::faint()),
-                    )
-                    .child(field.text_size(px(12.)))
-                    .children(find_key)
+                    .when(!labels, |d| {
+                        d.child(
+                            icons::icon("search")
+                                .size(px(14.))
+                                .text_color(theme::faint()),
+                        )
+                    })
+                    .children(chips.into_iter().map(|l| {
+                        let off = l.clone();
+                        artoo_plugin_sdk::kit::components::tag(l.clone())
+                            .gap(px(4.))
+                            .child(
+                                div()
+                                    .id(SharedString::from(format!("tasks-label-off-{l}")))
+                                    .cursor_pointer()
+                                    .child(
+                                        icons::icon("x").size(px(10.)).text_color(theme::faint()),
+                                    )
+                                    .tip(format!("Take {l} off"))
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                        this.pop_pick(
+                                            Act::Many("labels".into(), json!(off.clone()), false),
+                                            cx,
+                                        )
+                                    })),
+                            )
+                    }))
+                    .child(field.text_size(px(13.)).when(labels, |d| d.min_w(px(40.))))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         if let Some(p) = this.pop.as_mut() {
                             p.find = true;
@@ -1033,7 +1088,38 @@ impl Page {
                     .child(icons::icon("user").size(px(10.)).text_color(theme::muted()))
                     .into_any_element(),
                 Lead::Kind(k) => look::kind_mark(k, false).into_any_element(),
-                Lead::Epic(_) => look::kind_mark("Epic", false).into_any_element(),
+                Lead::Epic(e) => div()
+                    .flex_none()
+                    .w(px(14.))
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .size(px(8.))
+                            .rounded_full()
+                            .bg(look::epic_color(&self.store.read(cx).epic(e))),
+                    )
+                    .into_any_element(),
+                Lead::Hue(name) => div()
+                    .flex_none()
+                    .w(px(14.))
+                    .flex()
+                    .justify_center()
+                    .child(artoo_plugin_sdk::kit::components::dot(name))
+                    .into_any_element(),
+                Lead::Ring => div()
+                    .flex_none()
+                    .w(px(14.))
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .size(px(8.))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(theme::muted()),
+                    )
+                    .into_any_element(),
                 Lead::CheckFace(on, face) => div()
                     .flex()
                     .items_center()
@@ -1065,20 +1151,8 @@ impl Page {
                     .size(px(14.))
                     .text_color(theme::muted())
                     .into_any_element(),
-                Lead::Turn(open) => {
-                    look::chevron(SharedString::from(format!("pop-turn-{ix}")), *open, 12.)
-                        .into_any_element()
-                }
             };
             let text: AnyElement = match &r.lead {
-                Lead::Epic(e) => div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .min_w_0()
-                    .child(self.issue_link("pop", &e.key, look::key(&e.key), cx))
-                    .child(look::epic_lozenge(&self.store.read(cx).epic(e)))
-                    .into_any_element(),
                 _ if !r.facts.is_empty() || r.yours.is_some() => div()
                     .min_w_0()
                     .flex()
@@ -1172,22 +1246,28 @@ impl Page {
                     .children(r.hint.clone().map(|h| {
                         div()
                             .flex_none()
-                            .text_size(px(11.))
-                            .text_color(theme::faint())
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .text_size(px(12.))
+                            .text_color(theme::muted())
+                            .children(
+                                r.hint_glyph.map(|g| {
+                                    icons::icon(g).size(px(12.)).text_color(theme::muted())
+                                }),
+                            )
                             .child(h)
                     }))
-                    // A numbered row whose hint is a count (`2 of 3 done`): its number after it.
-                    .children(
-                        (r.key.filter(char::is_ascii_digit).map(String::from))
-                            .filter(|n| r.hint.as_ref() != Some(n))
-                            .map(|n| {
-                                div()
-                                    .flex_none()
-                                    .text_size(px(11.))
-                                    .text_color(theme::faint())
-                                    .child(n)
-                            }),
-                    )
+                    .children(r.more.map(|open| {
+                        icons::icon(if open {
+                            "chevron-down"
+                        } else {
+                            "chevron-right"
+                        })
+                        .flex_none()
+                        .size(px(12.))
+                        .text_color(theme::muted())
+                    }))
                     .when(marks, |d| {
                         d.child(div().flex_none().w(px(13.)).when(r.checked, |d| {
                             d.child(icons::icon("check").size(px(13.)).text_color(theme::text()))
@@ -1241,17 +1321,30 @@ impl Page {
         let Some(m) = pop.ask.clone() else {
             return div().into_any_element();
         };
-        let s = self.store.read(cx);
-        let from = s.row(&pop.key).map(|r| r.state.clone()).unwrap_or_default();
+        let (comment, edit) = (pop.filter.clone(), pop.edit.clone());
+        // Design's card (169): the state it goes to and what it asks for over a rule; a row a field, its value a
+        // select; a comment to go with it; Cancel, then Move to <state>.
+        let asks: Vec<String> = m.asks.iter().map(|f| f.name.to_lowercase()).collect();
+        let asks = match asks.as_slice() {
+            [one] => format!("a {one}"),
+            [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+            [] => "nothing".into(),
+        };
+        let to = look::display_state(&m.to.name);
+        let label = |words: String| {
+            div()
+                .w(px(70.))
+                .flex_none()
+                .text_color(theme::muted())
+                .child(words)
+        };
         let mut card = div()
             .id("tasks-ask")
-            .w(px(280.))
+            .w(px(284.))
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .p(px(12.))
             .rounded(px(8.))
-            .bg(theme::panel())
+            .bg(theme::floating())
             .border_1()
             .border_color(theme::island_border())
             .shadow_lg()
@@ -1262,62 +1355,111 @@ impl Page {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .child(look::state_chip("ask-from", &from, false, false, true))
-                    .child("→")
+                    .gap(px(6.))
+                    .h(px(36.))
+                    .px(px(12.))
+                    .border_b_1()
+                    .border_color(theme::border())
+                    .child(look::state_mark(&m.to, 12.))
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(theme::text())
-                            .child(look::display_state(&m.to.name)),
+                            .child(to.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme::muted())
+                            .child(format!("asks for {asks}")),
                     ),
             );
+        let mut rows = div().flex().flex_col().gap(px(8.)).px(px(12.)).py(px(10.));
         for (fx, field) in m.asks.iter().enumerate() {
             let picked = pop.asked.get(fx).copied().unwrap_or(0);
-            let mut values = div().flex().flex_col().gap(px(2.));
-            for (vx, (_, name)) in field.values.iter().enumerate() {
-                values = values.child(
-                    div()
-                        .id(SharedString::from(format!("ask-{fx}-{vx}")))
-                        .h(px(26.))
-                        .px(px(8.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(5.))
-                        .cursor_pointer()
-                        .when(vx == picked, |d| {
-                            d.bg(theme::selected()).text_color(theme::text())
-                        })
-                        .when(vx != picked, |d| {
-                            d.text_color(theme::muted()).hover(|s| s.bg(theme::hover()))
-                        })
-                        .child(name.clone())
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            if let Some(p) = this.pop.as_mut() {
-                                if p.asked.len() <= fx {
-                                    p.asked.resize(fx + 1, 0);
+            let n = field.values.len().max(1);
+            let name = (field.values.get(picked))
+                .map(|(_, n)| n.clone())
+                .unwrap_or_default();
+            rows = rows.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .child(label(field.name.clone()))
+                    .child(
+                        controls::outline_button("")
+                            .id(SharedString::from(format!("ask-{fx}")))
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .child(name)
+                            .child(
+                                icons::icon("chevron-down")
+                                    .size(px(11.))
+                                    .text_color(theme::muted()),
+                            )
+                            .tip("The next of its values  ↑ ↓")
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                if let Some(p) = this.pop.as_mut() {
+                                    if p.asked.len() <= fx {
+                                        p.asked.resize(fx + 1, 0);
+                                    }
+                                    p.asked[fx] = (p.asked[fx] + 1) % n;
                                 }
-                                p.asked[fx] = vx;
-                            }
-                            cx.notify();
-                        })),
-                );
-            }
-            card = card
-                .child(div().text_color(theme::muted()).child(field.name.clone()))
-                .child(values);
+                                cx.notify();
+                            })),
+                    ),
+            );
         }
-        card = card.child(
+        let field = input::field(
+            &comment,
+            true,
+            "Add a comment…",
+            &input::Look::default(),
+            || {
+                input::text_body(
+                    &comment,
+                    &edit,
+                    input::Look::default(),
+                    Default::default(),
+                    None,
+                )
+                .into_any_element()
+            },
+        );
+        rows = rows.child(
+            div()
+                .flex()
+                .items_start()
+                .child(label("Comment".into()).pt(px(6.)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .min_h(px(44.))
+                        .px(px(8.))
+                        .py(px(5.))
+                        .rounded(px(6.))
+                        .bg(theme::dialog())
+                        .border_1()
+                        .border_color(theme::island_border())
+                        .flex()
+                        .items_start()
+                        .child(field),
+                ),
+        );
+        card = card.child(rows).child(
             div()
                 .flex()
                 .justify_end()
                 .gap(px(8.))
+                .px(px(12.))
+                .pb(px(12.))
                 .child(
                     look::button("ask-cancel", "Cancel")
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.close_pop(cx))),
                 )
                 .child(
-                    artoo_plugin_sdk::kit::controls::primary_button("ask-move", "Move", "↵")
+                    controls::primary_button("ask-move", &format!("Move to {to}"), "↵")
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.ask_done(cx))),
                 ),
         );
@@ -1343,6 +1485,10 @@ impl Page {
                     json!({ "id": id })
                 };
             }
+        }
+        // The comment typed goes with the move (Jira's `update.comment`).
+        if !pop.filter.trim().is_empty() {
+            asked["comment"] = json!(pop.filter.trim());
         }
         self.make_move(&pop.key, &m, asked, pop.anchor, cx);
     }
@@ -1391,9 +1537,16 @@ impl Page {
         let anchor = pop.anchor.clone();
         match act {
             Act::Nothing => {}
+            Act::Url(url) => {
+                self.close_pop(cx);
+                cx.open_url(&url);
+            }
             Act::Move(m) if !m.asks.is_empty() => {
                 if let Some(p) = self.pop.as_mut() {
                     p.kind = PopKind::Ask;
+                    // What filtered the moves is not the comment's start.
+                    p.filter.clear();
+                    p.edit = TextEdit::new("");
                     p.asked = vec![0; m.asks.len()];
                     p.ask = Some(m);
                 }
@@ -1686,7 +1839,14 @@ impl Page {
                     cx.notify();
                     return Typed::Kept;
                 }
-                _ => return Typed::Kept,
+                // The rest types the comment that goes with the move.
+                _ => {
+                    if let Some(p) = self.pop.as_mut() {
+                        input::edit(&mut p.filter, &mut p.edit, key, cx);
+                    }
+                    cx.notify();
+                    return Typed::Kept;
+                }
             }
         }
         let body = self.pop_body(pop, cx);
@@ -1854,9 +2014,7 @@ fn move_rows(s: &Store, keys: &[String]) -> Body {
 /// sprints whose names hold them.
 fn sprint_rows(s: &Store, pop: &Pop) -> Body {
     let info = s.board_info().cloned().unwrap_or_default();
-    let host = s.board.as_ref().map(|b| b.0.clone()).unwrap_or_default();
-    let unit = crate::board::item_word(&host);
-    let plural = artoo_plugin_sdk::kit::format::plural;
+    let grouped = slices::grouped;
     let mut rows = Vec::new();
     let Some(sl) = s.board_slices() else {
         return Body {
@@ -1890,7 +2048,8 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
             "All active sprints",
             Act::Slice(SliceId::All),
         );
-        r.hint = (sl.counts(&SliceId::All, &info).0).map(|n| plural(n, unit));
+        r.hint = (sl.counts(&SliceId::All, &info).0).map(grouped);
+        r.hint_glyph = Some("square-check");
         r.key = Some('a');
         r.tip = Some("Every active sprint, each its own group  A".into());
         r.checked = view == Some(&SliceId::All);
@@ -1919,7 +2078,8 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
         );
         r.hint = (sl.reads.get(&SliceId::Backlog))
             .and_then(|r| r.count)
-            .map(|n| plural(n, unit));
+            .map(grouped);
+        r.hint_glyph = Some("square-check");
         r.key = Some('b');
         r.tip = Some("The issues in no sprint  B".into());
         r.rule = true;
@@ -1931,9 +2091,11 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
         _ => None,
     };
     let open = pop.past || finding && past.is_some();
-    let mut r = PopRow::new(Lead::Turn(open), "Past sprints", Act::Past);
+    // Its clock, how many and a chevron, as Design's picker (Design round 80, A1).
+    let mut r = PopRow::new(Lead::Icon("clock"), "Past sprints", Act::Past);
+    r.more = Some(open);
     r.hint = match &sl.past {
-        Some(Read::Done(past)) => Some(plural(past.len(), "sprint")),
+        Some(Read::Done(past)) => Some(past.len().to_string()),
         Some(Read::Reading) => Some("Reading…".into()),
         Some(Read::Failed(_)) => Some("Not read".into()),
         None => None,
@@ -2001,18 +2163,17 @@ fn field_rows(field: &Field, current: &Value, filter: &str, s: &Store, key: &str
         }
         labels.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         let on: Vec<String> = s.row(key).map(|r| r.labels.clone()).unwrap_or_default();
+        // The issue's own are chips over the list, each with its ×; the list the others, each in its hue with how
+        // many issues wear it (Design 133).
         return (labels.into_iter())
-            .filter(|(l, _)| fits(l))
+            .filter(|(l, _)| fits(l) && !on.contains(l))
             .map(|(l, n)| {
-                let has = on.contains(&l);
-                // A tag, not a check box (the owner, 2026-11-26); the issue's own ticked at the row's end.
                 let mut r = PopRow::new(
-                    Lead::Icon("tag"),
+                    Lead::Hue(l.clone()),
                     l.clone(),
-                    Act::Many("labels".into(), json!(l), !has),
+                    Act::Many("labels".into(), json!(l), true),
                 );
-                r.hint = Some(n.to_string());
-                r.checked = has;
+                r.hint = Some(artoo_plugin_sdk::kit::format::plural(n, "issue"));
                 r
             })
             .collect();
@@ -2117,6 +2278,21 @@ pub fn anchored_over(card: AnyElement) -> AnyElement {
         .into_any_element()
 }
 
+/// The issue a tracker's refusal of a move of `key` names (`PAY-415 is still open`), other than `key` itself.
+pub fn in_the_way(why: &str, key: &str) -> Option<String> {
+    why.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        .find(|w| {
+            *w != key
+                && w.split_once('-').is_some_and(|(p, n)| {
+                    !p.is_empty()
+                        && p.chars().all(|c| c.is_ascii_uppercase())
+                        && n.chars().all(|c| c.is_ascii_digit())
+                        && !n.is_empty()
+                })
+        })
+        .map(str::to_owned)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2144,7 +2320,8 @@ mod tests {
         numbered(&mut rows);
         let keys: String = rows.iter().map(|r| r.key.unwrap_or('-')).collect();
         assert_eq!(keys, "i123456789--");
-        assert_eq!(rows[1].hint.as_deref(), Some("1"));
+        // The numbers unsaid: no keys in sight (the owner, 2026-11-26).
+        assert_eq!(rows[1].hint, None);
         assert_eq!(rows[2].hint.as_deref(), Some("2 of 3 done"));
     }
 

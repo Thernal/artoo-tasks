@@ -357,15 +357,6 @@ pub fn button(id: impl Into<SharedString>, words: impl Into<SharedString>) -> gp
     components::button(id.into(), Kind::Outlined, Size::Bar).child(words.into())
 }
 
-/// `square_button` as tall as the kit's filled button, for a row it shares with one.
-pub fn icon_action(
-    id: impl Into<SharedString>,
-    icon: &'static str,
-    tip: impl Into<SharedString>,
-) -> gpui::Stateful<Div> {
-    square_button(id, icon).size(px(28.)).tip(tip)
-}
-
 /// A fold's chevron: down while open, turning a quarter to the right as it folds (#56, 1), as the app's sections'.
 pub fn chevron(id: impl Into<gpui::ElementId>, open: bool, size: f32) -> impl IntoElement {
     motion::toward(

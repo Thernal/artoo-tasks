@@ -93,8 +93,9 @@ fn group(text: &str) -> gpui::Div {
         .flex_col()
         .rounded(px(8.))
         .border_1()
-        .border_color(theme::island_border())
-        .bg(theme::panel())
+        .border_color(theme::border())
+        // A shade over the page, as Design's cards (`--background-03`).
+        .bg(theme::card())
         .overflow_hidden()
         .child(
             div()
@@ -167,8 +168,8 @@ impl Page {
                     n == 0,
                 ));
             }
-            let yours = yours.into_any_element();
-            card = card.children(fold(self, "connect-yours".into(), opened.is_none(), yours));
+            // Kept in sight while a form is open: the accounts there already stay a click away (Design round 81, B2).
+            card = card.child(yours);
         }
         let mut adds = group("Add an account");
         let mut form = form;
@@ -177,6 +178,10 @@ impl Page {
         kinds.sort_by_key(|k| k.id != trackers::JIRA);
         for (n, kind) in kinds.into_iter().enumerate() {
             let open = opened.as_deref() == Some(kind.id.as_str());
+            let about = (accounts.as_ref())
+                .filter(|_| open)
+                .and_then(|a| a.read(cx).space_about())
+                .unwrap_or_else(|| asks(&kind));
             let end = (!open).then(|| {
                 let (accounts, id, project) =
                     (accounts.clone(), kind.id.clone(), project.to_owned());
@@ -193,10 +198,12 @@ impl Page {
                 format!("tasks-kind-{}", kind.id).into(),
                 accounts::mark(&kind).into_any_element(),
                 kind.name.clone(),
-                asks(&kind),
+                about,
                 end,
                 n == 0 || opened.is_some(),
             )
+            // The kind whose form is open a shade lighter over it (Design round 81, B2).
+            .when(open, |d| d.bg(theme::dialog()))
             .into_any_element();
             // Another kind folds away while one's form is open.
             let shown = opened.is_none() || open;
@@ -206,8 +213,9 @@ impl Page {
             }
         }
         card = card.child(adds);
+        // Under the card, in its middle (Design round 81, C1), words on an outlined button.
         let back = more.then(|| {
-            div().pt(px(4.)).child(
+            div().pt(px(10.)).flex().justify_center().child(
                 crate::look::small_button("tasks-connect-back", "Back to the boards")
                     .h(px(28.))
                     .on_click(cx.listener(|p, _, _, cx| p.connected(cx))),
@@ -224,7 +232,9 @@ impl Page {
                     .flex_col()
                     .items_center()
                     .px(px(24.))
-                    .py(px(40.))
+                    // Its title 104 from the window's top, as Design's card (145).
+                    .pt(px(68.))
+                    .pb(px(40.))
                     // A column of its own, its words left as a page's (Design round 81, A2).
                     .child(
                         div()

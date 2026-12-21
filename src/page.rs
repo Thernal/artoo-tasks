@@ -1206,9 +1206,10 @@ impl Page {
         }
         // No board the token can read: where to fix it (Design round 78, B4); New task is off in the bar.
         if matches!(&boards, Some(Read::Done(b)) if b.is_empty()) {
+            // The site as the person knows it, not the key that tells a second account on it apart.
             let host = sites
                 .first()
-                .map(|x| x.key().to_owned())
+                .map(|x| x.host().to_owned())
                 .unwrap_or_default();
             let settings = controls::row_button("tasks-accounts", "")
                 .flex()
@@ -1227,7 +1228,7 @@ impl Page {
                 .into_any_element();
             return (self.page_frame_own())
                 .child(controls::empty_state(
-                    "alert",
+                    "triangle-alert",
                     "No board this token can read".into(),
                     format!(
                         "The token for {host} reaches no project. Give it read access, or use another \

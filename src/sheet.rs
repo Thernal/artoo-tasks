@@ -497,6 +497,8 @@ impl Page {
             text,
             sub: None,
             hint: None,
+            hint_glyph: None,
+            more: None,
             key: None,
             checked: false,
             rule: false,
@@ -560,7 +562,7 @@ impl Page {
                         r
                     })
                     .collect();
-                let mut none = row(Lead::None, "No epic".into(), Value::Null, String::new());
+                let mut none = row(Lead::Ring, "No epic".into(), Value::Null, String::new());
                 none.rule = !rows.is_empty();
                 none.checked = sheet.epic.is_none();
                 rows.push(none);
@@ -1209,12 +1211,17 @@ impl Page {
             tone: if at == At::Description {
                 theme::accent()
             } else {
-                theme::panel()
+                theme::floating()
             },
             placeholder: "Add a description…".into(),
             head: None,
             lead: None,
-            tools: crate::page::tools(),
+            // Its tools while it is written in; a sheet just opened is its words alone (Design 127).
+            tools: if at == At::Description {
+                crate::page::tools()
+            } else {
+                Vec::new()
+            },
             tail: Vec::new(),
             folded: false,
             focused: at == At::Description,
@@ -1224,10 +1231,12 @@ impl Page {
             link_base: None,
             clip: false,
         };
-        let description = self
-            .sheet
-            .as_ref()
-            .map(|s| s.description.render_input(look, acts, cx));
+        // On the sheet's own colour, no box of its own while it has not the keyboard (Design round 78, C1).
+        let description = self.sheet.as_ref().map(|s| {
+            s.description
+                .render_input(look, acts, cx)
+                .bg(theme::floating())
+        });
         // The head: the project and the kind as crumbs, each its menu, then what is being made (Design round 78, C1).
         let letters: String = (if caps.project_keys {
             project.0.clone()
@@ -1308,9 +1317,48 @@ impl Page {
             );
         // Its properties a row of chips, each its menu: a chip says its value, or the field's name while it has none.
         let mut chips = div().flex().flex_wrap().items_center().gap(px(6.));
-        // The state it lands in, unless a field of the screen says it (Trello's List, started in the column's).
-        if let Some(c) = column.filter(|c| !screen.iter().any(|f| column_value(f, c).is_some())) {
-            let name = look::display_state(&c.column.name);
+        // The state it lands in, unless a field of the screen says it (Trello's List, started in the column's); from
+        // no column, where the board's first column starts it (Design round 78, C1: `To do` first among the chips).
+        let from_column = column.is_some();
+        let landing = match column.filter(|c| !screen.iter().any(|f| column_value(f, c).is_some()))
+        {
+            Some(c) => Some((
+                look::display_state(&c.column.name),
+                c.state.clone(),
+                format!(
+                    "Made, then moved to {}",
+                    look::display_state(&c.column.name)
+                ),
+                "From its column on the board",
+            )),
+            // A board whose columns are not read yet starts it in its first state of all, To do.
+            None if !from_column => {
+                let s = self.store.read(cx);
+                let rows = s.board_rows().cloned().unwrap_or_default();
+                let (name, state) = match s.board_info().filter(|i| !i.columns.is_empty()) {
+                    Some(info) => (
+                        look::display_state(&info.columns[0].name),
+                        crate::board::column_state(info, rows.iter(), 0),
+                    ),
+                    None => (
+                        look::display_state("To Do"),
+                        State {
+                            name: "To Do".into(),
+                            category: "new".into(),
+                            ..Default::default()
+                        },
+                    ),
+                };
+                Some((
+                    name,
+                    state,
+                    "Where the board starts a new issue".to_owned(),
+                    "Its first state",
+                ))
+            }
+            None => None,
+        };
+        if let Some((name, state, said, title)) = landing {
             chips = chips.child(
                 div()
                     .id("sheet-state")
@@ -1324,12 +1372,9 @@ impl Page {
                     .border_color(theme::border())
                     .text_size(px(12.))
                     .text_color(theme::text())
-                    .child(look::state_mark(&c.state, 12.))
+                    .child(look::state_mark(&state, 12.))
                     .child(name.clone())
-                    .tip_two(
-                        "From its column on the board",
-                        format!("Made, then moved to {name}"),
-                    ),
+                    .tip_two(title, said),
             );
         }
         if has_priority {
@@ -1419,7 +1464,7 @@ impl Page {
             .px(px(16.))
             .pb(px(12.))
             .child(summary_box)
-            .child(div().min_h(px(80.)).children(description))
+            .child(div().min_h(px(96.)).children(description))
             .child(div().pt(px(4.)).child(chips))
             .children(asks_row);
         div()
@@ -1431,18 +1476,21 @@ impl Page {
             .flex()
             .justify_center()
             .items_start()
-            .pt(px(56.))
-            .bg(gpui::black().opacity(0.35))
+            // 120 from the window's top over the theme's scrim, as Design's sheet (round 78, C1).
+            .pt(px(115.))
+            .bg(theme::scrim())
             .child(
                 div()
                     .id("tasks-sheet")
                     .occlude()
-                    .w(px(640.))
+                    .w(px(720.))
+                    .max_w(gpui::relative(0.92))
                     .max_h(px(640.))
                     .flex()
                     .flex_col()
                     .rounded(px(12.))
-                    .bg(theme::panel())
+                    // What floats over the page (`--background-04`), as Design's sheet.
+                    .bg(theme::floating())
                     .border_1()
                     .border_color(theme::island_border())
                     .shadow_lg()

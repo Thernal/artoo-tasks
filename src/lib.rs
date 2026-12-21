@@ -514,8 +514,27 @@ fn install(cx: &mut App) {
                     }
                 });
             }
-            if let Some(key) = arg.strip_prefix("issue=") {
-                snap_view.update(cx, |p, cx| p.open_issue(key, cx));
+            // `tasks:issue=<key>&…` that issue's page, then, once read, as the parts after it say: `changed=<who>:<field>+…`
+            // (someone else changed those fields, 2 min ago), `conflict=<who>` (the description edited while they
+            // changed it, then saved), `shot=<path>` (a comment written with that picture attached, its upload going).
+            if let Some(rest) = arg.strip_prefix("issue=") {
+                let mut parts = rest.split('&');
+                let key = parts.next().unwrap_or_default().to_owned();
+                let parts: Vec<String> = parts.map(str::to_owned).collect();
+                snap_view.update(cx, |p, cx| p.open_issue(&key, cx));
+                if !parts.is_empty() {
+                    let view = snap_view.clone();
+                    cx.spawn(async move |cx| {
+                        let wait = cx.background_executor().clone();
+                        wait.timer(std::time::Duration::from_millis(1500)).await;
+                        view.update(cx, |p, cx| {
+                            for part in &parts {
+                                p.snapshot_issue_part(&key, part, cx);
+                            }
+                        });
+                    })
+                    .detach();
+                }
             }
             // `tasks:workflow=<key>` that issue's workflow over its page, once its moves are read.
             if let Some(key) = arg.strip_prefix("workflow=") {
@@ -585,7 +604,8 @@ fn install(cx: &mut App) {
             }
             // `tasks:board=<host>/<id>&…` that board picked, then, once read, as the parts after it say: `past` (its
             // past sprints read), `slice=<kept slice>` (`sprint:36`, `backlog`, `all`), `mine`, `columns`,
-            // `group=epic`, `pick` (the sprint picker open), `move=<key>` (its Move to open on its row),
+            // `group=epic|story`, `sel=<key>` (that issue picked), `new=<epic>` (New task, in that epic when one is
+            // named), `people` (the people beside Mine · All), `pick` (the sprint picker open), `move=<key>` (its Move to open on its row),
             // `select=<key>+<key>` (checked, the bar's Move to open), `moved=<key>+<key>>slice` (moved there, its toast
             // shown), `fresh=<state>` (a state of round 41's `tasks.html?s=`, `Store::force_fresh`). Each step waits
             // 1.5 s for the reads before it: the window is saved later than that only with
@@ -626,6 +646,16 @@ fn install(cx: &mut App) {
                                 ("mine", _) => p.set_mine(true, cx),
                                 ("columns", _) => p.set_columns(true, cx),
                                 ("group", "epic") => p.set_group(crate::keep::Group::Epic, cx),
+                                ("group", "story") => p.set_group(crate::keep::Group::Story, cx),
+                                ("sel", key) => p.pick_row(key, cx),
+                                ("new", epic) => p.open_sheet(
+                                    (!epic.is_empty()).then(|| epic.to_owned()),
+                                    None,
+                                    cx,
+                                ),
+                                ("people", _) => {
+                                    p.open_pop(crate::page::PopKind::People, Anchor::Faces, "", cx)
+                                }
                                 ("pick", _) => p.open_sprints(cx),
                                 ("fresh", state) => p.force_fresh(state, cx),
                                 ("move", key) => p.open_move_to(Anchor::Row(key.into()), key, cx),
@@ -650,17 +680,38 @@ fn install(cx: &mut App) {
             }
             if let Some(rest) = arg.strip_prefix("connect") {
                 // `connect-jira?site=…&email=…&label=…&token=…&save` fills the form and, with `save`, presses Connect.
+                // Once the project's accounts are read: a project that reads one counts it before the card opens.
+                // `connect+` once the project's own accounts are read: the card from a project that reads one.
                 let (rest, fill) = rest.split_once('?').unwrap_or((rest, ""));
-                snap_view.update(cx, |p, cx| {
-                    p.connect(cx);
-                    let project = p.project().to_owned();
-                    if let (Some(kind), Some(a)) = (rest.strip_prefix('-'), p.accounts.clone()) {
-                        a.update(cx, |a, cx| {
-                            a.open_in_space(kind, project, cx);
-                            a.snapshot_fill(fill, cx);
-                        });
+                let (again, rest) = match rest.strip_prefix('+') {
+                    Some(r) => (true, r),
+                    None => (false, rest),
+                };
+                let (rest, fill, view) = (rest.to_owned(), fill.to_owned(), snap_view.clone());
+                cx.spawn(async move |cx| {
+                    let wait = cx.background_executor().clone();
+                    wait.timer(std::time::Duration::from_millis(1200)).await;
+                    for _ in 0..20 {
+                        let read = view
+                            .read_with(cx, |p, cx| !p.store.read(cx).sites_in(&p.here).is_empty());
+                        if !again || read {
+                            break;
+                        }
+                        wait.timer(std::time::Duration::from_millis(200)).await;
                     }
-                });
+                    view.update(cx, |p, cx| {
+                        p.connect(cx);
+                        let project = p.project().to_owned();
+                        if let (Some(kind), Some(a)) = (rest.strip_prefix('-'), p.accounts.clone())
+                        {
+                            a.update(cx, |a, cx| {
+                                a.open_in_space(kind, project, cx);
+                                a.snapshot_fill(&fill, cx);
+                            });
+                        }
+                    });
+                })
+                .detach();
             }
         });
         Parts {

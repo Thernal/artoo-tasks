@@ -318,6 +318,14 @@ impl Accounts {
         }
     }
 
+    /// What the open kind's row says under its name while its form is filled: a server's site asks a personal
+    /// access token alone (Design round 81, B2); none while nothing tells.
+    pub fn space_about(&self) -> Option<String> {
+        let form = self.form.as_ref().filter(|f| f.project.is_some())?;
+        (form.kind().id == trackers::JIRA && !form.fields[0].trim().is_empty() && !form.asks(1))
+            .then(|| "A site and a personal access token".to_owned())
+    }
+
     /// The kind of the account being added in a space, while its form is open there.
     pub fn space_kind(&self) -> Option<String> {
         (self.form.as_ref())
@@ -574,9 +582,25 @@ impl Accounts {
             ..Default::default()
         };
         let edit = &form.edits[ix];
-        let body = input::field(&text, active, placeholder, &look, || {
-            input::text_body(&text, edit, look.clone(), Default::default(), None).into_any_element()
-        });
+        // What was typed reads as typed when the field lets the keyboard go, as Design's filled fields (148).
+        let body = if !active && !text.is_empty() {
+            let shown = if look.mask {
+                "•".repeat(text.chars().count())
+            } else {
+                text.clone()
+            };
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_color(theme::text())
+                .child(shown)
+        } else {
+            input::field(&text, active, placeholder, &look, || {
+                input::text_body(&text, edit, look.clone(), Default::default(), None)
+                    .into_any_element()
+            })
+        };
         artoo_plugin_sdk::shell::input_box(
             div()
                 .id(SharedString::from(format!("tracker-field-{ix}")))
@@ -587,7 +611,8 @@ impl Accounts {
                 .flex()
                 .items_center()
                 .rounded(px(6.))
-                .bg(theme::base())
+                // A shade over the card it sits in, as Design's fields (`--background-06`).
+                .bg(if card { theme::dialog() } else { theme::base() })
                 .border_1()
                 .border_color(match (marked, active) {
                     (true, _) => theme::removed(),
@@ -807,45 +832,41 @@ impl Accounts {
             form.reading,
         );
         let (asks_label, label_hint) = (form.asks(3), form.label_hint());
+        let connect_words = match form.marked.as_slice() {
+            [0] if form.why.is_some() => "Try again",
+            _ => "Connect",
+        };
         // A field's name in the body's tone, a quiet tag beside it when it may be left empty; a link at the row's end
         // (Design round 81, B1).
-        let labelled_as = |label: String,
-                           tag: Option<&'static str>,
-                           aside: Option<AnyElement>,
-                           field: AnyElement| {
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(theme::text())
-                                .child(label),
-                        )
-                        .children(tag.map(|t| {
-                            div()
-                                .px(px(5.))
-                                .h(px(16.))
-                                .flex()
-                                .items_center()
-                                .rounded(px(4.))
-                                .bg(theme::hover())
-                                .text_size(px(10.))
-                                .text_color(theme::muted())
-                                .child(t)
-                        }))
-                        .child(div().flex_1())
-                        .children(aside),
-                )
-                .child(div().flex().child(field))
-        };
+        let labelled_as =
+            |label: String,
+             tag: Option<&'static str>,
+             aside: Option<AnyElement>,
+             field: AnyElement| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(theme::body())
+                                    .child(label),
+                            )
+                            // `Optional` in words after the name, no tag round it (Design round 81, B2).
+                            .children(tag.map(|t| {
+                                div().text_size(px(12.)).text_color(theme::faint()).child(t)
+                            }))
+                            .child(div().flex_1())
+                            .children(aside),
+                    )
+                    .child(div().flex().child(field))
+            };
         let labelled = |label: String, aside: Option<AnyElement>, field: AnyElement| {
             labelled_as(label, None, aside, field)
         };
@@ -899,9 +920,11 @@ impl Accounts {
                         .flex()
                         .flex_col()
                         .gap(px(12.))
-                        .px(px(16.))
+                        // Under the row's words, past its mark: 14 in, the mark's 28 and the gap's 12.
+                        .pl(px(54.))
+                        .pr(px(14.))
                         .pt(px(4.))
-                        .pb(px(14.))
+                        .pb(px(4.))
                         .children(named)
                         .children(site)
                         .children(user)
@@ -912,10 +935,10 @@ impl Accounts {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .px(px(16.))
-                        .py(px(12.))
-                        .border_t_1()
-                        .border_color(theme::island_border())
+                        .pl(px(54.))
+                        .pr(px(14.))
+                        .pt(px(10.))
+                        .pb(px(14.))
                         .child(
                             div()
                                 .flex_1()
@@ -947,8 +970,9 @@ impl Accounts {
                                     cx.listener(|this, _: &ClickEvent, _, cx| this.close(cx)),
                                 ),
                         )
+                        // The site not reached: Try again in Connect's place (Design round 81, B3).
                         .child(
-                            controls::primary_button("tracker-space-save", "Connect", "↵")
+                            controls::primary_button("tracker-space-save", connect_words, "↵")
                                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.save(cx))),
                         ),
                 )

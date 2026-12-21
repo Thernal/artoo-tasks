@@ -191,8 +191,23 @@ pub(crate) fn pill_ctl(id: impl Into<SharedString>, on: bool) -> gpui::Stateful<
 }
 
 /// A changed field's dot, until it is seen.
+/// A field someone else changed and you have not looked at: a dot in the info hue on its chip's corner, as Design's
+/// (159); the chip is `relative`.
 fn dot(on: bool) -> Option<Div> {
-    on.then(|| div().size(px(6.)).rounded_full().bg(theme::warning()))
+    on.then(|| {
+        div()
+            .absolute()
+            .top(px(-2.))
+            .right(px(-2.))
+            .size(px(6.))
+            .rounded_full()
+            .bg(theme::info())
+    })
+}
+
+/// The same beside words of their own (the summary).
+fn dot_beside(on: bool) -> Option<Div> {
+    on.then(|| div().size(px(6.)).rounded_full().bg(theme::info()))
 }
 
 /// A value of a field as words: a name, a value, a list of them, a number, a day.
@@ -284,6 +299,7 @@ impl Page {
         };
         let changed = self.changed_line(&issue, cx);
         let head = self.issue_head(&issue, cx);
+        let refused = self.refused_band(&issue, cx);
         // A tracker without sub-tasks (Trello) shows none.
         let caps = (self.store.read(cx).site_of(&issue.site))
             .map(|x| x.caps())
@@ -297,6 +313,7 @@ impl Page {
             .max_w(px(960.))
             .children(changed)
             .child(head)
+            .children(refused)
             .child(self.description(&issue, cx))
             .children(self.long_texts(&issue, cx))
             .when(caps.subtasks, |d| d.child(self.subtasks(&issue, cx)))
@@ -372,6 +389,118 @@ impl Page {
     }
 
     /// Who changed what since the issue was opened, over its title; Dismiss.
+    /// A part of a snapshot's `tasks:issue=<key>&…` (`lib.rs`), on issue `key` once it is read.
+    pub fn snapshot_issue_part(&mut self, key: &str, part: &str, cx: &mut Context<Self>) {
+        let (name, value) = part.split_once('=').unwrap_or((part, ""));
+        match name {
+            "changed" => {
+                let (who, fields) = value.split_once(':').unwrap_or((value, "Priority"));
+                let fields: Vec<String> = fields.split('+').map(str::to_owned).collect();
+                let (key, who) = (key.to_owned(), who.replace('+', " "));
+                self.store.update(cx, |s, cx| {
+                    s.changed.insert(
+                        key,
+                        crate::store::Changed {
+                            who,
+                            unseen: fields.iter().cloned().collect(),
+                            fields,
+                            at: crate::store::now() - 70,
+                        },
+                    );
+                    cx.notify();
+                });
+            }
+            "conflict" => {
+                self.edit_description(cx);
+                let who = value.replace('+', " ");
+                let k = key.to_owned();
+                self.store.update(cx, |s, cx| {
+                    s.edit_issue(&k, |i| {
+                        i.description
+                            .push_str(" Refunds over the remainder are refused.")
+                    });
+                    s.changed.insert(
+                        k,
+                        crate::store::Changed {
+                            who,
+                            fields: vec!["Description".into()],
+                            at: crate::store::now() - 70,
+                            unseen: Default::default(),
+                        },
+                    );
+                    cx.notify();
+                });
+                if let Some((desc, _)) = self.issue.desc.as_mut() {
+                    let end = desc.edit.text().trim_end().len();
+                    desc.edit.go_to(end, false);
+                    desc.insert(" And the remainder is refunded with the last part.");
+                }
+                self.save_description(cx);
+            }
+            "shot" => {
+                self.issue.to_agent = false;
+                let mut c = compose(
+                    Target::Request(0),
+                    "Here is the split as the ledger shows it",
+                );
+                let id = c.attach(std::path::PathBuf::from(value));
+                c.upload_progress(id, 0.62);
+                self.issue.comment = Some(c);
+                self.frame.take_keyboard(INPUT_COMMENT, cx);
+                self.issue.to_foot = 3;
+                cx.notify();
+            }
+            _ => {}
+        }
+    }
+
+    /// The tracker's refusal of the issue's move, under its head (Design 131): what refused what and why; the issue in
+    /// the way shown from it, its row marked while the refusal stands.
+    fn refused_band(&mut self, issue: &Issue, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (to, why, other) = self.refused_here(&issue.row.key, cx)?;
+        let tracker = crate::trackers::tracker_of(&issue.site);
+        let why = why.trim_end_matches('.').to_owned();
+        Some(
+            div()
+                .id("tasks-refused-band")
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .h(px(36.))
+                .pl(px(12.))
+                .pr(px(6.))
+                .mt(px(-10.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(theme::tint(theme::T::Danger, 22))
+                .bg(theme::tint(theme::T::Danger, 8))
+                .text_size(px(12.5))
+                .text_color(theme::text())
+                .child(
+                    icons::icon("circle-slash")
+                        .size(px(14.))
+                        .text_color(theme::removed()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(format!("{tracker} refused {to}: {why}.")),
+                )
+                .children(other.map(|o| {
+                    let open = o.clone();
+                    look::small_button("tasks-refused-show", "Show it")
+                        .tip(format!("Open {o}"))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.refusal = None;
+                            this.open_issue(&open, cx);
+                        }))
+                }))
+                .into_any_element(),
+        )
+    }
+
     fn changed_line(&mut self, issue: &Issue, cx: &mut Context<Self>) -> Option<AnyElement> {
         let s = self.store.read(cx);
         let c = s.changed.get(&issue.row.key)?.clone();
@@ -379,7 +508,13 @@ impl Page {
             return None;
         }
         let key = issue.row.key.clone();
-        let fields = match c.fields.as_slice() {
+        // `the priority and the sprint`, as a sentence says them.
+        let named: Vec<String> = c
+            .fields
+            .iter()
+            .map(|f| format!("the {}", f.to_lowercase()))
+            .collect();
+        let fields = match named.as_slice() {
             [one] => one.clone(),
             [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
             [] => "it".into(),
@@ -390,26 +525,29 @@ impl Page {
                 .items_center()
                 .gap(px(8.))
                 .px(px(12.))
-                .h(px(36.))
-                .rounded(px(6.))
-                .bg(theme::warning_bg())
-                .text_size(px(12.))
+                // News, not a warning: the info hue's tint and its rule, as Design draws it (159).
+                .h(px(37.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(theme::tint(theme::T::Info, 34))
+                .bg(theme::tint(theme::T::Info, 8))
+                .text_size(px(12.5))
                 .text_color(theme::muted())
-                .child(div().size(px(6.)).rounded_full().bg(theme::warning()))
                 .child(look::face(&c.who, false, 16.))
                 .child(
-                    div().child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme::text())
-                            .child(c.who.clone()),
-                    ),
-                )
-                .child(format!("changed {fields}"))
-                .child(
                     div()
-                        .text_color(theme::faint())
-                        .child(artoo_plugin_sdk::kit::format::ago(c.at)),
+                        .flex()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(theme::text())
+                                .child(c.who.clone()),
+                        )
+                        .child(format!(
+                            "changed {fields}, {}",
+                            artoo_plugin_sdk::kit::format::ago(c.at)
+                        )),
                 )
                 .child(div().flex_1())
                 .child(
@@ -513,6 +651,7 @@ impl Page {
             .items_center()
             .gap(px(6.))
             .child(self.state_pill(&r, cx))
+            .relative()
             .children(dot(unseen.contains("State")));
         // Assignee.
         let who_open = self.pop_at(&Anchor::Issue, PopKind::Assign);
@@ -535,6 +674,7 @@ impl Page {
                     .child(if me { "You".to_owned() } else { p.name.clone() }),
                 None => look::nobody(16.),
             })
+            .relative()
             .children(dot(unseen.contains("Assignee")))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.open_pop(PopKind::Assign, Anchor::Issue, &k, cx)
@@ -573,6 +713,7 @@ impl Page {
             "Priority · Change".into(),
             cx,
         )
+        .relative()
         .children(dot(unseen.contains("Priority")));
         // The type is the glyph before the key, as The Design's 118 draws the head: no pill of its own; a click on the
         // glyph opens its list where the tracker lets it change.
@@ -638,6 +779,7 @@ impl Page {
             ),
             cx,
         )
+        .relative()
         .children(dot(unseen.contains("Sprint")));
         let epic_ctl = has_epics.then(|| {
             let anchor = anchor_of("epic");
@@ -669,6 +811,7 @@ impl Page {
                         .child("No epic")
                         .into_any_element(),
                 })
+                .relative()
                 .children(dot(unseen.contains("Epic")))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.open_pop(PopKind::Epic, a.clone(), &k, cx)
@@ -728,7 +871,7 @@ impl Page {
                     .items_center()
                     .gap(px(10.))
                     .child(title)
-                    .children(dot(unseen.contains("Summary"))),
+                    .children(dot_beside(unseen.contains("Summary"))),
             )
             .child(facts.mt(px(4.)))
             .into_any_element()
@@ -857,7 +1000,7 @@ impl Page {
             .flex()
             .items_center()
             .gap(px(6.))
-            .children(dot(unseen))
+            .children(dot_beside(unseen))
             .child(
                 look::square_button("tasks-desc-edit", "pencil")
                     .invisible()
@@ -1031,35 +1174,24 @@ impl Page {
         let key_at = (self.issue_key())
             .and_then(|k| self.store.read(cx).changed.get(&k).map(|c| c.at))
             .unwrap_or_default();
-        let tail = vec![
-            div()
-                .id("tasks-desc-kept")
-                .flex_none()
-                .child(
-                    icons::icon("laptop")
-                        .size(px(14.))
-                        .text_color(theme::faint()),
-                )
-                .tip_two(
-                    "Kept on this Mac",
-                    "An edit left open stays here until you save or cancel it",
-                )
-                .into_any_element(),
-            look::icon_action("tasks-desc-cancel", "x", "Cancel  esc")
+        // Cancel and Save at its foot, words on outlined and filled buttons (Design round 79, B1); no mark of where
+        // the edit is kept (the owner, 2026-12-21). While someone else's change waits, the buttons stand under its
+        // band instead: Cancel, Take theirs, Keep mine (D2).
+        let cancel = |cx: &mut Context<Self>| {
+            look::button("tasks-desc-cancel", "Cancel")
+                .tip("Cancel  esc")
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.cancel_description(cx)))
-                .into_any_element(),
-            controls::primary_button(
-                "tasks-desc-save",
-                if conflict.is_some() {
-                    "Save mine"
-                } else {
-                    "Save"
-                },
-                "⌘↵",
-            )
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.save_description(cx)))
-            .into_any_element(),
-        ];
+                .into_any_element()
+        };
+        let tail = match conflict {
+            Some(_) => Vec::new(),
+            None => vec![
+                cancel(cx),
+                controls::primary_button("tasks-desc-save", "Save", "⌘↵")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.save_description(cx)))
+                    .into_any_element(),
+            ],
+        };
         let look = Look {
             tone: theme::accent(),
             placeholder: "What this issue is about".into(),
@@ -1089,73 +1221,98 @@ impl Page {
             INPUT_DESC,
             &self.frame,
         );
+        // Someone else's change, a band under the text in the colours of a host out of reach: who, `changed the
+        // description while you were editing it, 1 min ago.`, Compare at its end (Design round 79, D2).
         let warn = conflict.map(|(who, theirs)| {
             let mine = desc.edit.text().to_owned();
             let compare = self.issue.compare;
-            let at = key_at;
+            let ago = if key_at > 0 {
+                format!(", {}", look::short_ago(key_at))
+            } else {
+                String::new()
+            };
+            let band = div()
+                .id("tasks-desc-changed")
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .h(px(40.))
+                .pl(px(12.))
+                .pr(px(6.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(theme::tint(theme::T::Warning, 22))
+                .bg(theme::tint(theme::T::Warning, 8))
+                .text_size(px(12.5))
+                .child(
+                    icons::icon("alert")
+                        .flex_none()
+                        .size(px(14.))
+                        .text_color(theme::attention_text()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(theme::body())
+                        .child(
+                            div()
+                                .flex()
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(theme::text())
+                                        .child(who.clone()),
+                                )
+                                .child(format!(
+                                    "\u{a0}changed the description while you were editing it{ago}."
+                                )),
+                        ),
+                )
+                .child(
+                    artoo_plugin_sdk::kit::components::icon_button(
+                        "tasks-desc-compare",
+                        "columns",
+                        artoo_plugin_sdk::kit::components::Size::Inner,
+                    )
+                    .tip("Compare both versions")
+                    .when(compare, |b| b.bg(theme::selected()))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.issue.compare = !this.issue.compare;
+                        cx.notify();
+                    })),
+                )
+                .tip_two(
+                    format!("{who} changed the description"),
+                    "After you started editing it; Keep mine overwrites it",
+                );
+            let foot = div()
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(px(8.))
+                .child(cancel(cx))
+                .child(look::button("tasks-desc-theirs", "Take theirs").on_click(
+                    cx.listener(|this, _: &ClickEvent, _, cx| this.cancel_description(cx)),
+                ))
+                .child(
+                    controls::primary_button("tasks-desc-save", "Keep mine", "⌘↵").on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| this.save_description(cx)),
+                    ),
+                );
             div()
                 .flex()
                 .flex_col()
                 .gap(px(8.))
-                .p(px(10.))
-                .rounded(px(6.))
-                .bg(theme::warning_bg())
-                .text_size(px(12.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(
-                            icons::icon("alert")
-                                .size(px(14.))
-                                .text_color(theme::warning()),
-                        )
-                        .child(
-                            div()
-                                .id("tasks-desc-changed")
-                                .flex_1()
-                                .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .text_color(theme::text())
-                                .child(look::face(&who, false, 16.))
-                                .child(who.clone())
-                                .tip_two(
-                                    format!("{who} changed the description"),
-                                    "After you started editing it; Save mine overwrites it",
-                                ),
-                        )
-                        .when(at > 0, |r| {
-                            r.child(div().text_color(theme::faint()).child(look::short_ago(at)))
-                        })
-                        .child(
-                            look::square_button("tasks-desc-compare", "git-compare")
-                                .tip_two(
-                                    "Compare",
-                                    if compare {
-                                        "Both versions as a diff · on"
-                                    } else {
-                                        "Both versions as a diff"
-                                    },
-                                )
-                                .when(compare, |b| b.border_color(theme::accent()))
-                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                    this.issue.compare = !this.issue.compare;
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            look::small_button("tasks-desc-theirs", "Keep theirs").on_click(
-                                cx.listener(|this, _: &ClickEvent, _, cx| {
-                                    this.cancel_description(cx)
-                                }),
-                            ),
-                        ),
-                )
+                .px(px(4.))
+                .pb(px(4.))
+                .child(band)
                 .when(compare, |d| {
                     d.child(diff_lines(&wiki::to_markdown(&theirs), &mine))
                 })
+                .child(foot)
         });
         let _ = issue;
         // Ringed while it is edited (Design round 79, `edit=desc`).
@@ -1169,8 +1326,8 @@ impl Page {
                     .flex_col()
                     .gap(px(10.))
                     .p(px(4.))
-                    .children(warn.map(|w| w.m(px(8.))))
-                    .child(editor),
+                    .child(editor)
+                    .children(warn),
             )
             .into_any_element()
     }
@@ -1431,9 +1588,14 @@ impl Page {
             .map(|s| (s.clone(), me_of(s.assignee.as_ref())))
             .collect();
         let refused_key = self.refusal.as_ref().map(|(_, k)| k.clone());
+        // The sub-task in the way of the issue's own move, marked while its refusal stands (Design 131).
+        let in_the_way = self
+            .refused_here(&issue.row.key, cx)
+            .and_then(|(_, _, o)| o);
         for (s, me) in rows {
             let key = s.key.clone();
-            let bad = refused_key.as_deref() == Some(&s.key);
+            let bad =
+                refused_key.as_deref() == Some(&s.key) || in_the_way.as_deref() == Some(&s.key);
             let open_key = key.clone();
             let face = match &s.assignee {
                 Some(p) => look::face(&p.name, me, 16.).into_any_element(),
@@ -1448,7 +1610,11 @@ impl Page {
                     .h(px(34.))
                     .px(px(16.))
                     .rounded(px(6.))
-                    .when(bad, |d| d.bg(theme::danger_bg()))
+                    .when(bad, |d| {
+                        d.bg(theme::tint(theme::T::Danger, 8))
+                            .border_l_2()
+                            .border_color(theme::removed())
+                    })
                     .cursor_pointer()
                     .hover(|s| s.bg(theme::hover()))
                     // Its state's glyph first, a click moving it (Design round 79's sub-task rows: ring, key, title,
@@ -1479,7 +1645,6 @@ impl Page {
     fn new_sub_row(&mut self, issue: &Issue, cx: &mut Context<Self>) -> AnyElement {
         let typing = self.typing == Some(INPUT_SUB);
         let shown = self.issue.sub.clone();
-        let project = issue.row.project.clone();
         if !typing && shown.is_empty() {
             return artoo_plugin_sdk::shell::input_box(
                 div()
@@ -1519,39 +1684,25 @@ impl Page {
                 .into_any_element()
             },
         );
+        // The empty row as a field while it is typed into, its + before the words (Design 134): ↵ makes it, ⇧↵ opens
+        // New task with its parent, esc lets it go; no keys in sight.
         artoo_plugin_sdk::shell::input_box(
             div()
                 .id("tasks-sub-typed")
                 .flex()
                 .items_center()
                 .gap(px(10.))
-                .h(px(36.))
-                .px(px(16.))
+                .h(px(34.))
+                .px(px(12.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(theme::focus())
                 .text_size(px(13.))
-                .bg(theme::selected())
-                .child(look::kind_mark("Sub-task", true))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_family(theme::code_font())
-                        .text_color(theme::faint())
-                        .child(format!("{project}-…")),
-                )
+                .child(icons::icon("plus").size(px(13.)).text_color(theme::muted()))
                 .child(field.flex_1())
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(10.))
-                        .text_size(px(11.))
-                        .text_color(theme::faint())
-                        .child("↵ create")
-                        .child(
-                            div()
-                                .id("tasks-sub-more")
-                                .child("⇧↵ more fields")
-                                .tip(format!("New task with Parent {}", issue.row.key)),
-                        )
-                        .child("esc"),
+                .tip_two(
+                    "↵ creates it, ⇧↵ more fields",
+                    format!("New task with Parent {}", issue.row.key),
                 ),
             INPUT_SUB,
             &self.frame,
@@ -1704,20 +1855,12 @@ impl Page {
                         canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {})
                             .absolute()
                             .size_full()
-                    })
-                    .children(open.then(|| crate::pop::anchored_under(self.link_card(cx)))),
+                    }),
             );
-        let mut body = div().flex().flex_col();
-        for (relation, links) in groups {
-            body = body.child(
-                div()
-                    .px(px(16.))
-                    .pt(px(10.))
-                    .pb(px(4.))
-                    .text_size(px(11.))
-                    .text_color(theme::faint())
-                    .child(relation),
-            );
+        let mut body = div().flex().flex_col().pt(px(4.));
+        // A row a link, as The Design's (158): how it relates in a column of its own — red while it blocks this one —,
+        // the other's state, its key and summary.
+        for (_, links) in groups {
             for l in links {
                 let key = l.other.key.clone();
                 let blocks = l.relation == "is blocked by" && !l.other.state.done();
@@ -1731,8 +1874,20 @@ impl Page {
                         .px(px(16.))
                         .cursor_pointer()
                         .hover(|s| s.bg(theme::hover()))
-                        .when(blocks, |d| d.child(look::blocked_mark()))
-                        .child(look::kind_mark(&l.other.kind, false))
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(96.))
+                                .truncate()
+                                .text_size(px(12.))
+                                .text_color(if blocks {
+                                    theme::removed()
+                                } else {
+                                    theme::faint()
+                                })
+                                .child(l.relation.clone()),
+                        )
+                        .child(look::state_mark(&l.other.state, 14.))
                         .child(self.issue_link("link", &l.other.key, look::key(&l.other.key), cx))
                         .child(
                             div()
@@ -1743,20 +1898,19 @@ impl Page {
                                 .text_color(theme::text())
                                 .child(l.other.summary.clone()),
                         )
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(look::state_color(&l.other.state))
-                                .child(look::display_state(&l.other.state.name)),
-                        )
+                        .tip(look::display_state(&l.other.state.name))
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             this.open_issue(&key, cx)
                         })),
                 );
             }
         }
-        if issue.links.is_empty() {
+        if issue.links.is_empty() && !open {
             body = body.child(empty_row("No linked issues"));
+        }
+        // Link open: a row of its own under the links, as Design's (158).
+        if open {
+            body = body.child(div().px(px(16.)).pt(px(8.)).child(self.link_card(cx)));
         }
         section_with(head).child(body.pb(px(6.))).into_any_element()
     }
@@ -1933,14 +2087,23 @@ impl Page {
                             .cursor_pointer()
                             .when(ix == link.at, |d| d.bg(theme::selected()))
                             .hover(|s| s.bg(theme::hover()))
-                            .child(look::kind_mark(&r.kind, r.subtask))
-                            .child(self.issue_link("pick", &r.key, look::key(&r.key), cx))
+                            .child(look::state_mark(&r.state, 12.))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .w(px(64.))
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(theme::text())
+                                    .child(r.key.clone()),
+                            )
                             .child(
                                 div()
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
                                     .text_size(px(12.))
+                                    .text_color(theme::body())
                                     .child(r.summary.clone()),
                             )
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -1950,57 +2113,88 @@ impl Page {
                 }
             }
         }
+        // The issues found drop under the field, over the page (Design 158).
+        let has_found = matches!(&link.found, Read::Done(r) if !r.is_empty())
+            || !matches!(&link.found, Read::Done(_));
+        let picked_key = match &link.found {
+            Read::Done(rows) => rows.get(link.at).map(|r| r.key.clone()),
+            _ => None,
+        };
+        let results = (has_found && !shown.trim().is_empty()).then(|| {
+            crate::pop::anchored_under(
+                found
+                    .id("tasks-link-found")
+                    .w(px(460.))
+                    .p(px(4.))
+                    .rounded(px(8.))
+                    .bg(theme::floating())
+                    .border_1()
+                    .border_color(theme::island_border())
+                    .shadow_lg()
+                    .occlude()
+                    .into_any_element(),
+            )
+        });
+        let link_button = controls::primary_button("tasks-link-make", "Link", "↵")
+            .when(picked_key.is_none(), |d| d.opacity(0.5))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                if let Some(k) = picked_key.clone() {
+                    this.make_link(&k, cx)
+                }
+            }));
         div()
             .id("tasks-link")
-            .w(px(360.))
+            .w_full()
             .flex()
-            .flex_col()
-            .gap(px(8.))
-            .p(px(10.))
-            .rounded(px(8.))
-            .bg(theme::panel())
-            .border_1()
-            .border_color(theme::island_border())
-            .shadow_lg()
-            .occlude()
+            .items_center()
+            .gap(px(6.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.issue.link = None;
                 this.frame.leave_keyboard(crate::page::INPUT_POP, cx);
                 cx.notify();
             }))
             .child(
-                div().flex().items_center().gap(px(6.)).child(rel).child(
-                    artoo_plugin_sdk::shell::input_box(
-                        div()
-                            .id("tasks-link-field")
-                            .flex_1()
-                            .min_w_0()
-                            .h(px(28.))
-                            .px(px(8.))
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .rounded(px(6.))
-                            .bg(theme::base())
-                            .border_1()
-                            .border_color(if typing {
-                                theme::focus()
-                            } else {
-                                theme::island_border()
-                            })
-                            .text_size(px(12.))
-                            .child(
-                                icons::icon("search")
-                                    .size(px(12.))
-                                    .text_color(theme::faint()),
-                            )
-                            .child(field),
-                        crate::page::INPUT_POP,
-                        &self.frame,
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(rel)
+                    .child(
+                        div().relative().flex_1().min_w_0().children(results).child(
+                            artoo_plugin_sdk::shell::input_box(
+                                div()
+                                    .id("tasks-link-field")
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h(px(28.))
+                                    .px(px(8.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .rounded(px(6.))
+                                    .bg(theme::base())
+                                    .border_1()
+                                    .border_color(if typing {
+                                        theme::focus()
+                                    } else {
+                                        theme::island_border()
+                                    })
+                                    .text_size(px(12.))
+                                    .child(
+                                        icons::icon("search")
+                                            .size(px(12.))
+                                            .text_color(theme::faint()),
+                                    )
+                                    .child(field),
+                                crate::page::INPUT_POP,
+                                &self.frame,
+                            ),
+                        ),
                     ),
-                ),
             )
-            .child(found)
+            .child(link_button)
             .into_any_element()
     }
 
@@ -2175,12 +2369,50 @@ impl Page {
                     .text_color(theme::muted())
                     .child(issue.attachments.len().to_string()),
             );
-        let (pictures, files): (Vec<&Attachment>, Vec<&Attachment>) =
-            issue.attachments.iter().partition(|a| a.image());
         let open = self.shown_whole(cx);
         let size = |a: &Attachment| artoo_plugin_sdk::kit::format::bytes(a.size as usize);
-        // As Design's (round 79, `more=1`): one line of tiles — a picture 130 × 72 with its name and size under, a
-        // file a chip with its size, then Add, dashed.
+        // As Design's (157, redrawn 2026-12-10): a tile each, one size — a picture's look or a file's glyph and kind
+        // over its name and size — and Add a tile of the same size last.
+        let tile = |id: SharedString, on: bool| {
+            div()
+                .id(id)
+                .w(px(148.))
+                .h(px(118.))
+                .flex()
+                .flex_col()
+                .rounded(px(8.))
+                .overflow_hidden()
+                .bg(theme::card())
+                .border_1()
+                .border_color(if on {
+                    theme::accent()
+                } else {
+                    theme::island_border()
+                })
+                .cursor_pointer()
+                .hover(|s| s.bg(theme::hover()))
+        };
+        let words = |a: &Attachment| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(1.))
+                .px(px(8.))
+                .pt(px(6.))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(12.))
+                        .text_color(theme::body())
+                        .child(a.name.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(theme::faint())
+                        .child(size(a)),
+                )
+        };
         let mut tiles = div()
             .flex()
             .flex_wrap()
@@ -2188,95 +2420,74 @@ impl Page {
             .gap(px(8.))
             .px(px(16.))
             .py(px(4.));
-        for a in pictures {
-            let image = self.store.read(cx).images.get(&a.id).cloned();
+        for a in &issue.attachments {
             let shown = open.as_deref() == Some(a.id.as_str());
-            let id = a.id.clone();
-            tiles = tiles.child(
+            let face = if a.image() {
+                let image = self.store.read(cx).images.get(&a.id).cloned();
                 div()
-                    .id(SharedString::from(format!("tile-{}", a.id)))
-                    .w(px(130.))
+                    .h(px(72.))
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(theme::overlay(3))
+                    .child(match image.and_then(|i| i.done().cloned()) {
+                        Some(i) => img(i)
+                            .size_full()
+                            .object_fit(ObjectFit::Cover)
+                            .into_any_element(),
+                        None => icons::icon("image")
+                            .size(px(16.))
+                            .text_color(theme::faint())
+                            .into_any_element(),
+                    })
+            } else {
+                let kind = (a.name.rsplit_once('.'))
+                    .map(|(_, e)| e.to_uppercase())
+                    .unwrap_or_default();
+                div()
+                    .h(px(72.))
+                    .w_full()
                     .flex()
                     .flex_col()
+                    .items_center()
+                    .justify_center()
                     .gap(px(2.))
-                    .cursor_pointer()
-                    .child(
-                        div()
-                            .h(px(72.))
-                            .w_full()
-                            .mb(px(4.))
-                            .rounded(px(6.))
-                            .overflow_hidden()
-                            .bg(theme::overlay(3))
-                            .border_1()
-                            .border_color(if shown {
-                                theme::accent()
-                            } else {
-                                theme::island_border()
-                            })
-                            .children(
-                                image
-                                    .and_then(|i| i.done().cloned())
-                                    .map(|i| img(i).size_full().object_fit(ObjectFit::Cover)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(12.))
-                            .text_color(theme::body())
-                            .child(a.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .text_color(theme::faint())
-                            .child(size(a)),
-                    )
-                    .tip(a.name.clone())
-                    .on_click(
-                        cx.listener(move |this, _: &ClickEvent, _, cx| this.open_whole(&id, cx)),
-                    ),
-            );
-        }
-        let chip = |id: SharedString| {
-            div()
-                .id(id)
-                .flex_none()
-                .h(px(30.))
-                .px(px(10.))
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .rounded(px(6.))
-                .border_1()
-                .border_color(theme::island_border())
-                .text_size(px(12.))
-                .cursor_pointer()
-                .hover(|s| s.bg(theme::hover()))
-        };
-        for a in files {
-            let url = a.content.clone();
-            tiles = tiles.child(
-                chip(SharedString::from(format!("file-{}", a.id)))
                     .bg(theme::overlay(3))
-                    .child(icons::icon("file").size(px(13.)).text_color(theme::muted()))
-                    .child(div().text_color(theme::body()).child(a.name.clone()))
+                    .child(icons::icon("file").size(px(18.)).text_color(theme::muted()))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(8.))
+                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(theme::faint())
-                            .child(size(a)),
+                            .child(kind),
                     )
-                    .on_click(move |_, _, cx| cx.open_url(&url)),
+            };
+            let id = a.id.clone();
+            let url = a.content.clone();
+            let picture = a.image();
+            tiles = tiles.child(
+                tile(SharedString::from(format!("tile-{}", a.id)), shown)
+                    .child(face)
+                    .child(words(a))
+                    .tip(a.name.clone())
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if picture {
+                            this.open_whole(&id, cx)
+                        } else {
+                            cx.open_url(&url)
+                        }
+                    })),
             );
         }
         tiles = tiles.child(
-            chip("tasks-attach".into())
-                .border_dashed()
-                .border_color(theme::border())
+            tile("tasks-attach".into(), false)
+                .items_center()
+                .justify_center()
+                .gap(px(4.))
+                .text_size(px(12.))
                 .text_color(theme::muted())
-                .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
+                .child(icons::icon("plus").size(px(14.)).text_color(theme::muted()))
                 .child("Add")
                 // ⇧⌘A is the Agents window's while nothing is typed; a comment being written takes it.
                 .tip_two("Add a file", "Or drop one on the page")
@@ -2497,113 +2708,100 @@ impl Page {
     /// An agent's comment for the issue: pending, seen by you alone until you post it; Edit, Discard, Post ⌘↵.
     fn pending(&mut self, p: &Pending, cx: &mut Context<Self>) -> AnyElement {
         let (id, id2, id3) = (p.id, p.id, p.id);
+        // Design's waiting comment (170): the agent's mark and name, a tag that says it waits for you and only you see
+        // it, when; its words; Post first, then Edit and Discard, at the left.
         div()
             .flex()
-            .gap(px(10.))
-            .p(px(10.))
+            .flex_col()
+            .gap(px(8.))
+            .p(px(12.))
             .rounded(px(8.))
             .bg(theme::agent_bg())
             .border_1()
             .border_color(look::tint(theme::agent(), 0.4))
             .child(
                 div()
-                    .size(px(24.))
-                    .rounded_full()
                     .flex()
                     .items_center()
-                    .justify_center()
-                    .bg(theme::agent())
+                    .gap(px(8.))
+                    .text_size(px(12.))
                     .child(
-                        icons::icon("bot")
-                            .size(px(13.))
-                            .text_color(theme::on_accent()),
+                        div()
+                            .size(px(16.))
+                            .rounded(px(4.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .bg(look::tint(theme::agent(), 0.25))
+                            .child(icons::icon("bot").size(px(11.)).text_color(theme::agent())),
+                    )
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme::text())
+                            .child(p.agent.clone()),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("pend-tag-{}", p.id)))
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .h(px(18.))
+                            .px(px(6.))
+                            .rounded(px(4.))
+                            .bg(look::tint(theme::agent(), 0.15))
+                            .text_color(theme::agent())
+                            .text_size(px(11.))
+                            .child(icons::icon("lock").size(px(10.)).text_color(theme::agent()))
+                            .child("Waiting for you · only you see it")
+                            .tip(format!("Written by {}", p.agent)),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme::faint())
+                            .child(artoo_plugin_sdk::kit::format::ago(p.at)),
                     ),
             )
             .child(
                 div()
-                    .flex_1()
-                    .min_w_0()
+                    .text_size(px(13.))
+                    .line_height(px(20.))
+                    .text_color(theme::text())
+                    .child(markdown::body(
+                        &self.readable(&p.key, &p.body, cx),
+                        true,
+                        format!("tasks-pending-{}", p.id),
+                        None,
+                        None,
+                        cx,
+                    )),
+            )
+            .child(
+                div()
                     .flex()
-                    .flex_col()
-                    .gap(px(6.))
+                    .items_center()
+                    .gap(px(8.))
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .text_size(px(12.))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(theme::text())
-                                    .child(p.agent.clone()),
-                            )
-                            .child(
-                                div()
-                                    .text_color(theme::faint())
-                                    .child(artoo_plugin_sdk::kit::format::ago(p.at)),
-                            )
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("pend-tag-{}", p.id)))
-                                    .px(px(6.))
-                                    .rounded_full()
-                                    .bg(look::tint(theme::agent(), 0.2))
-                                    .text_color(theme::agent())
-                                    .text_size(px(11.))
-                                    .child("pending")
-                                    .tip_two(
-                                        format!("Written by {}", p.agent),
-                                        "Only you see it until you post it",
-                                    ),
-                            ),
+                        controls::primary_button("pend-post", "Post", "⌘↵")
+                            .tip("Post to Jira  ⌘↵")
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.post_pending(id3, cx)
+                            })),
                     )
                     .child(
-                        div()
-                            .text_size(px(13.))
-                            .line_height(px(20.))
-                            .text_color(theme::text())
-                            .child(markdown::body(
-                                &self.readable(&p.key, &p.body, cx),
-                                true,
-                                format!("tasks-pending-{}", p.id),
-                                None,
-                                None,
-                                cx,
-                            )),
+                        look::button(SharedString::from(format!("pend-edit-{id}")), "Edit")
+                            .tip("Edit  E")
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.edit_pending(id, cx)
+                            })),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .child(
-                                look::button(SharedString::from(format!("pend-edit-{id}")), "Edit")
-                                    .tip("Edit  E")
-                                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                        this.edit_pending(id, cx)
-                                    })),
-                            )
-                            .child(
-                                look::button(
-                                    SharedString::from(format!("pend-discard-{id2}")),
-                                    "Discard",
-                                )
-                                .tip("Discard  ⌫")
-                                .on_click(cx.listener(
-                                    move |this, _: &ClickEvent, _, cx| {
-                                        this.discard_pending(id2, cx)
-                                    },
-                                )),
-                            )
-                            .child(div().flex_1())
-                            .child(
-                                controls::primary_button("pend-post", "Post", "⌘↵")
-                                    .tip("Post to Jira  ⌘↵")
-                                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                        this.post_pending(id3, cx)
-                                    })),
-                            ),
+                        look::button(SharedString::from(format!("pend-discard-{id2}")), "Discard")
+                            .tip("Discard  ⌫")
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.discard_pending(id2, cx)
+                            })),
                     ),
             )
             .into_any_element()

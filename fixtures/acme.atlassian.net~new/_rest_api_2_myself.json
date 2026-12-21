@@ -1,0 +1,11 @@
+{
+ "accountId": "u-new",
+ "displayName": "You",
+ "active": true,
+ "avatarUrls": {
+  "48x48": ""
+ },
+ "emailAddress": "you@acme.example",
+ "timeZone": "Europe/London",
+ "locale": "en_GB"
+}
