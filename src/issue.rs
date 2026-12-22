@@ -320,8 +320,9 @@ impl Page {
             .flex()
             .flex_col()
             .gap(px(22.))
-            // The Design's column holds its parts at most 760 wide (`.ocol > *`): its rules end there.
-            .max_w(px(760.))
+            // Its parts run up to the side panel, 40 short of it as from the page's edge, short of a very wide window
+            // (the owner, 2026-12-22: The Design's 760 left a meaningless room before the panel, as on a request).
+            .max_w(px(1040.))
             .children(changed)
             .child(head)
             .children(refused)
@@ -1937,7 +1938,14 @@ impl Page {
         }
         // Link open: a row of its own under the links, as Design's (158).
         if open {
-            body = body.child(div().px(px(16.)).pt(px(8.)).child(self.link_card(cx)));
+            // Its relation's words under the rows' (16 in), the key typed under their keys (the owner, 2026-12-22).
+            body = body.child(
+                div()
+                    .pl(px(10.))
+                    .pr(px(16.))
+                    .pt(px(8.))
+                    .child(self.link_card(cx)),
+            );
         }
         section_with(head).child(body.pb(px(6.))).into_any_element()
     }
@@ -2038,13 +2046,17 @@ impl Page {
             relations.clone(),
         );
         let at_now = link.relation;
+        // As wide as the rows' relation column, its words where theirs start: 6 in from its edge, 10 from the card's.
         let rel = div()
             .id("tasks-link-relation")
             .flex_none()
+            .w(px(100.))
             .h(px(28.))
-            .px(px(8.))
+            .pl(px(6.))
+            .pr(px(6.))
             .flex()
             .items_center()
+            .justify_between()
             .gap(px(4.))
             .rounded(px(6.))
             .border_1()
@@ -2053,10 +2065,11 @@ impl Page {
             .text_color(theme::text())
             .cursor_pointer()
             .hover(|d| d.bg(theme::hover()))
-            .child(picked)
+            .child(div().min_w_0().truncate().child(picked))
             .child(
                 icons::icon("chevron")
                     .size(px(12.))
+                    .flex_none()
                     .text_color(theme::muted()),
             )
             .tip("The relation  ⇥")
@@ -2187,7 +2200,7 @@ impl Page {
                     .min_w_0()
                     .flex()
                     .items_center()
-                    .gap(px(6.))
+                    .gap(px(4.))
                     .child(rel)
                     .child(
                         div().relative().flex_1().min_w_0().children(results).child(
@@ -2200,7 +2213,8 @@ impl Page {
                                     .px(px(8.))
                                     .flex()
                                     .items_center()
-                                    .gap(px(6.))
+                                    // The glyph where the rows' state marks are, the words where their keys start.
+                                    .gap(px(10.))
                                     .rounded(px(6.))
                                     .bg(theme::base())
                                     .border_1()
@@ -2211,9 +2225,11 @@ impl Page {
                                     })
                                     .text_size(px(12.))
                                     .child(
-                                        icons::icon("search")
-                                            .size(px(12.))
-                                            .text_color(theme::faint()),
+                                        div().w(px(14.)).flex_none().flex().justify_center().child(
+                                            icons::icon("search")
+                                                .size(px(12.))
+                                                .text_color(theme::faint()),
+                                        ),
                                     )
                                     .child(field),
                                 crate::page::INPUT_POP,
@@ -2777,8 +2793,11 @@ impl Page {
                             .text_color(theme::agent())
                             .text_size(px(11.))
                             .child(icons::icon("lock").size(px(10.)).text_color(theme::agent()))
-                            .child("Waiting for you · only you see it")
-                            .tip(format!("Written by {}", p.agent)),
+                            .child("Waiting for you")
+                            .tip(format!(
+                                "Written by {}: only you see it until you post it",
+                                p.agent
+                            )),
                     )
                     .child(
                         div()
@@ -3033,11 +3052,9 @@ impl Page {
             )
             .into_any_element();
         }
-        let tone = if agent {
-            theme::agent()
-        } else {
-            theme::accent()
-        };
+        // Each audience its hue, as Artoo's pill: your agent's purple, everyone on the issue Jira's blue (the owner,
+        // 2026-12-22: a public comment a colour of its own, a plugin's to give).
+        let tone = if agent { theme::agent() } else { theme::info() };
         // Who reads it, as Design's audience pill (`.ocomp .aud`): its glyph, who, ▾; ⇥ or a click switches it.
         let to = div()
             .id("tasks-comment-to")
@@ -3050,25 +3067,20 @@ impl Page {
             .text_size(px(12.))
             .whitespace_nowrap()
             .cursor_pointer()
-            .map(|s| match agent {
-                true => s.bg(gpui::Rgba { a: 0.10, ..tone }).text_color(tone),
-                false => s.bg(theme::overlay(5)).text_color(theme::body()),
-            })
+            .bg(gpui::Rgba { a: 0.10, ..tone })
+            .text_color(tone)
+            .hover(move |s| s.bg(gpui::Rgba { a: 0.16, ..tone }))
             .child(
                 icons::icon(if agent { "bot" } else { "users" })
                     .size(px(12.))
-                    .text_color(if agent { tone } else { theme::muted() }),
+                    .text_color(tone),
             )
             .child(if agent {
                 "Your agent".to_owned()
             } else {
                 format!("Everyone on {key}")
             })
-            .child(
-                icons::icon("chevron-down")
-                    .size(px(10.))
-                    .text_color(theme::muted()),
-            )
+            .child(icons::icon("chevron-down").size(px(10.)).text_color(tone))
             .tip(format!(
                 "Who reads it  ⇥ {}",
                 if agent {
@@ -3609,12 +3621,21 @@ impl Page {
                 MrState::Closed => ("Closed", theme::removed()),
             };
             let number = m.iid;
+            // Its title wraps, up to three lines (the owner, 2026-12-22: no cut here); the glyph, number and dot on its
+            // first line.
             body = body.child(
                 row(SharedString::from(format!("dev-request-{number}")))
+                    .h_auto()
+                    .min_h(px(28.))
+                    .py(px(5.))
+                    .items_start()
+                    .line_height(px(18.))
                     .child(
-                        icons::icon("merge")
-                            .size(px(13.))
-                            .text_color(theme::muted()),
+                        div().h(px(18.)).flex().items_center().child(
+                            icons::icon("merge")
+                                .size(px(13.))
+                                .text_color(theme::muted()),
+                        ),
                     )
                     .child(
                         div()
@@ -3626,11 +3647,19 @@ impl Page {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .truncate()
+                            .overflow_hidden()
+                            .line_clamp(3)
+                            .text_ellipsis()
                             .text_color(theme::text())
                             .child(m.title.clone()),
                     )
-                    .child(div().flex_none().size(px(6.)).rounded_full().bg(color))
+                    .child(
+                        div()
+                            .h(px(18.))
+                            .flex()
+                            .items_center()
+                            .child(div().flex_none().size(px(6.)).rounded_full().bg(color)),
+                    )
                     .tip_two(
                         format!("!{number} {}", m.title),
                         format!("{state} · {}", m.source),

@@ -968,8 +968,9 @@ impl Page {
                 PopKind::Sprints => 400.,
                 _ => 260.,
             }))
-            // The labels' field in the value's place and its width, its chips wrapping in it (The Design's 133).
-            .when(fills, |d| d.w_full())
+            // The labels' list a card of its own under their field, wider than it, its right edge under the field's so
+            // it opens inside the panel (the owner, 2026-12-22: the list not bound to the input).
+            .when(fills, |d| d.w(px(280.)).self_end())
             .max_h(px(420.))
             .flex()
             .flex_col()
@@ -982,7 +983,9 @@ impl Page {
             .shadow_lg()
             .text_size(px(13.))
             .occlude()
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_pop(cx)))
+            .when(!fills, |d| {
+                d.on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_pop(cx)))
+            })
             .when(!body.title.is_empty(), |d| {
                 d.child(
                     div()
@@ -995,7 +998,9 @@ impl Page {
                 )
             });
         // The filter heads the menu, a row of its own over a rule, as Design's menus (Design round 79, A1); the sprint
-        // picker's takes letters once `/` or a click asks for it, its key unsaid.
+        // picker's takes letters once `/` or a click asks for it, its key unsaid. The labels' is a field of its own in
+        // the value's place and its width, its chips wrapping in it (The Design's 133), the list under it.
+        let mut labels_field = None;
         if let Some(placeholder) = &body.filter {
             let shown = pop.filter.clone();
             // The labels the issue wears, chips before what is typed, each × taking it off (Design 133).
@@ -1017,19 +1022,34 @@ impl Page {
                 )
                 .into_any_element()
             });
-            card = card.child(artoo_plugin_sdk::shell::input_box(
+            let boxed = artoo_plugin_sdk::shell::input_box(
                 div()
                     .id("tasks-pop-filter")
-                    .mt(px(-4.))
-                    .mb(px(4.))
                     .h(px(36.))
                     .px(px(12.))
                     .flex()
                     .flex_none()
                     .items_center()
                     .gap(px(8.))
-                    .border_b_1()
-                    .border_color(theme::border())
+                    .map(|d| match fills {
+                        true => d
+                            .px(px(8.))
+                            .rounded(px(6.))
+                            .bg(theme::floating())
+                            .border_1()
+                            .border_color(if typing {
+                                theme::focus()
+                            } else {
+                                theme::float_ring()
+                            })
+                            .shadow_md()
+                            .occlude(),
+                        false => d
+                            .mt(px(-4.))
+                            .mb(px(4.))
+                            .border_b_1()
+                            .border_color(theme::border()),
+                    })
                     .when(labels, |d| {
                         d.h_auto().min_h(px(36.)).py(px(6.)).flex_wrap().gap(px(4.))
                     })
@@ -1069,7 +1089,11 @@ impl Page {
                     })),
                 INPUT_POP,
                 &self.frame,
-            ));
+            );
+            match fills {
+                true => labels_field = Some(boxed),
+                false => card = card.child(boxed),
+            }
         }
         if body.reading && body.rows.is_empty() {
             card = card.child(
@@ -1350,7 +1374,19 @@ impl Page {
                     .children(link),
             );
         }
-        card.into_any_element()
+        match labels_field {
+            Some(field) => div()
+                .id("tasks-pop-labels")
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_pop(cx)))
+                .child(field)
+                .child(card)
+                .into_any_element(),
+            None => card.into_any_element(),
+        }
     }
 
     /// A move that asks for fields (Done's resolution): its states, each field's values, Cancel and Move ↵.
@@ -1428,6 +1464,8 @@ impl Page {
                     .child(
                         controls::outline_button("")
                             .id(SharedString::from(format!("ask-{fx}")))
+                            // Its pill a shade over the card, as the comment's field (Design's 169).
+                            .bg(theme::overlay(2))
                             .flex()
                             .items_center()
                             .gap(px(4.))
@@ -1479,7 +1517,8 @@ impl Page {
                         .px(px(8.))
                         .py(px(5.))
                         .rounded(px(6.))
-                        .bg(theme::dialog())
+                        // A field a shade over the card, as Design's (`.s-d .inp`: overlay-02), not darker.
+                        .bg(theme::overlay(2))
                         .border_1()
                         .border_color(theme::island_border())
                         .flex()

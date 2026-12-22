@@ -2804,10 +2804,10 @@ impl Page {
                     .pb(px(0.))
                     .rounded(px(8.))
                     // Each column a box a shade over the page in its hairline, the Backlog's as the rest (Design
-                    // round 80, C3: the board in columns as it was redrawn last).
-                    .bg(theme::card())
+                    // round 80, C3, `.sx-box .tcol`: overlay-03, its ring overlay-05).
+                    .bg(theme::overlay(3))
                     .border_1()
-                    .border_color(theme::border())
+                    .border_color(theme::overlay(5))
                     // Tasks' own page holds the boards' cards together: none is dropped into its kinds.
                     .when(!own, |d| {
                         d.drag_over::<Dragged>(|d, _, _, _| d.bg(theme::hover()))
