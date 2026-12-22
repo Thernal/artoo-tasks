@@ -1464,8 +1464,10 @@ impl Page {
                     .child(
                         controls::outline_button("")
                             .id(SharedString::from(format!("ask-{fx}")))
-                            // Its pill a shade over the card, as the comment's field (Design's 169).
-                            .bg(theme::overlay(2))
+                            // Its pill a shade over the card, as The Design's 169 (overlay-03), with no shadow: the outlined
+                            // button's shows through its fill and darkens it to the card's own colour (the owner, 2026-12-22).
+                            .bg(theme::overlay(3))
+                            .shadow_none()
                             .flex()
                             .items_center()
                             .gap(px(4.))
