@@ -1016,8 +1016,8 @@ impl Accounts {
             .as_ref()
             .is_some_and(|f| f.key.as_deref() == Some(&host));
         let (h1, h2) = (host.clone(), host.clone());
-        // Its state on its line, as an account's (The Design's 245): signed in, testing, what a test said, or not
-        // reached since a time; how it signs in is the state's tooltip.
+        // Its state under its site, as an account's: signed in, testing, what a test said, or not reached since a
+        // time; how it signs in is the state's tooltip.
         let signed = |glyph: &'static str, colour, words: String| {
             div()
                 .flex()
@@ -1117,19 +1117,6 @@ impl Accounts {
                                     .children(who.clone().map(|w| {
                                         div().min_w_0().text_color(theme::muted()).child(w)
                                     }))
-                                    .child(
-                                        div()
-                                            .id(SharedString::from(format!(
-                                                "tracker-detail-{host}"
-                                            )))
-                                            .flex_none()
-                                            .text_size(px(12.))
-                                            .child(detail)
-                                            .when_some(why, |d, (title, line)| {
-                                                d.tip_two(title, line)
-                                            })
-                                            .when(bad.is_none(), |d| d.tip(how.clone())),
-                                    )
                                     .children(projects.map(|n| {
                                         div()
                                             .id(SharedString::from(format!("tracker-count-{host}")))
@@ -1146,6 +1133,16 @@ impl Accounts {
                                             .child(n.to_string())
                                             .tip(artoo_plugin_sdk::kit::format::plural(n, &unit))
                                     })),
+                            )
+                            // Its state under the site and who, as an account's (the owner, 2026-12-22).
+                            .child(
+                                div()
+                                    .id(SharedString::from(format!("tracker-detail-{host}")))
+                                    .flex()
+                                    .text_size(px(12.))
+                                    .child(detail)
+                                    .when_some(why, |d, (title, line)| d.tip_two(title, line))
+                                    .when(bad.is_none(), |d| d.tip(how.clone())),
                             ),
                     )
                     .children(chips)
