@@ -171,7 +171,6 @@ pub fn compose(target: Target, text: &str) -> Compose {
         closed: None,
         page: None,
         file: None,
-        answers: None,
         attachments: Vec::new(),
         emoji: None,
     }
@@ -1119,6 +1118,8 @@ impl Page {
             mark,
             both: false,
             switch: false,
+            // Everyone on the issue in the tracker's blue, as the issue's own audience pill (the owner, 2026-12-22).
+            hue: Some(theme::info()),
         };
         let foot_page = cx.entity().downgrade();
         let on: OnFoot = Rc::new(move |event, cx| {
