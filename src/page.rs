@@ -1199,6 +1199,7 @@ impl Page {
             measure: div().into_any_element(),
             link_base: None,
             clip: false,
+            preview: true,
         };
         let input = note.compose.render_input(look, acts, cx);
         artoo_plugin_sdk::shell::input_box(

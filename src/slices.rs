@@ -277,12 +277,12 @@ pub fn sprint_facts(sprint: &Sprint, count: Option<usize>, now: i64) -> Vec<Fact
             .collect();
     }
     let mut out = Vec::new();
-    out.extend(count.map(|n| Fact::Glyph("square-check", grouped(n), false)));
+    out.extend(count.map(|n| Fact::Glyph(crate::glyphs::SQUARE_CHECK, grouped(n), false)));
     let future = sprint.state == "future";
     let day = if future { &sprint.start } else { &sprint.end };
     out.extend(
         day.as_deref()
-            .map(|d| Fact::Glyph("calendar", day_words(d), false)),
+            .map(|d| Fact::Glyph(crate::glyphs::CALENDAR, day_words(d), false)),
     );
     if !future
         && let Some((left, few)) = sprint.end.as_deref().and_then(|e| days_left_short(e, now))
@@ -1019,16 +1019,16 @@ mod tests {
         assert_eq!(
             sprint_facts(&active, Some(2123), now),
             vec![
-                Fact::Glyph("square-check", "2,123".into(), false),
-                Fact::Glyph("calendar", "Sat 28 Nov".into(), false),
+                Fact::Glyph(crate::glyphs::SQUARE_CHECK, "2,123".into(), false),
+                Fact::Glyph(crate::glyphs::CALENDAR, "Sat 28 Nov".into(), false),
                 Fact::Glyph("clock", "5d".into(), false),
             ]
         );
         assert_eq!(
             sprint_facts(&future, Some(0), now),
             vec![
-                Fact::Glyph("square-check", "0".into(), false),
-                Fact::Glyph("calendar", "Thu 3 Dec".into(), false),
+                Fact::Glyph(crate::glyphs::SQUARE_CHECK, "0".into(), false),
+                Fact::Glyph(crate::glyphs::CALENDAR, "Thu 3 Dec".into(), false),
             ]
         );
         assert_eq!(

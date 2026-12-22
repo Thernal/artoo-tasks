@@ -320,7 +320,8 @@ impl Page {
             .flex()
             .flex_col()
             .gap(px(22.))
-            .max_w(px(960.))
+            // The Design's column holds its parts at most 760 wide (`.ocol > *`): its rules end there.
+            .max_w(px(760.))
             .children(changed)
             .child(head)
             .children(refused)
@@ -348,52 +349,46 @@ impl Page {
                         this.attach_files(paths.paths().to_vec(), cx)
                     }))
             })
+            // As The Design's issue page (round 75; The Design's 160): the head and the sections bare in a column 40
+            // in, which scrolls on its own; the details in a column 300 wide behind a rule at the page's right, its
+            // sections between hairlines, staying where they are while the column scrolls.
             .child(
                 div()
-                    .id("tasks-issue")
+                    .flex()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.issue_scroll)
-                    // As Design's issue page (round 75): the head and the sections bare in a column 40 in, the
-                    // details in a column 300 wide behind a rule at the page's right, its sections between hairlines.
                     .child(
                         div()
-                            .flex()
-                            .min_h_full()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .px(px(40.))
-                                    .pt(px(28.))
-                                    .pb(px(28.))
-                                    .child(main),
-                            )
-                            .child({
-                                let side: Vec<AnyElement> = std::iter::once(details)
-                                    .chain(development)
-                                    .chain(activity)
-                                    .collect();
-                                let count = side.len();
-                                div()
-                                    .w(px(300.))
-                                    .flex_none()
-                                    .border_l_1()
-                                    .border_color(theme::island_border())
-                                    .px(px(16.))
-                                    .py(px(4.))
-                                    .flex()
-                                    .flex_col()
-                                    .children(side.into_iter().enumerate().map(|(ix, s)| {
-                                        div()
-                                            .when(ix + 1 < count, |d| {
-                                                d.border_b_1().border_color(theme::island_border())
-                                            })
-                                            .child(s)
-                                    }))
-                            }),
-                    ),
+                            .id("tasks-issue")
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.issue_scroll)
+                            .child(div().px(px(40.)).pt(px(28.)).pb(px(28.)).child(main)),
+                    )
+                    .child({
+                        let side: Vec<AnyElement> = std::iter::once(details)
+                            .chain(development)
+                            .chain(activity)
+                            .collect();
+                        let count = side.len();
+                        div()
+                            .id("tasks-issue-side")
+                            .w(px(300.))
+                            .flex_none()
+                            .overflow_y_scroll()
+                            .border_l_1()
+                            .border_color(theme::island_border())
+                            .child(div().px(px(16.)).py(px(4.)).flex().flex_col().children(
+                                side.into_iter().enumerate().map(|(ix, s)| {
+                                    div()
+                                        .when(ix + 1 < count, |d| {
+                                            d.border_b_1().border_color(theme::island_border())
+                                        })
+                                        .child(s)
+                                }),
+                            ))
+                    }),
             )
             .into_any_element()
     }
@@ -1224,6 +1219,7 @@ impl Page {
             measure: div().into_any_element(),
             link_base: None,
             clip: false,
+            preview: true,
         };
         // The section is the editor: its outline lit, no box of its own inside it (the owner, 2026-11-26: no
         // container in a container).
@@ -2598,7 +2594,8 @@ impl Page {
                     .child(issue.comments.len().to_string()),
             );
         // A pending note says so on its own card, Waiting for you: the head counts what is posted (The Design's 170).
-        let mut list = div().flex().flex_col().gap(px(14.)).px(px(16.)).py(px(12.));
+        // The comments and the composer from the column's edge to its rule's end, as The Design's (`.iz-cms`, 160).
+        let mut list = div().flex().flex_col().gap(px(14.)).px(px(8.)).py(px(12.));
         if issue.comments.is_empty() && pending.is_empty() {
             list = list.child(
                 div()
@@ -2689,7 +2686,8 @@ impl Page {
             .group("cmt")
             .flex()
             .gap(px(10.))
-            .child(look::face(&who, mine, 24.))
+            // The Design's small face (`.av.sm`, 18).
+            .child(look::face(&who, mine, 18.))
             .child(
                 div()
                     .flex_1()
@@ -3005,7 +3003,7 @@ impl Page {
                     .text_size(px(13.))
                     .text_color(theme::muted())
                     .cursor_text()
-                    .child(look::face("you", true, 20.))
+                    .child(look::face("you", true, 18.))
                     .child("Leave a comment…")
                     .child(div().flex_1())
                     .child(
@@ -3154,8 +3152,18 @@ impl Page {
             },
             head: Some(to.into_any_element()),
             lead: None,
-            tools: crate::page::tools(),
-            tail: vec![cancel.into_any_element(), send.into_any_element()],
+            // The Design's comment tools: Mention after List, no Preview's eye (160).
+            tools: [
+                crate::page::tools(),
+                vec![artoo_plugin_sdk::core::markdown::Helper::Mention],
+            ]
+            .concat(),
+            // A new comment has Comment alone, as The Design's (160); an edit or a note for the agent its ✕ too.
+            tail: if editing || agent {
+                vec![cancel.into_any_element(), send.into_any_element()]
+            } else {
+                vec![send.into_any_element()]
+            },
             folded: false,
             focused: true,
             lines: None,
@@ -3164,6 +3172,7 @@ impl Page {
             link_base: None,
             // A comment takes a pasted screenshot, a dropped file or the clip's: the tracker's attachments.
             clip: true,
+            preview: false,
         };
         let Some(c) = self.issue.comment.as_ref() else {
             return div().into_any_element();

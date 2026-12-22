@@ -68,10 +68,15 @@ fn listed(host: &str, n: &News, s: &Store) -> Listed {
         at: n.at,
         tag: n.row.key.clone(),
         place,
-        facts: vec![
-            ("State".into(), n.row.state.name.clone()),
-            ("Assignee".into(), assignee),
-        ],
+        // Jira's words, as The Design's 216 labels them: Status, Assignee, the sprint when the issue is in one.
+        facts: [
+            Some(("Status".into(), n.row.state.name.clone())),
+            Some(("Assignee".into(), assignee)),
+            (n.row.sprint.as_ref()).map(|sp| ("Sprint".into(), sp.name.clone())),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         // The pane's head says the key already (Design round 90, A4): `Open issue`, its facts `The issue`.
         open: "Open issue".into(),
         who: n.who.clone(),

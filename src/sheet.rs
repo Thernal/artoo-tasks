@@ -1289,6 +1289,7 @@ impl Page {
             measure: div().into_any_element(),
             link_base: None,
             clip: false,
+            preview: true,
         };
         // On the sheet's own colour, no box of its own while it has not the keyboard (Design round 78, C1).
         // Its words under the title's first letter, as The Design's `.nt-desc` (127): the input's own inset taken back.

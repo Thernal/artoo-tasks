@@ -1311,9 +1311,8 @@ fn test_button(id: SharedString, unreached: bool) -> gpui::Stateful<gpui::Div> {
     match unreached {
         true => controls::row_button(id, "Retry").tip("Read its boards again"),
         // On a button's ground beside Change, as the design draws it (the owner, 2026-11-26).
-        false => {
-            controls::row_icon_button(id, "activity").tip_two("Test", "Who the token is, read now")
-        }
+        false => controls::row_icon_button(id, crate::glyphs::ACTIVITY)
+            .tip_two("Test", "Who the token is, read now"),
     }
 }
 

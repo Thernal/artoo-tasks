@@ -16,6 +16,7 @@ mod cache;
 mod connect;
 mod flights;
 mod fresh;
+mod glyphs;
 mod held;
 mod issue;
 mod jira;
@@ -294,6 +295,7 @@ pub(crate) fn kept_open<T: 'static>(
 }
 
 fn install(cx: &mut App) {
+    glyphs::add();
     spaces::add(
         cx,
         SpaceInfo {

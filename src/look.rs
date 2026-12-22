@@ -10,7 +10,7 @@ use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::{discussion, icons, motion, px, theme};
 
 /// Tasks' glyph, its tab's and its notices' in the Inbox: the design's square with a check (the owner, 2026-11-27).
-pub const TASKS_ICON: &str = "square-check";
+pub const TASKS_ICON: &str = crate::glyphs::SQUARE_CHECK;
 
 /// A colour as the marks mix it: `c` at `alpha`.
 pub fn tint(c: impl Into<Hsla>, alpha: f32) -> Hsla {

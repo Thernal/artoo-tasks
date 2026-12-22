@@ -1322,7 +1322,7 @@ impl Page {
                     .gap(px(4.))
                     .when(fold.is_some(), |d| {
                         d.child(
-                            icons::icon("calendar")
+                            icons::icon(crate::glyphs::CALENDAR)
                                 .size(px(12.))
                                 .text_color(theme::muted()),
                         )
@@ -1849,7 +1849,7 @@ impl Page {
             }
             Empty::NotYours(count) => (
                 // A task ticked, as The Design's 125 draws it: not a person.
-                "square-check",
+                crate::glyphs::SQUARE_CHECK,
                 format!("Nothing of yours {here}"),
                 // A board's says where they are (The Design's 125: `6 cards are on this board, …`), a sprint's not (141).
                 count
@@ -2527,7 +2527,7 @@ impl Page {
                     .items_center()
                     .gap(px(6.))
                     .child(
-                        icons::icon("square-check")
+                        icons::icon(crate::glyphs::SQUARE_CHECK)
                             .size(px(14.))
                             .text_color(theme::accent()),
                     )

@@ -705,7 +705,8 @@ impl Page {
                     })
                     .collect();
                 if !s.faces.is_empty() {
-                    let mut clear = PopRow::new(Lead::Icon("eraser"), "Clear", Act::Face(None));
+                    let mut clear =
+                        PopRow::new(Lead::Icon(crate::glyphs::ERASER), "Clear", Act::Face(None));
                     clear.rule = true;
                     rows.push(clear);
                 }
@@ -2088,7 +2089,7 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
             Act::Slice(SliceId::All),
         );
         r.hint = (sl.counts(&SliceId::All, &info).0).map(grouped);
-        r.hint_glyph = Some("square-check");
+        r.hint_glyph = Some(crate::glyphs::SQUARE_CHECK);
         r.key = Some('a');
         r.tip = Some("Every active sprint, each its own group  A".into());
         r.checked = view == Some(&SliceId::All);
@@ -2118,7 +2119,7 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
         r.hint = (sl.reads.get(&SliceId::Backlog))
             .and_then(|r| r.count)
             .map(grouped);
-        r.hint_glyph = Some("square-check");
+        r.hint_glyph = Some(crate::glyphs::SQUARE_CHECK);
         r.key = Some('b');
         r.tip = Some("The issues in no sprint  B".into());
         r.rule = true;
