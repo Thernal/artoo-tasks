@@ -1016,28 +1016,29 @@ impl Accounts {
             .as_ref()
             .is_some_and(|f| f.key.as_deref() == Some(&host));
         let (h1, h2) = (host.clone(), host.clone());
+        // Its state on its line, as an account's (The Design's 245): signed in, testing, what a test said, or not
+        // reached since a time; how it signs in is the state's tooltip.
+        let signed = |glyph: &'static str, colour, words: String| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .text_color(colour)
+                .child(icons::icon(glyph).size(px(12.)).text_color(colour))
+                .child(words)
+        };
         let detail = match (&bad, &tested) {
-            (_, Some(Read::Done(who))) => div().text_color(theme::added()).child(who.clone()),
+            (_, Some(Read::Done(who))) => signed("check", theme::added(), who.clone()),
             (_, Some(Read::Failed(why))) => div().text_color(theme::removed()).child(why.clone()),
             (_, Some(Read::Reading)) => div().text_color(theme::faint()).child("Testing…"),
-            (Some(_), None) => div()
-                .flex()
-                .items_center()
-                .gap(px(5.))
-                .text_color(theme::warning())
-                .child(
-                    icons::icon("alert")
-                        .size(px(12.))
-                        .text_color(theme::warning()),
-                )
-                .child("Can’t reach")
-                .children(since.clone()),
-            (None, None) => div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(div().text_color(theme::faint()).child(how))
-                .children(who.map(|w| div().text_color(theme::muted()).child(w))),
+            (Some(_), None) => {
+                signed("alert", theme::warning(), "Can’t reach".to_owned()).children(since.clone())
+            }
+            (None, None) => signed("check", theme::added(), "Signed in".to_owned()),
+        };
+        let how = match &who {
+            Some(w) => format!("{how} · {w}"),
+            None => how,
         };
         // The hover's title and quieter line: the boards still shown, else why there are none.
         let why = bad.clone().map(|why| {
@@ -1084,7 +1085,8 @@ impl Accounts {
                     .flex()
                     .items_center()
                     .gap(px(10.))
-                    .min_h(px(52.))
+                    .min_h(px(44.))
+                    .px(px(16.))
                     .py(px(6.))
                     .child(mark(&kind))
                     .child(
@@ -1102,7 +1104,7 @@ impl Accounts {
                                     .text_size(px(13.))
                                     .child(
                                         div()
-                                            .font_weight(FontWeight::MEDIUM)
+                                            .flex_none()
                                             .text_color(theme::text())
                                             .child(site.named()),
                                     )
@@ -1112,6 +1114,22 @@ impl Accounts {
                                             .text_color(theme::faint())
                                             .child(site.host().to_owned())
                                     }))
+                                    .children(who.clone().map(|w| {
+                                        div().min_w_0().text_color(theme::muted()).child(w)
+                                    }))
+                                    .child(
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "tracker-detail-{host}"
+                                            )))
+                                            .flex_none()
+                                            .text_size(px(12.))
+                                            .child(detail)
+                                            .when_some(why, |d, (title, line)| {
+                                                d.tip_two(title, line)
+                                            })
+                                            .when(bad.is_none(), |d| d.tip(how.clone())),
+                                    )
                                     .children(projects.map(|n| {
                                         div()
                                             .id(SharedString::from(format!("tracker-count-{host}")))
@@ -1128,12 +1146,6 @@ impl Accounts {
                                             .child(n.to_string())
                                             .tip(artoo_plugin_sdk::kit::format::plural(n, &unit))
                                     })),
-                            )
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("tracker-detail-{host}")))
-                                    .child(detail.text_size(px(12.)).truncate())
-                                    .when_some(why, |d, (title, line)| d.tip_two(title, line)),
                             ),
                     )
                     .children(chips)
@@ -1177,11 +1189,15 @@ impl Accounts {
     fn draw(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let sites = self.store.read(cx).sites.clone();
         let missing = self.store.read(cx).missing.clone();
+        // The trackers a card under their heading, as the accounts above them (The Design's 245).
         let mut out = div()
             .flex()
             .flex_col()
-            .pt(px(18.))
-            .child(controls::rows_heading("Trackers"));
+            .rounded(px(8.))
+            .border_1()
+            .border_color(theme::island_border())
+            .bg(theme::card())
+            .overflow_hidden();
         for site in &sites {
             out = out.child(self.row(site, cx));
         }
@@ -1212,6 +1228,7 @@ impl Accounts {
                             .items_center()
                             .gap(px(10.))
                             .h(px(44.))
+                            .px(px(16.))
                             .child(mark(&adding_kind))
                             .child(
                                 div()
@@ -1227,18 +1244,32 @@ impl Accounts {
                     }),
             );
         } else {
+            // The card's last row, its + first, as the accounts' Add an account (The Design's 245).
             out = out.child(
-                // As the design draws it: a button as wide as its words, its + first (the owner, 2026-11-26).
-                div().pt(px(10.)).flex().child(
-                    crate::look::small_button("tracker-add", "")
-                        .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
-                        .child("Add a tracker")
-                        .tip(adds())
-                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open(None, cx))),
-                ),
+                div()
+                    .id("tracker-add")
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .h(px(36.))
+                    .px(px(16.))
+                    .text_size(px(12.))
+                    .text_color(theme::muted())
+                    .cursor_pointer()
+                    .hover(|d| d.bg(theme::hover()).text_color(theme::text()))
+                    .child(icons::icon("plus").size(px(12.)).text_color(theme::muted()))
+                    .child("Add a tracker")
+                    .tip(adds())
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open(None, cx))),
             );
         }
-        out.into_any_element()
+        div()
+            .flex()
+            .flex_col()
+            .pt(px(18.))
+            .child(controls::rows_heading("Trackers"))
+            .child(out)
+            .into_any_element()
     }
 }
 
