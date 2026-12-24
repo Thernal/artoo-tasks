@@ -905,6 +905,8 @@ impl Page {
             .border_1()
             .border_color(theme::removed())
             .shadow_lg()
+            // On a row it stands in a line that never wraps; its own words do.
+            .whitespace_normal()
             .text_size(px(12.))
             .child(
                 div()
@@ -915,14 +917,15 @@ impl Page {
             .child(
                 div()
                     .flex()
-                    .items_center()
+                    .items_end()
                     .gap(px(8.))
                     .text_color(theme::muted())
-                    .child(div().flex_1().child(why))
+                    .child(div().flex_1().min_w_0().child(why))
                     .children(other.map(|o| {
                         let open = o.clone();
                         div()
                             .id("tasks-refused-open")
+                            .flex_none()
                             .text_color(theme::accent())
                             .cursor_pointer()
                             .child(format!("Open {o}"))
