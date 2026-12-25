@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 /// Where the card starts under the bar: it grows downwards, its head staying where it is.
-const TOP: f32 = 140.;
+const TOP: f32 = 180.;
 
 /// Whether `text` names an issue of project `key`: `PAY` in `fix/pay-412-rounding`, not in `repay-412` or `PAY-x`.
 fn names_project(text: &str, key: &str) -> bool {
