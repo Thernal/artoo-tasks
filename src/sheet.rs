@@ -1305,6 +1305,8 @@ impl Page {
                 .ml(px(-14.))
                 .mt(px(-12.))
                 .bg(theme::floating())
+                // No box, written in or not (the owner, 2026-12-26).
+                .border_color(theme::floating())
         });
         // The head: the project and the kind as crumbs, each its menu, then what is being made (Design round 78, C1).
         let letters: String = (if caps.project_keys {
