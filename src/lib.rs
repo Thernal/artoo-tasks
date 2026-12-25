@@ -708,7 +708,8 @@ fn install(cx: &mut App) {
                     view.update(cx, |p, cx| {
                         p.connect(cx);
                         if rest == "-ways" {
-                            p.connect_ways = true;
+                            // As the button does: the card offered by itself steps aside.
+                            p.toggle_ways(cx);
                             return;
                         }
                         let project = p.project().to_owned();

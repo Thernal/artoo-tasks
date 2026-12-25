@@ -176,7 +176,7 @@ impl Page {
     }
 
     /// Other ways and back; what was being typed goes with it.
-    fn toggle_ways(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_ways(&mut self, cx: &mut Context<Self>) {
         self.connect_ways = !self.connect_ways;
         if let Some(accounts) = self.accounts.clone() {
             accounts.update(cx, |a, cx| a.close_in_space(cx));
