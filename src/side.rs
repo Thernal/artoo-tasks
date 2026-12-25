@@ -21,6 +21,7 @@ impl Page {
     pub fn boards_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let project = self.project().to_owned();
         let filter = filter_field(self, self.typing == Some(INPUT_BOARDS));
+        self.store.update(cx, |s, cx| s.read_holds(&project, cx));
         let typed = self.boards_filter.clone();
         let (store, frame) = (self.store.clone(), self.frame.clone());
         let this = cx.entity();
@@ -88,7 +89,10 @@ impl Page {
                         let id = b.key();
                         let on = picked.as_ref() == Some(&id);
                         let key = b.project.clone().filter(|_| keys);
-                        let left = s.kept.slices.get(&id).and_then(left_on);
+                        let left = (s.kept.slices.get(&id).filter(|k| k.count.is_some()))
+                            .or_else(|| s.holds.get(&id))
+                            .or_else(|| s.kept.slices.get(&id))
+                            .and_then(|k| left_on(k, &b.kind));
                         body = body.child(board_row(b, id, on, key, left, &this));
                     }
                 }
@@ -421,7 +425,11 @@ impl Left {
 
     /// The tooltip's part: the slice's whole name and its count.
     fn words(&self) -> String {
-        let at = (!self.name.is_empty()).then(|| format!("opens on {}", self.name));
+        let at = match self.name.as_str() {
+            "" => None,
+            KANBAN => Some(KANBAN.to_owned()),
+            slice => Some(format!("opens on {slice}")),
+        };
         at.into_iter()
             .chain(self.count.clone())
             .collect::<Vec<_>>()
@@ -429,15 +437,20 @@ impl Left {
     }
 }
 
+/// What a board without sprints says in a sprint's place.
+const KANBAN: &str = "Kanban";
+
 /// `None` for a board never opened, or opened and never counted on a slice without a name: its name alone shows.
-fn left_on(kept: &KeptSlice) -> Option<Left> {
+fn left_on(kept: &KeptSlice, kind: &str) -> Option<Left> {
     let count = kept
         .count
         .map(|n| format!("{n} {}", if n == 1 { "issue" } else { "issues" }));
-    (!kept.name.is_empty() || count.is_some()).then(|| Left {
-        name: kept.name.clone(),
-        count,
-    })
+    // A board with no sprints says what it is in the sprint's place.
+    let name = match kept.name.is_empty() && count.is_some() && kind == "kanban" {
+        true => KANBAN.to_owned(),
+        false => kept.name.clone(),
+    };
+    (!name.is_empty() || count.is_some()).then_some(Left { name, count })
 }
 
 /// The boards the boards' page shows for project `project` with `typed` in its filter, in its order: by site, as the
@@ -540,18 +553,20 @@ mod tests {
             name: name.into(),
             count,
         };
-        let sprint = left_on(&kept("Sprint 34", Some(78))).unwrap();
+        let sprint = left_on(&kept("Sprint 34", Some(78)), "scrum").unwrap();
         assert_eq!(sprint.count.as_deref(), Some("78 issues"));
         assert_eq!(sprint.words(), "opens on Sprint 34 · 78 issues");
-        let whole = left_on(&kept("", Some(1))).unwrap();
+        let whole = left_on(&kept("", Some(1)), "simple").unwrap();
         assert_eq!(
             (whole.name.as_str(), whole.words().as_str()),
             ("", "1 issue")
         );
         assert_eq!(
-            left_on(&kept("Backlog", None)).unwrap().words(),
+            left_on(&kept("Backlog", None), "scrum").unwrap().words(),
             "opens on Backlog"
         );
-        assert_eq!(left_on(&kept("", None)), None);
+        assert_eq!(left_on(&kept("", None), "kanban"), None);
+        let kanban = left_on(&kept("", Some(22)), "kanban").unwrap();
+        assert_eq!(kanban.words(), "Kanban · 22 issues");
     }
 }

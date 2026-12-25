@@ -1,12 +1,13 @@
 //! The accounts on trackers, everyone's whichever project reads them: Settings → Accounts, its Trackers group, under
 //! the code hosts — each account, what it reaches and how it signs in, Test and Change; one not reached says so with
 //! Retry; Change opens its fields — the site, the email (Jira Cloud), the token — and what it reaches; Add a tracker.
-//! The space's connect card opens the same form for a new account (`open_in_space`), drawn as a card's fields, and
-//! links what it saves to the project. The accounts are kept in the plugin's `accounts.txt`, each token in
+//! The space's connect card asks a new account in two steps (`open_in_space`, `space_card`): the site alone, then what
+//! that site signs in with, what is known already filled in; what it saves is linked to the project. The accounts are kept in the plugin's `accounts.txt`, each token in
 //! `~/.config/tokens/<key>` (the host for the first account on a site, as the Mac keeps internal hosts' tokens; a
 //! second account's key is `host~name`).
 
 use crate::jira::{self, Site};
+use crate::look;
 use crate::model;
 use crate::store::{Read, Store};
 use crate::trackers::{self, SiteExt};
@@ -16,6 +17,7 @@ use artoo_plugin_sdk::gpui::{
     self, AnyElement, App, ClickEvent, Context, Entity, FontWeight, KeyDownEvent, Render,
     SharedString, Window, div, prelude::*,
 };
+use artoo_plugin_sdk::kit::components::Kind;
 use artoo_plugin_sdk::kit::hover::{Hover, card_frame};
 use artoo_plugin_sdk::kit::{controls, icons, input, monogram, motion, px, room, theme};
 use artoo_plugin_sdk::shell::marks::{self, Mark};
@@ -29,6 +31,28 @@ pub const INPUT: &str = "tasks.accounts";
 
 /// The fold of a form's Email field.
 const EMAIL: &str = "tracker-email";
+
+/// Where a new account asked in a space is: its site first, then what the site signs in with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Site,
+    Token,
+}
+
+/// A new account a space asks for (`Accounts::open_in_space`).
+struct InSpace {
+    /// The project whose space it is: what is saved, that project reads.
+    project: String,
+    /// The kind asked for (`jira`, `trello`, a plugin's), while no site says it.
+    kind: String,
+    step: Step,
+    /// Where its site was found, in words: `Linked in !398`.
+    from: Option<String>,
+    /// Which account on its site it is: 1 for the first; from the second on it has a label.
+    nth: usize,
+    /// Opened by the card itself, nothing typed yet: a site found later takes its place.
+    offered: bool,
+}
 
 /// A tracker's fields as Change shows them.
 struct Form {
@@ -46,10 +70,8 @@ struct Form {
     marked: Vec<usize>,
     /// The site is being read before it is kept.
     reading: bool,
-    /// The project whose space opened it: what it saves, that project reads.
-    project: Option<String>,
-    /// The site is the kind's own (Trello's): not asked.
-    fixed: bool,
+    /// The space that asks it; none in Settings.
+    space: Option<InSpace>,
 }
 
 impl Form {
@@ -76,24 +98,38 @@ impl Form {
             why: None,
             marked: Vec::new(),
             reading: false,
-            project: None,
-            fixed: false,
+            space: None,
         }
     }
 
-    /// Whether field `ix` is asked: the site unless it is the kind's own, the user when the kind has one — Jira's
-    /// email on a Cloud host alone, as a server refuses a token sent with one.
+    /// Whether field `ix` is asked: the user when the kind has one — Jira's email on a Cloud host alone, as a server
+    /// refuses a token sent with one. In a space, the site on its own first, and a label only for another account on
+    /// one site.
     fn asks(&self, ix: usize) -> bool {
+        if let Some(space) = &self.space {
+            match (space.step, ix) {
+                (Step::Site, _) => return ix == 0,
+                (Step::Token, 0) => return false,
+                (Step::Token, 3) => return space.nth > 1,
+                _ => {}
+            }
+        }
         match ix {
-            0 => !self.fixed,
+            0 => true,
             1 => {
                 let kind = self.kind();
                 kind.user.is_some()
                     && (kind.id != trackers::JIRA || trackers::cloud_host(&self.host()))
             }
-            3 => self.kind().id == trackers::JIRA && !self.fixed,
+            3 => self.kind().id == trackers::JIRA,
             _ => true,
         }
+    }
+
+    /// Field `ix` holding `value`, as if typed.
+    fn fill(&mut self, ix: usize, value: String) {
+        self.edits[ix] = TextEdit::new(value.clone());
+        self.fields[ix] = value;
     }
 
     /// The host of the site typed: `jira.example.com` of `https://jira.example.com/`.
@@ -267,32 +303,154 @@ impl Accounts {
         self.folding(EMAIL, asks, field?)
     }
 
-    /// A new account of kind `kind` (`jira`, `trello`, a plugin's) asked in project `project`'s space: its form, on
-    /// the kind's own site when it has one.
+    /// A new account of kind `kind` (`jira`, `trello`, a plugin's) asked in project `project`'s space: its site, unless
+    /// the kind has one of its own.
     pub fn open_in_space(&mut self, kind: &str, project: String, cx: &mut Context<Self>) {
         let own = (trackers::kinds().into_iter())
             .find(|k| k.id == kind)
             .and_then(|k| k.hosts.iter().find(|h| !h.starts_with('*')).cloned());
-        let mut form = match &own {
-            Some(host) => Form::filled(None, format!("https://{host}")),
-            None => Form::new(None),
-        };
-        form.project = Some(project);
-        form.fixed = own.is_some();
-        if form.fixed {
-            form.step(false);
+        self.begin(kind, project, false, cx);
+        if let Some(host) = own {
+            self.at_site(&host, None, cx);
         }
-        self.form = Some(form);
         self.frame.take_keyboard(INPUT, cx);
         cx.notify();
     }
 
-    /// The form filled for a picture: `site=…&email=…&label=…&token=…`, and `save` presses Connect.
-    pub fn snapshot_fill(&mut self, fill: &str, cx: &mut Context<Self>) {
+    fn begin(&mut self, kind: &str, project: String, offered: bool, cx: &mut Context<Self>) {
+        let mut form = Form::new(None);
+        form.space = Some(InSpace {
+            project,
+            kind: kind.to_owned(),
+            step: Step::Site,
+            from: None,
+            nth: 1,
+            offered,
+        });
+        self.form = Some(form);
+        cx.notify();
+    }
+
+    /// The card's own first question for project `project`, which has no account to offer: what the site `linked` — its
+    /// host and where it was found — signs in with, else which site. What is being typed stays.
+    pub fn offer_in_space(
+        &mut self,
+        project: &str,
+        linked: Option<(String, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        let known = (self.form.as_ref()).and_then(|f| f.space.as_ref().map(|s| (f, s)));
+        if let Some((form, space)) = known {
+            let untouched = space.offered && form.fields.iter().all(|f| f.trim().is_empty());
+            if space.project == project && !(untouched && linked.is_some()) {
+                return;
+            }
+        }
+        self.begin(trackers::JIRA, project.to_owned(), true, cx);
+        if let Some((host, from)) = linked {
+            self.at_site(&host, Some(from), cx);
+        }
+    }
+
+    /// The form at its second step, on `host`: the caret in the first field with nothing in it, the email filled from
+    /// git on Jira Cloud.
+    fn at_site(&mut self, host: &str, from: Option<String>, cx: &mut Context<Self>) {
+        let on_host = (self.store.read(cx).sites.iter())
+            .filter(|s| s.host() == host)
+            .count();
         let Some(form) = self.form.as_mut() else {
             return;
         };
+        let Some(space) = form.space.as_mut() else {
+            return;
+        };
+        space.step = Step::Token;
+        space.nth = on_host + 1;
+        space.from = from.or(space.from.take());
+        let (nth, project) = (space.nth, space.project.clone());
+        form.fill(0, format!("https://{host}"));
+        form.why = None;
+        form.marked.clear();
+        if form.asks(3) {
+            form.fill(3, format!("{host} {nth}"));
+        }
+        form.at = if form.asks(1) { 1 } else { 2 };
+        // A second account is another person's or another role's: whose is not known.
+        if form.kind().id == trackers::JIRA && form.asks(1) && nth == 1 {
+            let read = cx.background_spawn(async move { git_email(&project) });
+            cx.spawn(async move |this, cx| {
+                let Some(email) = read.await else { return };
+                this.update(cx, |a, cx| {
+                    let form = (a.form.as_mut()).filter(|f| f.asks(1) && f.fields[1].is_empty());
+                    if let Some(form) = form {
+                        form.fill(1, email);
+                        if form.at == 1 {
+                            form.at = 2;
+                        }
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
+        cx.notify();
+    }
+
+    /// Continue under the site: read once, with no account, to know it answers; then what it signs in with.
+    fn site_typed(&mut self, cx: &mut Context<Self>) {
+        let Some(form) = self.form.as_mut() else {
+            return;
+        };
+        let host = form.host();
+        let Some(space) = form
+            .space
+            .as_ref()
+            .filter(|_| !form.reading && !host.is_empty())
+        else {
+            return;
+        };
+        let wanted = trackers::kind(&space.kind);
+        if wanted.id != trackers::JIRA && !wanted.claims(&host) {
+            form.why = Some(format!("Not a {} site", wanted.name));
+            form.marked = vec![0];
+            return cx.notify();
+        }
+        form.why = None;
+        form.marked.clear();
+        form.reading = true;
+        let (site, _) = Self::entered(form);
+        let read = cx.background_spawn(async move { jira::reach(&site) });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            this.update(cx, |a, cx| {
+                // Closed, or another site typed, while it was read.
+                let Some(form) = a.form.as_mut().filter(|f| f.reading && f.host() == host) else {
+                    return;
+                };
+                form.reading = false;
+                match read {
+                    Ok(()) => a.at_site(&host, None, cx),
+                    Err(why) => {
+                        form.why = Some(why);
+                        form.marked = vec![0];
+                        cx.notify();
+                    }
+                }
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// The form filled for a picture: `site=…&email=…&label=…&token=…`; `next` presses the site's Continue, `save` the
+    /// account's. A token given, the site is taken as answered.
+    pub fn snapshot_fill(&mut self, fill: &str, cx: &mut Context<Self>) {
         for pair in fill.split('&').filter(|p| !p.is_empty()) {
+            let Some(form) = self.form.as_mut() else {
+                return;
+            };
             let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
             let ix = match key {
                 "site" => 0,
@@ -301,36 +459,34 @@ impl Accounts {
                 "label" => 3,
                 _ => continue,
             };
-            form.fields[ix] = value.to_owned();
-            form.edits[ix] = TextEdit::new(value.to_owned());
+            if key == "site" {
+                form.fill(0, value.to_owned());
+                if fill.contains("token=") {
+                    let host = form.host();
+                    self.at_site(&host, None, cx);
+                }
+            }
+            let Some(form) = self.form.as_mut() else {
+                return;
+            };
+            if ix != 0 {
+                form.fill(ix, value.to_owned());
+            }
             form.at = ix;
         }
-        if fill.split('&').any(|p| p == "save") {
-            self.save(cx);
+        match fill.rsplit('&').next() {
+            Some("save") => self.save(cx),
+            Some("next") => self.site_typed(cx),
+            _ => {}
         }
         cx.notify();
     }
 
     /// The space's form closed, if it is open there.
     pub fn close_in_space(&mut self, cx: &mut Context<Self>) {
-        if self.form.as_ref().is_some_and(|f| f.project.is_some()) {
+        if self.form.as_ref().is_some_and(|f| f.space.is_some()) {
             self.close(cx);
         }
-    }
-
-    /// What the open kind's row says under its name while its form is filled: a server's site asks a personal
-    /// access token alone (Design round 81, B2); none while nothing tells.
-    pub fn space_about(&self) -> Option<String> {
-        let form = self.form.as_ref().filter(|f| f.project.is_some())?;
-        (form.kind().id == trackers::JIRA && !form.fields[0].trim().is_empty() && !form.asks(1))
-            .then(|| "A site and a personal access token".to_owned())
-    }
-
-    /// The kind of the account being added in a space, while its form is open there.
-    pub fn space_kind(&self) -> Option<String> {
-        (self.form.as_ref())
-            .filter(|f| f.project.is_some())
-            .map(|f| f.kind().id)
     }
 
     /// Test: who the token is on the site, read now.
@@ -421,6 +577,10 @@ impl Accounts {
             form.marked.push(0);
             return cx.notify();
         }
+        if token.is_empty() && form.space.is_some() {
+            form.at = 2;
+            return cx.notify();
+        }
         if token.is_empty() && known.is_none() {
             form.why = Some("A token is needed for a new site".into());
             form.marked.push(2);
@@ -447,6 +607,21 @@ impl Accounts {
             return;
         };
         form.reading = false;
+        if form.space.is_some() {
+            let refused = match form.asks(1) && form.kind().id == trackers::JIRA {
+                true => "Refused for this email".to_owned(),
+                false => format!("Refused by {}", form.host()),
+            };
+            let (why, marked) = match read {
+                Ok(()) => return self.keep(cx),
+                Err(jira::Probe::Refused) => (refused, vec![2]),
+                Err(jira::Probe::Reach(why) | jira::Probe::Other(why)) => {
+                    (jira::sentence(&why), Vec::new())
+                }
+            };
+            (form.why, form.marked) = (Some(why), marked);
+            return cx.notify();
+        }
         match read {
             Ok(()) => self.keep(cx),
             Err(jira::Probe::Reach(said)) => {
@@ -488,7 +663,7 @@ impl Accounts {
             form.why = Some(why);
             return cx.notify();
         }
-        let project = form.project.clone();
+        let project = form.space.as_ref().map(|s| s.project.clone());
         // Another account, or another token for this one: what was kept of its boards may not be theirs to see.
         let forgotten = match replaced {
             Some(old) if old != key => Some(old),
@@ -540,13 +715,19 @@ impl Accounts {
         }
         let at = form.at;
         form.marked.retain(|&m| m != at);
+        if form.space.is_some() && form.marked.is_empty() {
+            form.why = None;
+        }
         match input::edit(&mut form.fields[at], &mut form.edits[at], key, cx) {
             input::Edit::Escape => {
                 self.close(cx);
                 return Typed::Leave;
             }
             input::Edit::Enter { .. } => {
-                if at != 2 {
+                let step = form.space.as_ref().map(|s| s.step);
+                if step == Some(Step::Site) {
+                    self.site_typed(cx);
+                } else if at != 2 {
                     form.step(false);
                 } else {
                     self.save(cx);
@@ -819,165 +1000,114 @@ impl Accounts {
             .into_any_element()
     }
 
-    /// The form opened in a space, as the design system draws a card's fields: each label over its field, where
-    /// the token is made beside its label; what went wrong, Cancel and Connect at the foot.
-    pub fn space_form(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let form = self.form.as_ref().filter(|f| f.project.is_some())?;
-        let (why, kind, fixed, page, asks_user, reading) = (
-            form.why.clone(),
-            form.kind(),
-            form.fixed,
-            form.token_page(),
-            form.asks(1),
-            form.reading,
-        );
-        let (asks_label, label_hint) = (form.asks(3), form.label_hint());
-        let connect_words = match form.marked.as_slice() {
-            [0] if form.why.is_some() => "Try again",
-            _ => "Connect",
+    /// The host of the account being asked in a space, once it is known.
+    pub fn space_host(&self) -> Option<String> {
+        let form = self.form.as_ref()?;
+        (form.space.as_ref()?.step == Step::Token).then(|| form.host())
+    }
+
+    /// The question open in a space, the card's (Design round 97, B3 to B6): the site alone, or whose account it is,
+    /// Make a token and the field it is pasted into; what went wrong under the field it is about.
+    pub fn space_card(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let form = self.form.as_ref()?;
+        let space = form.space.as_ref()?;
+        let (kind, wanted) = (form.kind(), trackers::kind(&space.kind));
+        let (step, second, from) = (space.step, space.nth > 1, space.from.clone());
+        let (host, reading) = (form.host(), form.reading);
+        let (why, marked) = (form.why.clone(), form.marked.clone());
+        let filled = !form.fields[2].trim().is_empty();
+        let page = form.token_page().map(|(_, url)| url);
+        let said = |at: Option<usize>| {
+            (why.clone())
+                .filter(|_| marked.first().copied() == at)
+                .map(look::mistake)
         };
-        // A field's name in the body's tone, a quiet tag beside it when it may be left empty; a link at the row's end
-        // (Design round 81, B1).
-        let labelled_as =
-            |label: String,
-             tag: Option<&'static str>,
-             aside: Option<AnyElement>,
-             field: AnyElement| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(theme::body())
-                                    .child(label),
-                            )
-                            // `Optional` in words after the name, no tag round it (Design round 81, B2).
-                            .children(tag.map(|t| {
-                                div().text_size(px(12.)).text_color(theme::faint()).child(t)
-                            }))
-                            .child(div().flex_1())
-                            .children(aside),
-                    )
-                    .child(div().flex().child(field))
-            };
-        let labelled = |label: String, aside: Option<AnyElement>, field: AnyElement| {
-            labelled_as(label, None, aside, field)
-        };
-        let made = page.map(|(words, url)| {
-            div()
-                .id("tracker-make-token")
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .text_size(px(12.))
-                .text_color(theme::accent())
-                .cursor_pointer()
-                .child(words)
-                .child(
-                    icons::icon("external")
-                        .size(px(11.))
-                        .text_color(theme::accent()),
-                )
-                .on_click(move |_, _, cx| cx.open_url(&url))
-                .into_any_element()
-        });
-        let named = asks_label.then(|| {
-            let field = self.field(3, &label_hint, true, cx);
-            labelled_as("Label".into(), Some("Optional"), None, field)
-        });
-        let site = (!fixed).then(|| {
-            let field = self.field(0, "your-team.atlassian.net or jira.example.com", true, cx);
-            labelled("Site".into(), None, field)
-        });
-        let user = (kind.user.clone()).map(|(label, hint)| {
-            let field = self.field(1, &hint, true, cx);
-            labelled(label, None, field).into_any_element()
-        });
-        let user = self.email_fold(asks_user, user, cx);
-        let hint = match kind.id.as_str() {
-            trackers::JIRA => "API token or personal access token".to_owned(),
-            _ => format!("Your {} token", kind.name),
-        };
-        let token = self.field(2, &hint, true, cx);
-        let token_name = match (kind.id.as_str(), asks_user) {
-            (trackers::JIRA, true) => "API token".to_owned(),
-            (trackers::JIRA, false) => "Personal access token".to_owned(),
-            _ => "Token".to_owned(),
-        };
-        Some(
+        let labelled = |ix: usize, name: String, field: AnyElement| {
             div()
                 .flex()
                 .flex_col()
+                .gap(px(6.))
                 .child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(12.))
-                        // Under the row's words, past its mark: 14 in, the mark's 28 and the gap's 12.
-                        .pl(px(54.))
-                        .pr(px(14.))
-                        .pt(px(4.))
-                        .pb(px(4.))
-                        .children(named)
-                        .children(site)
-                        .children(user)
-                        .child(labelled(token_name, made, token)),
+                        .text_size(px(12.))
+                        .text_color(theme::muted())
+                        .child(name),
                 )
+                .child(div().flex().child(field))
+                .children(said(Some(ix)))
+        };
+        let go = match (reading, why.is_some()) {
+            (true, _) => "Checking…",
+            (_, true) => "Try again",
+            _ => "Continue",
+        };
+        let mut card = look::card();
+        if step == Step::Site {
+            let hint = match wanted.hosts.iter().find_map(|h| h.strip_prefix("*.")) {
+                Some(under) => format!("acme.{under}"),
+                None => "acme.atlassian.net".to_owned(),
+            };
+            let field = self.field(0, &hint, true, cx);
+            card = card
+                .child(labelled(0, format!("{} site", wanted.name), field))
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .pl(px(54.))
-                        .pr(px(14.))
-                        .pt(px(10.))
-                        .pb(px(14.))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .text_size(px(12.))
-                                .text_color(if reading {
-                                    theme::faint()
-                                } else {
-                                    theme::removed()
-                                })
-                                .children(why.as_ref().map(|_| {
-                                    icons::icon("alert")
-                                        .size(px(12.))
-                                        .flex_none()
-                                        .text_color(theme::removed())
-                                }))
-                                .children(
-                                    why.or_else(|| reading.then(|| "Reading the site…".into())),
-                                ),
-                        )
-                        .child(
-                            crate::look::button("tracker-space-cancel", "Cancel")
-                                .h(px(28.))
-                                .tip("esc")
-                                .on_click(
-                                    cx.listener(|this, _: &ClickEvent, _, cx| this.close(cx)),
-                                ),
-                        )
-                        // The site not reached: Try again in Connect's place (Design round 81, B3).
-                        .child(
-                            controls::primary_button("tracker-space-save", connect_words, "↵")
-                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.save(cx))),
-                        ),
+                    look::wide(
+                        "tracker-space-next",
+                        Kind::Primary,
+                        None,
+                        go,
+                        reading || host.is_empty(),
+                    )
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.site_typed(cx))),
+                );
+            return Some(card.into_any_element());
+        }
+        let jira = kind.id == trackers::JIRA;
+        let name = match (jira, trackers::cloud_host(&host)) {
+            (true, true) => "Jira Cloud".to_owned(),
+            (true, false) => "Jira Data Center".to_owned(),
+            _ => kind.name.clone(),
+        };
+        let sub = from.unwrap_or(match second {
+            true => "A second account".to_owned(),
+            false => host.clone(),
+        });
+        card = card.child(look::who(mark(&kind).into_any_element(), name, sub));
+        if self.form.as_ref().is_some_and(|f| f.asks(3)) {
+            let field = self.field(3, "", true, cx);
+            card = card.child(labelled(3, "Label".into(), field));
+        }
+        if self.form.as_ref().is_some_and(|f| f.asks(1)) {
+            let (user, hint) = kind.user.clone().unwrap_or_default();
+            let field = self.field(1, &hint, true, cx);
+            card = card.child(labelled(1, user, field));
+        }
+        // The one thing to do until there is a token to send.
+        let make = match filled {
+            true => Kind::Outlined,
+            false => Kind::Primary,
+        };
+        let token = self.field(2, "Paste it here", true, cx);
+        card = card
+            .children(page.map(|url| {
+                look::wide(
+                    "tracker-make-token",
+                    make,
+                    Some("external"),
+                    "Make a token",
+                    false,
                 )
-                .into_any_element(),
-        )
+                .on_click(move |_, _, cx| cx.open_url(&url))
+            }))
+            .child(labelled(2, "Token".into(), token))
+            .children(said(None))
+            .when(filled, |c| {
+                c.child(
+                    look::wide("tracker-space-save", Kind::Primary, None, go, reading)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.save(cx))),
+                )
+            });
+        Some(card.into_any_element())
     }
 
     /// One tracker's row: its mark, host and what it reaches, how it signs in or why it is not reached; Test (Retry)
@@ -1210,7 +1340,7 @@ impl Accounts {
             );
         }
         // A new account's form in a space is the space's.
-        let adding = (self.form.as_ref()).is_some_and(|f| f.key.is_none() && f.project.is_none());
+        let adding = (self.form.as_ref()).is_some_and(|f| f.key.is_none() && f.space.is_none());
         let adding_kind = (self.form.as_ref()).map_or_else(trackers::jira, Form::kind);
         if adding {
             out = out.child(
@@ -1337,11 +1467,21 @@ impl Render for ReadIn {
 /// Test as a glyph with its sentence for a tooltip; a host not reached keeps its word, Retry.
 fn test_button(id: SharedString, unreached: bool) -> gpui::Stateful<gpui::Div> {
     match unreached {
-        true => controls::row_button(id, "Retry").tip("Read its boards again"),
+        true => controls::row_button(id, "Try again").tip("Read its boards again"),
         // On a button's ground beside Change, as the design draws it (the owner, 2026-11-26).
         false => controls::row_icon_button(id, crate::glyphs::ACTIVITY)
             .tip_two("Test", "Who the token is, read now"),
     }
+}
+
+/// The address git signs project `project`'s commits with.
+fn git_email(project: &str) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(["-C", project, "config", "user.email"])
+        .output()
+        .ok()?;
+    let email = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    email.contains('@').then_some(email)
 }
 
 /// `accounts.txt` with the line of account `old` (a key) replaced by `site`'s, or `site`'s added, or `old`'s line taken
@@ -1447,5 +1587,30 @@ mod tests {
         assert!(!asks("https://jira.example.com"));
         // Trello's user is its API key, asked on its own host.
         assert!(asks("trello.com"));
+    }
+
+    #[test]
+    fn a_space_asks_the_site_alone_and_a_label_for_a_second_account() {
+        let form = |step: Step, nth: usize, url: &str| {
+            let mut form = Form::new(None);
+            form.fill(0, url.into());
+            form.space = Some(InSpace {
+                project: "/p".into(),
+                kind: trackers::JIRA.into(),
+                step,
+                from: None,
+                nth,
+                offered: false,
+            });
+            [0, 1, 2, 3].map(|ix| form.asks(ix))
+        };
+        let cloud = "acme.atlassian.net";
+        assert_eq!(form(Step::Site, 1, cloud), [true, false, false, false]);
+        assert_eq!(form(Step::Token, 1, cloud), [false, true, true, false]);
+        assert_eq!(form(Step::Token, 2, cloud), [false, true, true, true]);
+        assert_eq!(
+            form(Step::Token, 1, "jira.acme.dev"),
+            [false, false, true, false]
+        );
     }
 }

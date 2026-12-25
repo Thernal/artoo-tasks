@@ -104,6 +104,9 @@ pub struct Store {
     pub me: HashMap<String, Person>,
     /// Sites whose user was asked for alone, once (`read_who`).
     asked_who: HashSet<String>,
+    /// What each board holds, counted for Boards this session, and the boards asked for it.
+    pub holds: HashMap<BoardId, keep::KeptSlice>,
+    holds_asked: HashSet<BoardId>,
     /// Every site's boards; failed only when no site's were read.
     pub boards: Option<Read<Vec<Board>>>,
     /// The sites whose boards were not read, and why: said under the others'.
@@ -242,6 +245,8 @@ impl Store {
             missing,
             me: HashMap::new(),
             asked_who: HashSet::new(),
+            holds: HashMap::new(),
+            holds_asked: HashSet::new(),
             boards: None,
             unread: Vec::new(),
             board: kept.last_board.clone(),
@@ -310,6 +315,32 @@ impl Store {
             .map(|s| &s.board)
             .filter(|b| self.sites.iter().any(|s| s.key() == b.site))
     }
+}
+
+/// How many boards Boards counts a session, and how many side by side.
+const MOST_HELD: usize = 24;
+const HELD_AT_ONCE: usize = 4;
+
+/// What `board` holds as its row in Boards says it: its active sprint, else the Backlog, or the whole of one without
+/// sprints.
+fn holds(tracker: &dyn Tracker, board: &Board) -> Result<keep::KeptSlice, String> {
+    let (ask, name) = match board.kind.as_str() {
+        "kanban" => (model::Ask::board(), String::new()),
+        _ => {
+            let info = tracker.board_info(&board.id)?;
+            match (info.sprintless, info.active()) {
+                (true, _) => (model::Ask::board(), String::new()),
+                (_, Some(sprint)) => (model::Ask::sprint(sprint.id), sprint.name.clone()),
+                _ => (model::Ask::backlog(), "Backlog".to_owned()),
+            }
+        }
+    };
+    let held = tracker.slice(&board.id, &ask)?;
+    Ok(keep::KeptSlice {
+        slice: ask.slice,
+        name,
+        count: Some(held.total),
+    })
 }
 
 /// A store with nothing read and nothing kept, for a test.
@@ -711,6 +742,65 @@ impl Store {
             .filter(|s| !hosts.is_some_and(|h| h.iter().any(|x| x == s.key())))
             .cloned()
             .collect()
+    }
+
+    /// What each of project `project`'s boards holds, for Boards: the sprint going on, or the whole of one without
+    /// sprints, counted once a session. Those counted already are left, and past `MOST_HELD` the rest say it once
+    /// opened.
+    pub fn read_holds(&mut self, project: &str, cx: &mut Context<Self>) {
+        let Some(Read::Done(boards)) = self.boards_in(project) else {
+            return;
+        };
+        let known = |b: &Board| {
+            let kept = self.kept.slices.get(&b.key());
+            self.holds_asked.contains(&b.key()) || kept.is_some_and(|k| k.count.is_some())
+        };
+        let room = MOST_HELD.saturating_sub(self.holds_asked.len());
+        let asked: Vec<(Site, Board)> = (boards.into_iter())
+            .filter(|b| !known(b))
+            .filter_map(|b| Some((self.site_of(&b.site)?, b)))
+            .take(room)
+            .collect();
+        self.holds_asked.extend(asked.iter().map(|(_, b)| b.key()));
+        // A few side by side: a site is not asked for all of them at once.
+        for at in 0..HELD_AT_ONCE.min(asked.len()) {
+            let mine: Vec<(Site, Board)> = (asked.iter())
+                .skip(at)
+                .step_by(HELD_AT_ONCE)
+                .cloned()
+                .collect();
+            cx.spawn(async move |this, cx| {
+                for (site, board) in mine {
+                    let id = board.key();
+                    let read =
+                        cx.background_spawn(async move { holds(&*model::tracker(&site), &board) });
+                    let Ok(held) = read.await else { continue };
+                    let kept = this.update(cx, |this, cx| {
+                        this.holds.insert(id, held);
+                        cx.notify();
+                    });
+                    if kept.is_err() {
+                        return;
+                    }
+                }
+            })
+            .detach();
+        }
+    }
+
+    /// The keys of the projects account `key`'s boards are of, as last read.
+    pub fn projects_on(&self, key: &str) -> Vec<String> {
+        let read = match &self.boards {
+            Some(Read::Done(boards)) => boards.as_slice(),
+            _ => &[],
+        };
+        let mut projects: Vec<String> = (read.iter().chain(self.kept_boards()))
+            .filter(|b| b.site == key)
+            .filter_map(|b| b.project.clone())
+            .collect();
+        projects.sort();
+        projects.dedup();
+        projects
     }
 
     /// Project `project`'s accounts whose boards were not read, and why.

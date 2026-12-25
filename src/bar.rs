@@ -5,11 +5,12 @@
 use crate::board::in_play;
 use crate::look;
 use crate::model;
-use crate::page::Page;
+use crate::page::{Anchor, Page, PopKind};
 use artoo_plugin_sdk::core::route::Route;
 use artoo_plugin_sdk::gpui::{
     self, App, Entity, FontWeight, IntoElement, Stateful, div, prelude::*,
 };
+use artoo_plugin_sdk::kit::components::{self, Kind, Size};
 use artoo_plugin_sdk::kit::hover::Hover;
 use artoo_plugin_sdk::kit::{controls, fresh, icons, px, theme};
 use artoo_plugin_sdk::shell::bar::BarAction;
@@ -54,6 +55,34 @@ fn copy_key(key: String) -> BarAction {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(fold.clone()))
     }))
     .fold_order(3)
+}
+
+/// Start with an agent, the bar's one filled button on an issue (Design round 95, D1), its menu under it.
+fn start(page: &Entity<Page>, key: &str, cx: &mut App) -> BarAction {
+    let (p1, p2) = (page.clone(), page.clone());
+    let (k1, k2) = (key.to_owned(), key.to_owned());
+    let menu = page.update(cx, |p, cx| p.pop_here(&Anchor::Bar, PopKind::Start, cx));
+    BarAction::new(
+        "tasks-start",
+        div()
+            .relative()
+            .flex_none()
+            .child(
+                components::button_with(
+                    "tasks-start",
+                    Kind::Agent,
+                    Size::Bar,
+                    Some("bot"),
+                    "Start with an agent",
+                )
+                .on_click(move |_, _, cx| p1.update(cx, |p, cx| p.open_start(&k1, cx))),
+            )
+            .children(menu),
+    )
+    .folds(MenuItem::new("Start with an agent", move |_, cx| {
+        p2.update(cx, |p, cx| p.open_start(&k2, cx))
+    }))
+    .fold_order(4)
 }
 
 /// Connect another tracker to the project.
@@ -126,6 +155,7 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
                 .map(|site| format!("{}/browse/{key}", site.url))
                 .unwrap_or_default(),
         };
+        let s_has_issue = s.issue(&key).is_some();
         // The key alone: the page's head under the bar has its title (the owner, 2026-11-26).
         let mut parts = BarParts {
             path: Some(PagePath {
@@ -143,6 +173,10 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
             ..Default::default()
         };
         parts.more = Page::more_items(page, cx);
+        // Not before the issue is read: what an agent would start on is not known.
+        if s_has_issue && page.read(cx).can_start() {
+            parts.actions.push(start(page, &key, cx));
+        }
         if !url.is_empty() {
             parts.actions.push(in_jira_said(url));
         }

@@ -607,6 +607,42 @@ pub fn probe(site: &Site) -> Result<(), Probe> {
     })
 }
 
+/// Whether `site` answers at all, asked with no account within 10 s; why not. Any answer is one: what a site says to
+/// nobody is not known.
+pub fn reach(site: &Site) -> Result<(), String> {
+    if let Some(dir) = fixture() {
+        let text = std::fs::read_to_string(dir.join("probes.json")).unwrap_or_default();
+        let answers: Value = serde_json::from_str(&text).unwrap_or_default();
+        return match answers[site.host()].as_str() {
+            Some("reach") => Err("No answer in 10 s".into()),
+            _ => Ok(()),
+        };
+    }
+    LIMIT.with(|l| l.set(10));
+    let read = call(site, "GET", "/rest/api/2/serverInfo", None);
+    LIMIT.with(|l| l.set(30));
+    match read {
+        Err(Refused { code: 0, said }) => {
+            let at = format!("Can't reach {}: ", site.host());
+            Err(sentence(said.strip_prefix(&at).unwrap_or(&said)))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// What curl or a site said as a line on its own: `(6) Could not resolve host` without its number, its first letter
+/// a capital.
+pub fn sentence(said: &str) -> String {
+    let said = match said.strip_prefix('(').and_then(|s| s.split_once(") ")) {
+        Some((n, rest)) if n.bytes().all(|b| b.is_ascii_digit()) => rest,
+        _ => said,
+    };
+    let mut chars = said.chars();
+    chars.next().map_or_else(String::new, |c| {
+        c.to_uppercase().chain(chars).collect::<String>()
+    })
+}
+
 /// `method` of `path` on the tracker itself.
 fn call(site: &Site, method: &str, path: &str, body: Option<&Value>) -> Result<Value, Refused> {
     let mut config = format!(
@@ -764,6 +800,15 @@ mod tests {
         assert_eq!(sites[0].label, "Acme work");
         assert_eq!(sites[0].user.as_deref(), Some("me@example.com"));
         assert_eq!(sites[1].label, "");
+    }
+
+    #[test]
+    fn what_curl_said_reads_as_a_line() {
+        assert_eq!(
+            sentence("(6) Could not resolve host: jira.acme.dev"),
+            "Could not resolve host: jira.acme.dev"
+        );
+        assert_eq!(sentence("no answer in 10 s"), "No answer in 10 s");
     }
 
     #[test]

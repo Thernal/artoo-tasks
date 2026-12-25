@@ -66,6 +66,9 @@ pub enum Act {
     Past,
     /// The issues moved to a sprint or the Backlog; its top when it says so.
     MoveTo(SliceId, bool),
+    /// The issue handed to a chat, a new one with none; its move ticked or not.
+    Start(Option<(String, String)>),
+    StartMoves,
     /// A page of the tracker opened: `Open the epic in Jira`.
     Url(String),
     Nothing,
@@ -101,7 +104,7 @@ pub struct PopRow {
 }
 
 impl PopRow {
-    fn new(lead: Lead, text: impl Into<String>, act: Act) -> Self {
+    pub fn new(lead: Lead, text: impl Into<String>, act: Act) -> Self {
         PopRow {
             lead,
             text: text.into(),
@@ -653,6 +656,7 @@ impl Page {
                     link: None,
                 }
             }
+            PopKind::Start => self.start_rows(pop, cx),
             PopKind::Sprints => sprint_rows(s, pop),
             PopKind::MoveTo => {
                 let keys = if pop.key.is_empty() {
@@ -914,27 +918,20 @@ impl Page {
                     .text_color(theme::text())
                     .child(format!("Can’t move {key} to {to}")),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_end()
-                    .gap(px(8.))
-                    .text_color(theme::muted())
-                    .child(div().flex_1().min_w_0().child(why))
-                    .children(other.map(|o| {
-                        let open = o.clone();
-                        div()
-                            .id("tasks-refused-open")
-                            .flex_none()
-                            .text_color(theme::accent())
-                            .cursor_pointer()
-                            .child(format!("Open {o}"))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.refusal = None;
-                                this.open_issue(&open, cx);
-                            }))
-                    })),
-            )
+            .child(div().text_color(theme::muted()).child(why))
+            // The issue in the way, one press away (Design round 95, T1).
+            .children(other.map(|o| {
+                let open = o.clone();
+                div().pt(px(4.)).flex().justify_end().child(
+                    look::small_button("tasks-refused-open", format!("Open {o}")).on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            this.refusal = None;
+                            this.open_issue(&open, cx);
+                        }),
+                    ),
+                )
+            }))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.refusal = None;
                 cx.notify();
@@ -969,6 +966,7 @@ impl Page {
             .w(px(match &pop.kind {
                 PopKind::Epic | PopKind::MoveTo => 340.,
                 PopKind::Sprints => 400.,
+                PopKind::Start => 300.,
                 _ => 260.,
             }))
             // The labels' list a card of its own under their field, wider than it, its right edge under the field's so
@@ -1715,6 +1713,14 @@ impl Page {
                 };
                 self.close_pop(cx);
                 self.move_issues(keys, to, top, cx);
+            }
+            Act::Start(to) => {
+                self.close_pop(cx);
+                self.start(&key, to, cx);
+            }
+            Act::StartMoves => {
+                self.start_moves = !self.start_moves;
+                cx.notify();
             }
             Act::Past => {
                 let open = self.pop.as_mut().map(|p| {

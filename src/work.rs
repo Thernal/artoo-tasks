@@ -4,6 +4,7 @@
 
 use crate::board::{Head, Shelf, Shown};
 use crate::keep::Group;
+use crate::look;
 use crate::model::{Board, Row};
 use crate::page::Page;
 use crate::store::{Read, Store};
@@ -182,18 +183,20 @@ impl Page {
             Read::Done(_) => Ok(true),
             Read::Reading => Ok(false),
         });
-        let store = self.store.clone();
+        let (store, again) = (self.store.clone(), project.clone());
         if read.is_none() {
             cx.defer(move |cx| store.update(cx, |s, cx| s.read_work(&project, cx)));
         }
         let shown = match read {
             Some(Err(why)) => {
                 return (self.page_frame_own())
-                    .child(controls::empty_state(
-                        "alert",
-                        "Your work not read".into(),
+                    .child(look::not_read(
+                        "tasks-work-again",
+                        "Can’t read the open work".into(),
                         why,
-                        Some(self.boards_link(cx)),
+                        cx.listener(move |this, _, _, cx| {
+                            this.store.update(cx, |s, cx| s.read_work(&again, cx))
+                        }),
                     ))
                     .into_any_element();
             }

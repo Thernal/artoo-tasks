@@ -7,6 +7,7 @@ use crate::agents::{self as places_of, BOARD, BOARDS, DRAFTS, ISSUE};
 use crate::board::row_line;
 use crate::keep::{Group, View};
 use crate::lines::Lines;
+use crate::look;
 use crate::model::BoardId;
 use crate::store::{Ask, Read, Store};
 use artoo_plugin_sdk::agents::places;
@@ -60,6 +61,8 @@ pub enum Anchor {
     Faces,
     /// A select of New task, by its field.
     Sheet(String),
+    /// The bar's Start with an agent.
+    Bar,
     /// The facts line's sprint picker.
     Picker,
     /// The selection bar's Move to.
@@ -71,6 +74,7 @@ impl Anchor {
         match self {
             Anchor::Row(k) => format!("row-{k}"),
             Anchor::Preview => "pv".into(),
+            Anchor::Bar => "bar".into(),
             Anchor::Issue => "issue".into(),
             Anchor::Sub(k) => format!("sub-{k}"),
             Anchor::Detail(f) => format!("detail-{f}"),
@@ -98,6 +102,8 @@ pub enum PopKind {
     Sheet(String),
     /// The board's slices: its sprints, the Backlog, Past sprints.
     Sprints,
+    /// Which chat starts on the issue, and its move.
+    Start,
     /// Move to a sprint or the Backlog: of the issue it is about, else of the issues selected.
     MoveTo,
 }
@@ -171,6 +177,7 @@ pub fn compose(target: Target, text: &str) -> Compose {
         closed: None,
         page: None,
         file: None,
+        #[cfg(not(artoo_sdk_7))]
         answers: None,
         attachments: Vec::new(),
         emoji: None,
@@ -195,8 +202,10 @@ pub struct Page {
     pub typing: Option<&'static str>,
     /// Where the boards are scrolled to: back at the top for the filter (⌘P).
     pub boards_scroll: ScrollHandle,
-    /// The kind whose form the connect card had open when last drawn: its folds move when it changes.
-    pub connect_open: Option<String>,
+    /// Start with an agent moves the issue too.
+    pub start_moves: bool,
+    /// The connect card shows every way in, not the easiest alone.
+    pub connect_ways: bool,
     /// What last folded or opened, and how tall each fold was drawn: every fold moves, in size and alpha (#110).
     pub motion: motion::Marks,
     pub folds: motion::Folds,
@@ -295,7 +304,8 @@ impl Page {
             boards_filter_edit: TextEdit::new(String::new()),
             typing: None,
             boards_scroll: ScrollHandle::new(),
-            connect_open: None,
+            start_moves: true,
+            connect_ways: false,
             motion: motion::Marks::default(),
             folds: motion::Folds::default(),
             heights: room::Heights::default(),
@@ -370,12 +380,14 @@ impl Page {
     /// The connect card on screen, over the board: another tracker for the project.
     pub fn connect(&mut self, cx: &mut Context<Self>) {
         self.connecting = Some(self.store.read(cx).sites_in(&self.here).len());
+        self.connect_ways = false;
         cx.notify();
     }
 
     /// The connect card gone: the project's boards on screen.
     pub fn connected(&mut self, cx: &mut Context<Self>) {
         self.connecting = None;
+        self.connect_ways = false;
         if let Some(accounts) = self.accounts.clone() {
             accounts.update(cx, |a, cx| a.close_in_space(cx));
         }
@@ -1119,6 +1131,8 @@ impl Page {
             mark,
             both: false,
             switch: false,
+            #[cfg(artoo_sdk_7)]
+            hue: None,
         };
         let foot_page = cx.entity().downgrade();
         let on: OnFoot = Rc::new(move |event, cx| {
@@ -1231,11 +1245,13 @@ impl Page {
         let elsewhere = (s.board.as_ref()).is_some_and(|b| !sites.iter().any(|x| x.key() == b.0));
         if let Some(Read::Failed(why)) = boards {
             return (self.page_frame_own())
-                .child(controls::empty_state(
-                    "alert",
-                    "Boards not read".into(),
+                .child(look::not_read(
+                    "tasks-boards-again",
+                    "Can’t read the boards".into(),
                     why,
-                    None,
+                    cx.listener(|this, _, _, cx| {
+                        this.store.update(cx, |s, cx| s.read_boards_again(cx))
+                    }),
                 ))
                 .into_any_element();
         }

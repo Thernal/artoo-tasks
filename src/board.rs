@@ -1547,7 +1547,7 @@ impl Page {
                 )
                 .child(div().flex_1())
                 .child(
-                    look::button("tasks-unreached-retry", "Retry")
+                    look::button("tasks-unreached-retry", "Try again")
                         .tip("Read again  ⌘R")
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.read_again(cx))),
                 )
@@ -1651,12 +1651,8 @@ impl Page {
     }
 
     /// Retry: the slice shown read again.
-    fn retry_link(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .id("tasks-slice-retry")
-            .text_color(theme::accent())
-            .cursor_pointer()
-            .child("Retry")
+    fn retry_button(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        look::button("tasks-slice-retry", "Try again")
             .tip("Read again  ⌘R")
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.store
@@ -1774,10 +1770,10 @@ impl Page {
                 };
                 (
                     "cloud",
-                    format!("Couldn’t read {what}"),
+                    format!("Can’t read {what}"),
                     why.clone(),
                     Some(
-                        action("tasks-empty-retry", "Retry".into())
+                        action("tasks-empty-retry", "Try again".into())
                             .tip("Read again  ⌘R")
                             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                 this.store
@@ -2312,9 +2308,9 @@ impl Page {
         // row's menu and S change it. The Backlog is ranked, not grouped: each row says its state (Design round 80,
         // A5; the owner, 2026-12-21).
         let ring = (shown.group != Group::State || shown.ranked.is_some())
-            .then(|| self.state_ring_control(r, anchor.clone(), cx));
-        // Grouped by state, no glyph to hang it on: ⌥S's Move to, what it asks and a refusal open under the title's
-        // start (Design round 78, A4).
+            .then(|| self.state_ring_control(r, anchor.clone(), true, cx));
+        // Grouped by state, no glyph to hang it on: ⌥S's Move to and what it asks open under the title's start (Design
+        // round 78, A4).
         let row_pops: Vec<AnyElement> = match ring {
             Some(_) => Vec::new(),
             None => {
@@ -2323,10 +2319,18 @@ impl Page {
                     .into_iter()
                     .collect();
                 pops.extend(self.pop_here(&anchor, PopKind::Ask, cx));
-                pops.extend(self.refusal_here(&anchor, &r.key, cx));
                 pops
             }
         };
+        // The tracker's refusal under the whole row, its facts in sight (Design round 95, T1).
+        let refusal = self.refusal_here(&anchor, &r.key, cx).map(|card| {
+            div()
+                .absolute()
+                .left(px(20.))
+                .bottom_0()
+                .size_0()
+                .child(card)
+        });
         let (more_key, menu_key) = (key.clone(), key.clone());
         let more = div()
             .id(SharedString::from(format!("row-more-{}", r.key)))
@@ -2402,6 +2406,7 @@ impl Page {
         div()
             .id(SharedString::from(format!("row-{}", r.key)))
             .group("tasks-row")
+            .relative()
             .flex_none()
             .flex()
             // Its person at the top, on the summary's line, not in the row's middle (the owner, 2026-11-26).
@@ -2417,9 +2422,12 @@ impl Page {
             .when(tinted, |d| d.bg(theme::warning_bg()))
             // The open issue: the accent's faint tint and its rail at the left edge (Design's `irow.on`).
             .when(picked && !tinted, |d| {
-                d.relative().bg(theme::tint(theme::T::Accent, 8)).child(
-                    artoo_plugin_sdk::kit::controls::rail(theme::accent(), 2., 0.),
-                )
+                d.bg(theme::tint(theme::T::Accent, 8))
+                    .child(artoo_plugin_sdk::kit::controls::rail(
+                        theme::accent(),
+                        2.,
+                        0.,
+                    ))
             })
             .when(checked && !picked && !tinted, |d| d.bg(theme::hover()))
             .when(!picked && !tinted, |d| d.hover(|s| s.bg(theme::hover())))
@@ -2469,6 +2477,7 @@ impl Page {
                     )
                     .child(facts.h(px(18.))),
             )
+            .children(refusal)
             .tip(format!("{} {}", r.key, r.summary))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
                 this.pick_row(&key, cx);
@@ -2653,7 +2662,7 @@ impl Page {
             small,
         )
         .tip("Move  ⌥S");
-        self.state_opener(r, anchor, chip, cx)
+        self.state_opener(r, anchor, chip, false, cx)
     }
 
     /// Issue `r`'s state as a fact's value (Design's preview: `stg` · its name · ▾): its glyph, its name, a chevron;
@@ -2687,7 +2696,7 @@ impl Page {
                     .text_color(theme::muted()),
             )
             .tip("Move  ⌥S");
-        self.state_opener(r, anchor, fact, cx)
+        self.state_opener(r, anchor, fact, false, cx)
     }
 
     /// Issue `r`'s state as its glyph alone, before a row's title, as Design's rows (the owner, 2026-12-13: what a
@@ -2696,6 +2705,7 @@ impl Page {
         &mut self,
         r: &Row,
         anchor: Anchor,
+        under_row: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (open, refused) = self.state_open(r, &anchor, cx);
@@ -2713,7 +2723,7 @@ impl Page {
             .when(refused, |d| d.border_1().border_color(theme::removed()))
             .child(look::state_mark(&r.state, 14.))
             .tip(format!("{} · Move  ⌥S", look::display_state(&r.state.name)));
-        self.state_opener(r, anchor, ring, cx)
+        self.state_opener(r, anchor, ring, under_row, cx)
     }
 
     /// Whether issue `r`'s Move to (or what a move asks) is open at `anchor`, and whether the tracker refused its move.
@@ -2723,12 +2733,14 @@ impl Page {
         (open, refused)
     }
 
-    /// What opens issue `r`'s Move to at `anchor`, with the menu, what the move asks and the refusal under it.
+    /// What opens issue `r`'s Move to at `anchor`, with the menu, what the move asks and the refusal under it; `under_row`,
+    /// the refusal stands under the whole row (`row`).
     pub(crate) fn state_opener(
         &mut self,
         r: &Row,
         anchor: Anchor,
         opener: gpui::Stateful<gpui::Div>,
+        under_row: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let key = r.key.clone();
@@ -2743,7 +2755,9 @@ impl Page {
             .into_iter()
             .collect();
         pops.extend(self.pop_here(&anchor, PopKind::Ask, cx));
-        pops.extend(self.refusal_here(&anchor, &r.key, cx));
+        if !under_row {
+            pops.extend(self.refusal_here(&anchor, &r.key, cx));
+        }
         div()
             .relative()
             .flex_none()
@@ -3053,7 +3067,7 @@ impl Page {
                     .child(title(row.summary.clone()))
                     // As The Design's lane (153): the story's state glyph, how far its sub-tasks are, a bar and
                     // `1 of 3`, its person; nothing at the far end.
-                    .child(self.state_ring_control(row, Anchor::Row(row.key.clone()), cx))
+                    .child(self.state_ring_control(row, Anchor::Row(row.key.clone()), false, cx))
                     .child(lane_bar(*done, *all))
                     .child(faint(format!("{done} of {all}")))
                     .children(row.assignee.as_ref().map(|p| look::face(&p.name, me, 16.)))
@@ -3888,14 +3902,14 @@ impl Page {
     }
 
     /// Nothing read and the read failed (round 41): the facts line kept when its slice is known, what is the case and
-    /// why where the issues would be, Retry; the slot says `Can't read the list ↻`.
+    /// why where the issues would be, Try again; the slot says `Can't read the list ↻`.
     fn cant_read(&mut self, facts: Option<Div>, why: String, cx: &mut Context<Self>) -> AnyElement {
-        let retry = self.retry_link(cx);
+        let retry = self.retry_button(cx);
         (self.page_frame())
             .relative()
             .children(facts)
             .child(fresh::message(
-                "Can’t read the list".into(),
+                "Can’t read the board".into(),
                 why,
                 Some(retry),
             ))

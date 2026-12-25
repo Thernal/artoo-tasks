@@ -3,11 +3,11 @@
 
 use crate::model::{Epic, Person, State};
 use artoo_plugin_sdk::gpui::{
-    self, Div, FontWeight, Hsla, SharedString, Stateful, div, prelude::*,
+    self, AnyElement, Div, FontWeight, Hsla, SharedString, Stateful, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::components::{self, Kind, Size};
-use artoo_plugin_sdk::kit::hover::Hover;
-use artoo_plugin_sdk::kit::{discussion, icons, motion, px, theme};
+use artoo_plugin_sdk::kit::hover::{self, Hover};
+use artoo_plugin_sdk::kit::{controls, discussion, icons, motion, px, theme, tokens};
 
 /// Tasks' glyph, its tab's and its notices' in the Inbox: the design's square with a check (the owner, 2026-11-27).
 pub const TASKS_ICON: &str = crate::glyphs::SQUARE_CHECK;
@@ -345,6 +345,105 @@ pub fn button(id: impl Into<SharedString>, words: impl Into<SharedString>) -> gp
     components::button(id.into(), Kind::Outlined, Size::Bar).child(words.into())
 }
 
+/// What is wrong with a field, under it.
+pub fn mistake(why: impl Into<SharedString>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(12.))
+        .text_color(theme::removed())
+        .child(
+            icons::icon("alert")
+                .size(px(12.))
+                .flex_none()
+                .text_color(theme::removed()),
+        )
+        .child(div().min_w_0().child(why.into()))
+}
+
+/// A first read that failed, in the page's middle: what, why, and Try again (Design round 95, E4).
+pub fn not_read(
+    id: &'static str,
+    title: String,
+    why: String,
+    again: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> Div {
+    let again = components::button_with(id, Kind::Outlined, Size::Bar, None, "Try again")
+        .tip("⌘R")
+        .on_click(again);
+    controls::empty_state("cloud-off", title, why, Some(again.into_any_element()))
+}
+
+/// The connect card's width, and its list's (Design round 97).
+pub const CARD: f32 = 380.;
+pub const LIST: f32 = 480.;
+
+/// A card of the connect page, as the app's own sign-in card (The Design's `.st-co-c`): an edge on the faintest fill.
+pub fn card() -> Div {
+    list().p(px(16.)).gap(px(12.))
+}
+
+/// The connect page's list: the card's edge, its rows up to it.
+pub fn list() -> Div {
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .rounded(px(tokens::RADIUS_LG))
+        .border_1()
+        .border_color(theme::island_border())
+        .bg(theme::overlay(2))
+}
+
+/// Two lines, each cut at its end: a name and what is said of it.
+pub fn named_lines(name: String, sub: String) -> Div {
+    let id = SharedString::from(format!("lines-{name}-{sub}"));
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .child(
+            hover::cut((gpui::ElementId::from(id.clone()), "name"), name)
+                .text_size(px(tokens::FONT_SIZE_BODY))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(theme::text()),
+        )
+        .child(
+            hover::cut((gpui::ElementId::from(id), "sub"), sub)
+                .text_size(px(tokens::FONT_SIZE_SMALL))
+                .text_color(theme::faint()),
+        )
+}
+
+/// Whose account a card is about, and what is known of it.
+pub fn who(mark: AnyElement, name: String, sub: String) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .child(mark)
+        .child(named_lines(name, sub))
+}
+
+/// A card's button, as wide as the card; `off`, one that cannot be pressed now.
+pub fn wide(
+    id: &'static str,
+    kind: Kind,
+    glyph: Option<&'static str>,
+    words: &str,
+    off: bool,
+) -> gpui::Stateful<Div> {
+    let button = match off {
+        true => components::button_off(id, kind, Size::Bar).child(words.to_owned()),
+        false => components::button_with(id, kind, Size::Bar, glyph, words),
+    };
+    button.w_full().h(px(32.)).justify_center()
+}
+
 /// A fold's chevron: down while open, turning a quarter to the right as it folds (#56, 1), as the app's sections'.
 pub fn chevron(id: impl Into<gpui::ElementId>, open: bool, size: f32) -> impl IntoElement {
     motion::toward(
@@ -377,11 +476,11 @@ pub fn short_ago(time: i64) -> String {
 
 /// A 24 px square button with one icon, its tooltip set by the caller: the design's icon button in a row of facts.
 pub fn square_button(id: impl Into<SharedString>, icon: &'static str) -> gpui::Stateful<Div> {
-    // A trash is the danger's, everywhere: its colour on its tint (the owner, 2026-11-27).
+    // A bin is a plain icon in the danger's colour, no frame round it (Design round 96, A5).
     if icon == "trash" {
-        return danger_frame(div().id(id.into()))
-            .justify_center()
-            .size(px(24.))
+        return components::button(id.into(), Kind::Quiet, Size::Row)
+            .w(px(Size::Row.height()))
+            .px(px(0.))
             .child(icons::icon(icon).size(px(14.)).text_color(theme::removed()));
     }
     // The kit's outlined button, square, its glyph in the kind's ink.

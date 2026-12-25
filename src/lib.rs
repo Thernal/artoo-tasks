@@ -33,6 +33,7 @@ mod search;
 mod sheet;
 mod side;
 mod slices;
+mod start;
 mod store;
 mod trackers;
 mod trello;
@@ -491,7 +492,8 @@ fn install(cx: &mut App) {
             ),
             accounts_input,
         ];
-        // `tasks:` the space; `tasks:connect` its connect card, `tasks:connect-<kind>` with that kind's form open;
+        // `tasks:` the space; `tasks:connect` its connect card, `tasks:connect-ways` every way in,
+        // `tasks:connect-<kind>` that kind's account asked;
         // `tasks:issue=<key>` an issue's page, `tasks:workflow=<key>` its workflow, `tasks:drafts` the Drafts.
         let (snap_frame, snap_view) = (frame.clone(), view.clone());
         let snapshot: artoo_plugin_sdk::shell::Snap = Rc::new(move |arg, cx| {
@@ -681,8 +683,8 @@ fn install(cx: &mut App) {
                 .detach();
             }
             if let Some(rest) = arg.strip_prefix("connect") {
-                // `connect-jira?site=…&email=…&label=…&token=…&save` fills the form and, with `save`, presses Connect.
-                // Once the project's accounts are read: a project that reads one counts it before the card opens.
+                // `connect-jira?site=…&email=…&label=…&token=…&save` fills the form and, with `save` (or `next`), presses its button.
+                // Once the space is drawn and the project's accounts are read: a project that reads one counts it before the card opens.
                 // `connect+` once the project's own accounts are read: the card from a project that reads one.
                 let (rest, fill) = rest.split_once('?').unwrap_or((rest, ""));
                 let (again, rest) = match rest.strip_prefix('+') {
@@ -694,15 +696,21 @@ fn install(cx: &mut App) {
                     let wait = cx.background_executor().clone();
                     wait.timer(std::time::Duration::from_millis(1200)).await;
                     for _ in 0..20 {
-                        let read = view
-                            .read_with(cx, |p, cx| !p.store.read(cx).sites_in(&p.here).is_empty());
-                        if !again || read {
+                        let (drawn, read) = view.read_with(cx, |p, cx| {
+                            let sites = p.store.read(cx).sites_in(&p.here);
+                            (!p.here.is_empty(), !sites.is_empty())
+                        });
+                        if drawn && (!again || read) {
                             break;
                         }
                         wait.timer(std::time::Duration::from_millis(200)).await;
                     }
                     view.update(cx, |p, cx| {
                         p.connect(cx);
+                        if rest == "-ways" {
+                            p.connect_ways = true;
+                            return;
+                        }
                         let project = p.project().to_owned();
                         if let (Some(kind), Some(a)) = (rest.strip_prefix('-'), p.accounts.clone())
                         {

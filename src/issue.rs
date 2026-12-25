@@ -128,18 +128,6 @@ fn side_section(title: &str) -> Div {
     )
 }
 
-/// A section's one row while it holds nothing: `No attachments`.
-fn empty_row(text: &'static str) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .h(px(34.))
-        .px(px(16.))
-        .text_size(px(13.))
-        .text_color(theme::faint())
-        .child(text)
-}
-
 /// A control: its value and ▾, ringed while its list is open.
 fn ctl(id: impl Into<SharedString>, on: bool, tip: impl Into<SharedString>) -> gpui::Stateful<Div> {
     bare_ctl(id, on).tip(tip)
@@ -153,6 +141,33 @@ fn sub_mark(color: gpui::Rgba) -> Div {
         .flex()
         .justify_center()
         .child(icons::icon("plus").size(px(13.)).text_color(color))
+}
+
+/// A section's empty row: +, what it adds, pressed anywhere on it.
+fn add_row(id: &'static str, words: &'static str) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .h(px(36.))
+        .px(px(16.))
+        .text_size(px(13.))
+        .text_color(theme::faint())
+        .cursor_pointer()
+        .hover(|s| s.bg(theme::hover()))
+        .child(sub_mark(theme::faint()))
+        .child(div().flex_1().child(words))
+}
+
+/// How many a section holds, beside its title; nothing for none.
+fn held(n: usize) -> Option<Div> {
+    (n > 0).then(|| {
+        div()
+            .text_size(px(12.))
+            .text_color(theme::muted())
+            .child(n.to_string())
+    })
 }
 
 /// `ctl` before its tooltip.
@@ -297,11 +312,17 @@ impl Page {
             }
             Some(Read::Failed(why)) => {
                 return frame()
-                    .child(controls::empty_state(
-                        "alert",
-                        format!("{key} not read"),
-                        why,
-                        None,
+                    .child(look::not_read(
+                        "tasks-issue-again",
+                        format!("Can’t read {key}"),
+                        match why == format!("No tracker has {key}") {
+                            true => "No tracker here has it".into(),
+                            false => why,
+                        },
+                        cx.listener(move |this, _, _, cx| {
+                            this.store
+                                .update(cx, |s, cx| s.read_issue(&key, None, true, cx))
+                        }),
                     ))
                     .into_any_element();
             }
@@ -713,7 +734,7 @@ impl Page {
                 Some(p) => look::priority(p, true).into_any_element(),
                 None => div()
                     .text_color(theme::faint())
-                    .child("None")
+                    .child("Priority")
                     .into_any_element(),
             },
             "Priority · Change".into(),
@@ -814,7 +835,7 @@ impl Page {
                         .into_any_element(),
                     None => div()
                         .text_color(theme::faint())
-                        .child("No epic")
+                        .child("Epic")
                         .into_any_element(),
                 })
                 .relative()
@@ -902,7 +923,7 @@ impl Page {
                     .text_color(theme::muted()),
             )
             .tip("Move  ⌥S");
-        self.state_opener(r, Anchor::Issue, pill, cx)
+        self.state_opener(r, Anchor::Issue, pill, false, cx)
     }
 
     /// Whether the tab's selection holds some of text `note` (`KEY_TEXT`, `TITLE_TEXT`).
@@ -1033,14 +1054,18 @@ impl Page {
             // Each paragraph's gutter (an agent's note) hangs left of the column; the words keep to its edge.
             .ml(px(-28.))
             .pr(px(28.));
+        // What is missing is the way to add it, one line each (Design round 95, T2).
         if paras.is_empty() {
-            body = body.child(
-                div()
-                    .pl(px(28.))
-                    .text_size(px(13.))
-                    .text_color(theme::faint())
-                    .child("No description"),
-            );
+            return div()
+                .mx(px(-8.))
+                .child(
+                    add_row("tasks-desc-add", "Add a description")
+                        .tip("Add a description  E")
+                        .on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| this.edit_description(cx)),
+                        ),
+                )
+                .into_any_element();
         }
         for (ix, para) in paras.into_iter().enumerate() {
             let n = ix + 1;
@@ -1643,7 +1668,7 @@ impl Page {
                     .hover(|s| s.bg(theme::hover()))
                     // Its state's glyph first, a click moving it (Design round 79's sub-task rows: ring, key, title,
                     // face; no rule between them).
-                    .child(self.state_ring_control(&s, Anchor::Sub(key.clone()), cx))
+                    .child(self.state_ring_control(&s, Anchor::Sub(key.clone()), false, cx))
                     .child(self.issue_link("sub", &s.key, look::key(&s.key), cx))
                     .child(
                         div()
@@ -1842,6 +1867,14 @@ impl Page {
     }
 
     /// Linked issues by how they relate, each opening; Link: the relation and a search by key or words.
+    /// Notes where what opens the Link popover is drawn.
+    fn link_spot(&self) -> impl IntoElement + use<> {
+        let spot = self.issue.link_spot.clone();
+        canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {})
+            .absolute()
+            .size_full()
+    }
+
     fn links(&mut self, issue: &Issue, cx: &mut Context<Self>) -> AnyElement {
         let mut groups: Vec<(String, Vec<Link>)> = Vec::new();
         for l in &issue.links {
@@ -1857,35 +1890,39 @@ impl Page {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("Linked issues"),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme::muted())
-                    .child(issue.links.len().to_string()),
-            )
+            .children(held(issue.links.len()))
             .child(div().flex_1())
-            .child(
-                div()
-                    .relative()
-                    .child(
-                        // A + alone at the head's end, as Design's (round 79).
-                        artoo_plugin_sdk::kit::components::icon_button(
-                            "tasks-link-add",
-                            "plus",
-                            artoo_plugin_sdk::kit::components::Size::Inner,
+            // A + alone at the head's end, as Design's (round 79); with none linked, a row of its own under it.
+            .when(!issue.links.is_empty(), |d| {
+                d.child(
+                    div()
+                        .relative()
+                        .child(
+                            artoo_plugin_sdk::kit::components::icon_button(
+                                "tasks-link-add",
+                                "plus",
+                                artoo_plugin_sdk::kit::components::Size::Inner,
+                            )
+                            .when(open, |d| d.bg(theme::hover()))
+                            .tip("Link an issue  L")
+                            .on_click(
+                                cx.listener(|this, _: &ClickEvent, _, cx| this.open_link(cx)),
+                            ),
                         )
-                        .when(open, |d| d.bg(theme::hover()))
-                        .tip("Link an issue  L")
-                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_link(cx))),
-                    )
-                    .child({
-                        let spot = self.issue.link_spot.clone();
-                        canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {})
-                            .absolute()
-                            .size_full()
-                    }),
-            );
+                        .child(self.link_spot()),
+                )
+            });
         let mut body = div().flex().flex_col().pt(px(4.));
+        if issue.links.is_empty() {
+            body = body.child(
+                add_row("tasks-link-add", "Link an issue")
+                    .relative()
+                    .when(open, |d| d.bg(theme::hover()))
+                    .tip("Link an issue  L")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_link(cx)))
+                    .child(self.link_spot()),
+            );
+        }
         // A row a link, as The Design's (158): how it relates in a column of its own — red while it blocks this one —,
         // the other's state, its key and summary.
         for (_, links) in groups {
@@ -1932,9 +1969,6 @@ impl Page {
                         })),
                 );
             }
-        }
-        if issue.links.is_empty() && !open {
-            body = body.child(empty_row("No linked issues"));
         }
         // Link open: a row of its own under the links, as Design's (158).
         if open {
@@ -2407,12 +2441,13 @@ impl Page {
     fn attachments(&mut self, issue: &Issue, cx: &mut Context<Self>) -> AnyElement {
         let head = div()
             .child(div().font_weight(FontWeight::SEMIBOLD).child("Attachments"))
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme::muted())
-                    .child(issue.attachments.len().to_string()),
-            );
+            .children(held(issue.attachments.len()));
+        if issue.attachments.is_empty() {
+            let add = add_row("tasks-attach", "Add a file")
+                .tip_two("Add a file", "Or drop one on the page")
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.pick_attachment(cx)));
+            return section_with(head).child(add).into_any_element();
+        }
         let open = self.shown_whole(cx);
         let size = |a: &Attachment| artoo_plugin_sdk::kit::format::bytes(a.size as usize);
         // As Design's (157, redrawn 2026-12-10): a tile each, one size — a picture's look or a file's glyph and kind
@@ -2603,23 +2638,10 @@ impl Page {
             .collect();
         let head = div()
             .child(div().font_weight(FontWeight::SEMIBOLD).child("Comments"))
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme::muted())
-                    .child(issue.comments.len().to_string()),
-            );
+            .children(held(issue.comments.len()));
         // A pending note says so on its own card, Waiting for you: the head counts what is posted (The Design's 170).
         // The comments and the composer from the column's edge to its rule's end, as The Design's (`.iz-cms`, 160).
         let mut list = div().flex().flex_col().gap(px(14.)).px(px(8.)).py(px(12.));
-        if issue.comments.is_empty() && pending.is_empty() {
-            list = list.child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(theme::faint())
-                    .child("No comments"),
-            );
-        }
         for c in &issue.comments {
             let editing = self.issue.editing.as_deref() == Some(&c.id);
             if editing {
@@ -3457,7 +3479,7 @@ impl Page {
                 if labels.is_empty() {
                     div()
                         .text_color(theme::faint())
-                        .child("None")
+                        .child("Add")
                         .into_any_element()
                 } else {
                     // Room over and under the chips, so their round ends stay inside the field's corners, as the
@@ -3475,7 +3497,7 @@ impl Page {
                     Some(w) => div().child(w).into_any_element(),
                     None => div()
                         .text_color(theme::faint())
-                        .child("None")
+                        .child("Add")
                         .into_any_element(),
                 }
             };

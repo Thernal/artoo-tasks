@@ -110,8 +110,10 @@ Through Artoo's MCP server, while Artoo runs. Nothing an agent writes goes out w
 
 ## Connect a tracker
 
-A project that reads no tracker yet shows **Connect a tracker** in the Tasks space: the accounts already kept, each
-with Use, and Add… for a new one.
+A project that reads no tracker yet shows one way in, the likeliest: an account already kept that has the project's
+issue keys, else the Jira site its merge requests link to, else the site to type. **Other ways** lists every account
+kept and every tracker. A new account takes two steps: the site, then its token — **Make a token** opens the page
+that makes one.
 
 | Tracker | Site | Sign-in |
 |---|---|---|

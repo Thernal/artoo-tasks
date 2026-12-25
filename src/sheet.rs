@@ -28,6 +28,9 @@ pub enum At {
     Description,
 }
 
+/// What a task sent without a title is refused for.
+const NEEDS_TITLE: &str = "A task needs a title";
+
 /// The sheet's description composer (`Page::compose_tool`).
 const DESCRIPTION: crate::page::ComposeOf = |p| p.sheet.as_mut().map(|s| &mut s.description);
 
@@ -781,7 +784,7 @@ impl Page {
         let sheet = self.sheet.as_ref().ok_or("No task")?;
         let summary = sheet.summary.trim();
         if summary.is_empty() {
-            return Err("A summary is needed".into());
+            return Err(NEEDS_TITLE.into());
         }
         let kind = sheet.kind.as_ref().ok_or("Pick a type")?;
         let screen = self.sheet_screen(cx);
@@ -1160,7 +1163,10 @@ impl Page {
         let column = sheet.column.clone();
         let at = sheet.at;
         let summary = sheet.summary.clone();
-        let refused = sheet.refused.clone();
+        // A title missing is said under the title, until one is typed (Design round 95, E5); the rest at the foot.
+        let untitled = sheet.refused.as_deref() == Some(NEEDS_TITLE);
+        let refused = sheet.refused.clone().filter(|_| !untitled);
+        let untitled = untitled && sheet.summary.trim().is_empty();
         let creating = sheet.creating;
         let files: Vec<String> = (sheet.files.iter())
             .map(|f| {
@@ -1525,6 +1531,7 @@ impl Page {
             .px(px(16.))
             .pb(px(12.))
             .child(summary_box)
+            .children(untitled.then(|| look::mistake(NEEDS_TITLE).pb(px(4.))))
             .child(div().min_h(px(96.)).children(description))
             .child(div().pt(px(4.)).child(chips))
             .children(asks_row);

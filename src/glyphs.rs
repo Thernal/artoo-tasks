@@ -17,6 +17,8 @@ pub const SQUARE_CHECK: &str = named!("square-check");
 pub const CALENDAR: &str = named!("calendar");
 /// Clear: what is picked let go (Design round 78, A6: the people's Clear).
 pub const ERASER: &str = named!("eraser");
+/// The way back.
+pub const ARROW_LEFT: &str = named!("arrow-left");
 /// A token's test.
 pub const ACTIVITY: &str = named!("activity");
 
@@ -47,6 +49,13 @@ pub fn add() {
                     r#"<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>"#
                     r#"<path d="M22 21H7"/>"#
                     r#"<path d="m5 11 9 9"/>"#
+                ),
+            ),
+            (
+                "arrow-left",
+                lucide!(
+                    r#"<path d="m12 19-7-7 7-7"/>"#
+                    r#"<path d="M19 12H5"/>"#
                 ),
             ),
             (
