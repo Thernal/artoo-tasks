@@ -3158,7 +3158,7 @@ impl Page {
         });
         let waits = self.issue.comment.as_ref().is_some_and(|c| c.waiting());
         let words = if agent {
-            "Add to drafts"
+            "Send"
         } else if editing {
             "Save"
         } else {
@@ -3170,7 +3170,18 @@ impl Page {
             .when(waits, |d| {
                 d.opacity(0.5).cursor_default().tip("Waits for the upload")
             })
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.send_comment(cx)));
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.send_comment(false, cx)));
+        // Beside Send, as the app's own notes have it: kept with the drafts.
+        let keep = div()
+            .id("tasks-comment-keep")
+            .cursor_pointer()
+            .child(
+                icons::icon("layers")
+                    .size(px(14.))
+                    .text_color(theme::muted()),
+            )
+            .tip("Add to drafts  ⇧⌘↵")
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.send_comment(true, cx)));
         let cancel = div()
             .id("tasks-comment-cancel")
             .cursor_pointer()
@@ -3193,7 +3204,13 @@ impl Page {
             ]
             .concat(),
             // A new comment has Comment alone, as The Design's (160); an edit or a note for the agent its ✕ too.
-            tail: if editing || agent {
+            tail: if agent {
+                vec![
+                    cancel.into_any_element(),
+                    keep.into_any_element(),
+                    send.into_any_element(),
+                ]
+            } else if editing {
                 vec![cancel.into_any_element(), send.into_any_element()]
             } else {
                 vec![send.into_any_element()]
@@ -3228,7 +3245,6 @@ impl Page {
         cx.notify();
     }
 
-    /// ⌘↵ in the composer: posted, saved, or to the agent's drafts.
     /// The clip or ⇧⌘A in a comment: files picked, attached.
     fn pick_comment_files(&mut self, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(gpui::PathPromptOptions {
@@ -3314,7 +3330,7 @@ impl Page {
         .detach();
     }
 
-    fn send_comment(&mut self, cx: &mut Context<Self>) {
+    fn send_comment(&mut self, keep: bool, cx: &mut Context<Self>) {
         let Some(key) = self.issue_key() else {
             return;
         };
@@ -3336,7 +3352,7 @@ impl Page {
                 .map(|i| i.site.clone())
                 .unwrap_or_default();
             let data = json!({ "key": key, "site": site }).to_string();
-            self.send_to_agent("jira.issue", &data, text, cx);
+            self.send_to_agent("jira.issue", &data, text, keep, cx);
         } else if let Some(id) = self.issue.pending_edit {
             // Kept as the agent wrote it, the names mentioned as accounts.
             let mine = unnamed(&text, &self.mentionable(&key, cx));
@@ -3381,7 +3397,7 @@ impl Page {
             if self.issue.comment.as_ref().is_some_and(|c| c.waiting()) {
                 return Typed::Kept;
             }
-            self.send_comment(cx);
+            self.send_comment(key.modifiers.shift, cx);
             return Typed::Leave;
         }
         // ⇧⌘A: a file or an image attached; ⌘V with a screenshot on the clipboard attaches it.

@@ -276,6 +276,9 @@ fn say_noted(agents: &dyn Agents, said: &RefCell<HashSet<Route>>, cx: &mut App) 
     }
 }
 
+/// Whether the app's foot of a note for the agent has Send, with Add to drafts beside it; before, it kept every one.
+const SENDS: bool = cfg!(artoo_sdk_7);
+
 impl Page {
     pub fn new(store: Entity<Store>, frame: Rc<dyn Frame>, cx: &mut Context<Self>) -> Self {
         cx.observe(&store, |p: &mut Self, _, cx| {
@@ -1031,7 +1034,8 @@ impl Page {
         }
         let key = &event.keystroke;
         if key.modifiers.platform && key.key == "enter" {
-            self.add_note(cx);
+            // ⇧⌘↵ keeps it with the drafts; an app whose foot has no Send yet keeps every one.
+            self.add_note(key.modifiers.shift || !SENDS, cx);
             return Typed::Leave;
         }
         if self.compose_short(|p| p.note.as_mut().map(|n| &mut n.compose), key, cx) {
@@ -1052,8 +1056,8 @@ impl Page {
         }
     }
 
-    /// The note added to the tab's drafts for the agent, at its place.
-    fn add_note(&mut self, cx: &mut Context<Self>) {
+    /// The note sent to the agent, at its place; with `keep`, to the tab's drafts.
+    fn add_note(&mut self, keep: bool, cx: &mut Context<Self>) {
         let Some(note) = self.note.take() else {
             return;
         };
@@ -1075,17 +1079,32 @@ impl Page {
                 places_of::board_place(board, name, *mine, *count),
             ),
         };
-        self.send_to_agent(kind, &data, body, cx);
+        self.send_to_agent(kind, &data, body, keep, cx);
         self.frame.leave_keyboard(NOTE, cx);
         cx.notify();
     }
 
-    /// `body` added to the tab's drafts for the agent, on the place of `kind` `data`; the Agents window shown.
-    pub fn send_to_agent(&mut self, kind: &str, data: &str, body: String, cx: &mut Context<Self>) {
+    /// `body` sent to the agent, on the place of `kind` `data`, or with `keep` added to the tab's drafts; the Agents
+    /// window shown. No chat to take it: it waits there, and the card asks which.
+    pub fn send_to_agent(
+        &mut self,
+        kind: &str,
+        data: &str,
+        body: String,
+        keep: bool,
+        cx: &mut Context<Self>,
+    ) {
         let agents = self.frame.services().get::<Rc<dyn Agents>>();
         match (places::on(cx, kind, data), agents) {
             (Some(on), Some(agents)) => {
-                agents.add_comment(places::note(on, body), cx);
+                let id = agents.add_comment(places::note(on, body), cx);
+                let here = std::path::PathBuf::from(&self.here);
+                if !keep {
+                    let nowhere = agents.send(vec![id], &here, cx);
+                    if !nowhere.is_empty() {
+                        agents.pick_chat(nowhere, &here, &here, cx);
+                    }
+                }
                 self.frame
                     .show_tool(Some(artoo_plugin_sdk::agents::view::WINDOW), cx);
             }
@@ -1143,7 +1162,10 @@ impl Page {
                         this.frame.leave_keyboard(NOTE, cx);
                         cx.notify();
                     }
-                    FootEvent::Add => this.add_note(cx),
+                    FootEvent::Add => this.add_note(!SENDS, cx),
+                    #[cfg(artoo_sdk_7)]
+                    FootEvent::AddToReview => this.add_note(true, cx),
+                    #[cfg(not(artoo_sdk_7))]
                     FootEvent::More(at) => {
                         let text = (this.note.as_ref())
                             .map(|n| n.compose.edit.text().to_owned())
