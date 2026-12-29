@@ -1,5 +1,5 @@
 //! The plugin's own popovers, anchored under what opened them: Move to (its numbers pick), the people an issue goes
-//! to (a filter, Assign to me `I`), its epic, a field's values, the people beside Mine · All, a move that asks for a
+//! to (a filter, Assign to me `I`), its epic, a field's values, the people of the bar's faces, a move that asks for a
 //! field (Done's resolution), the tracker's refusal. Their rows are one list for the keys and the drawing.
 
 use crate::look;
@@ -30,9 +30,11 @@ pub enum Lead {
     Kind(String),
     Epic(Epic),
     Check(bool),
-    /// A check and the person's face, or nobody's ring: People beside Mine · All, as the design draws them.
+    /// A check and the person's face, or nobody's ring: People of the bar's faces, as the design draws them.
     CheckFace(bool, Option<(String, bool)>),
     Icon(&'static str),
+    /// A board's glyph.
+    Board,
     /// A ring: no value, as `No epic` (Design round 79, B3).
     Ring,
     /// A label's dot, in the hue of its name.
@@ -51,7 +53,7 @@ pub enum Act {
     Move(Move),
     Assign(Option<Person>),
     Epic(Option<String>),
-    /// A person beside Mine · All picked or let go; `None` lets them all go.
+    /// A person of the bar's faces picked or let go; `None` lets them all go.
     Face(Option<String>),
     /// Field `id` set to `value` (`{"name": "High"}`), or a value added to or taken from a field of many.
     Set(String, Value),
@@ -71,6 +73,11 @@ pub enum Act {
     StartMoves,
     /// A page of the tracker opened: `Open the epic in Jira`.
     Url(String),
+    /// A board opened, or Tasks' own page (`None`).
+    Board(Option<model::BoardId>),
+    /// The drafts' page, and the connect card.
+    Drafts,
+    Connect,
     Nothing,
 }
 
@@ -658,6 +665,7 @@ impl Page {
             }
             PopKind::Start => self.start_rows(pop, cx),
             PopKind::Sprints => sprint_rows(s, pop),
+            PopKind::Boards => self.board_rows(&pop.filter, cx),
             PopKind::MoveTo => {
                 let keys = if pop.key.is_empty() {
                     self.selected.clone()
@@ -964,7 +972,7 @@ impl Page {
         let mut card = div()
             .id("tasks-pop")
             .w(px(match &pop.kind {
-                PopKind::Epic | PopKind::MoveTo => 340.,
+                PopKind::Epic | PopKind::MoveTo | PopKind::Boards => 340.,
                 PopKind::Sprints => 400.,
                 PopKind::Start => 300.,
                 _ => 260.,
@@ -1209,6 +1217,7 @@ impl Page {
                         )
                     })
                     .into_any_element(),
+                Lead::Board => look::board_glyph_in(14., theme::muted()).into_any_element(),
                 Lead::Icon(name) => icons::icon(name)
                     .size(px(14.))
                     .text_color(theme::muted())
@@ -1622,6 +1631,21 @@ impl Page {
             Act::Url(url) => {
                 self.close_pop(cx);
                 cx.open_url(&url);
+            }
+            Act::Board(id) => {
+                self.close_pop(cx);
+                match id {
+                    Some(id) => self.open_board(&id, cx),
+                    None => self.frame.go_space(crate::page::SPACE, cx),
+                }
+            }
+            Act::Drafts => {
+                self.close_pop(cx);
+                self.open_drafts(cx);
+            }
+            Act::Connect => {
+                self.close_pop(cx);
+                self.connect(cx);
             }
             Act::Move(m) if !m.asks.is_empty() => {
                 if let Some(p) = self.pop.as_mut() {

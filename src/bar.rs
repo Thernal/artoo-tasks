@@ -1,6 +1,6 @@
-//! The page bar of the Tasks space (`Pages::bar`): a board's name, Mine · All with their counts and the people
-//! beside them, the filter, List · Board, `⋯`, Open in its tracker and New task; the drafts' count and New task; an
-//! issue's board and key, `⋯` and Open in its tracker.
+//! The page bar of the Tasks space (`Pages::bar`): the board picked, its sprint and the people's faces, the filter,
+//! List · Board, `⋯`, Open in its tracker and New task; the drafts' count and New task; an issue's board and key, `⋯`
+//! and Open in its tracker.
 
 use crate::board::in_play;
 use crate::look;
@@ -83,25 +83,6 @@ fn start(page: &Entity<Page>, key: &str, cx: &mut App) -> BarAction {
         p2.update(cx, |p, cx| p.open_start(&k2, cx))
     }))
     .fold_order(4)
-}
-
-/// Connect another tracker to the project.
-fn connect(page: &Entity<Page>) -> BarAction {
-    let (p1, p2) = (page.clone(), page.clone());
-    BarAction::new(
-        "tasks-connect",
-        controls::bar_button("tasks-connect", "", "", false)
-            .w(px(28.))
-            .px_0()
-            .justify_center()
-            .child(icons::icon("plus").size(px(14.)).text_color(theme::muted()))
-            .tip("Connect a tracker")
-            .on_click(move |_, _, cx| p1.update(cx, |p, cx| p.connect(cx))),
-    )
-    .folds(MenuItem::new("Connect a tracker", move |_, cx| {
-        p2.update(cx, |p, cx| p.connect(cx))
-    }))
-    .fold_order(3)
 }
 
 /// The bar's New task, with Design's plus before its words.
@@ -206,80 +187,24 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
             ..Default::default()
         });
     }
-    if p.on_boards() {
-        // The boards: how many, Connect beside New task.
-        let n = match s.boards_in(p.project()) {
-            Some(crate::store::Read::Done(b)) => Some(b.len().to_string()),
-            _ => None,
-        };
-        let mut parts = BarParts {
-            path: Some(path(vec!["Tasks".into()], "Boards", n)),
-            ..Default::default()
-        };
-        parts.actions.push(connect(page));
-        parts.actions.push(new_task(page));
-        return Some(parts);
-    }
     if route.is_none() {
         return Some(work_bar(page, cx));
     }
     let board = board?;
-    let me = s.me.get(&board.site).cloned();
-    // A board read by slice: the slice's counts as the tracker counts them, else its issues as read.
-    let (all_counted, mine_counted) = (s.board_slices())
-        .and_then(|sl| Some(sl.counts(sl.view.as_ref()?, s.board_info()?)))
-        .unwrap_or_default();
-    let (mine_n, all_n) = match s.board_rows() {
-        Some(rows) => {
-            let play = in_play(rows);
-            let top: Vec<_> = play.into_iter().filter(|r| r.parent.is_none()).collect();
-            let mine = top
-                .iter()
-                .filter(|r| {
-                    me.as_ref()
-                        .is_some_and(|me| r.assignee.as_ref().is_some_and(|a| a.id == me.id))
-                })
-                .count();
-            (mine_counted.or(Some(mine)), all_counted.or(Some(top.len())))
-        }
-        None => (mine_counted, all_counted),
-    };
-    let mine = s.mine;
+    // The slice's count as the tracker counts it, else the issues read.
+    let counted = (s.board_slices())
+        .and_then(|sl| sl.counts(sl.view.as_ref()?, s.board_info()?).0)
+        .or_else(|| {
+            let rows = s.board_rows()?;
+            Some((in_play(rows).iter().filter(|r| r.parent.is_none())).count())
+        });
     let backlog =
         (s.board_slices()).is_some_and(|sl| sl.view == Some(crate::slices::SliceId::Backlog));
     let columns = s.kept.view(&board.key()).board;
     let url = s
         .site_of(&board.site)
         .map(|site| model::board_url(&site, &board.id));
-    // A count in thousands as The Design writes it: `All 2,123`.
-    let count = |n: Option<usize>| {
-        n.map(|n| format!(" {}", crate::slices::grouped(n)))
-            .unwrap_or_default()
-    };
-    // While the first read runs, a count not known yet is a tint in its place.
-    let reading = s.reading_shown();
-    let unknown = |n: Option<usize>| {
-        (n.is_none() && reading).then(|| div().ml(px(4.)).child(fresh::tint(px(10.).into(), 12.)))
-    };
     let slot = s.slot();
-    let (m1, m2) = (page.clone(), page.clone());
-    let tabs = controls::group()
-        .child(
-            controls::chip("tasks-mine", format!("Mine{}", count(mine_n)), mine)
-                .flex()
-                .items_center()
-                .children(unknown(mine_n))
-                .tip("Your issues  ⌃⇥")
-                .on_click(move |_, _, cx| m1.update(cx, |p, cx| p.set_mine(true, cx))),
-        )
-        .child(
-            controls::chip("tasks-all", format!("All{}", count(all_n)), !mine)
-                .flex()
-                .items_center()
-                .children(unknown(all_n))
-                .tip("Everyone’s issues  ⌃⇥")
-                .on_click(move |_, _, cx| m2.update(cx, |p, cx| p.set_mine(false, cx))),
-        );
     let faces = page.update(cx, |p, cx| p.faces(cx));
     let on_slot = page.clone();
     // Not reached: the band over the list says it, with Retry (`Page::unreached_band`).
@@ -296,7 +221,8 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
             on_slot.update(cx, |p, cx| p.slot_clicked(action, cx))
         })
     });
-    // The sprint shown a pill after Mine · All (Design round 80, A1).
+    // The board, then its sprint, each a pill that picks another (the owner, 2026-12-29).
+    let picker = page.update(cx, |p, cx| p.board_pill(cx));
     let lead = page.update(cx, |p, cx| p.bar_lead(cx));
     let group = page.update(cx, |p, cx| p.bar_group(false, cx));
     let short_group = page.update(cx, |p, cx| p.bar_group(true, cx));
@@ -304,7 +230,7 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
         .flex()
         .items_center()
         .gap(px(10.))
-        .child(tabs)
+        .child(picker)
         .children(lead)
         .children(faces)
         .into_any_element();
@@ -326,7 +252,11 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
                 .on_click(move |_, _, cx| v2.update(cx, |p, cx| p.set_columns(true, cx))),
         );
     let mut parts = BarParts {
-        path: Some(path(vec!["Tasks".into()], &board.name, None)),
+        path: Some(path(
+            vec!["Tasks".into()],
+            &board.name,
+            counted.map(crate::slices::grouped),
+        )),
         view: Some(view),
         // The field stands in the bar (the owner, 2026-12-29: a glyph that turned into one surprised). The Backlog's
         // words are asked of Jira, which finds by more than a row shows.
@@ -405,55 +335,21 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     Some(parts)
 }
 
-/// Tasks' own page's bar (Design round 78, A1b): Mine · All with their counts and the faces, the filter, Group ▾, the
-/// boards, New task — off when the token reads no board (B4).
+/// Tasks' own page's bar (Design round 78, A1b): `No board ▾`, the faces, the filter, Group ▾, New task — off when the token reads no board (B4).
 fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
     let p = page.read(cx);
     let boardless = matches!(
         p.store.read(cx).boards_in(p.project()),
         Some(crate::store::Read::Done(b)) if b.is_empty()
     );
-    let counts = p.work_counts(cx);
-    let mine = p.store.read(cx).mine;
-    let count = |n: Option<usize>| n.map(|n| format!(" {n}")).unwrap_or_default();
-    let (m1, m2, b1, b2) = (page.clone(), page.clone(), page.clone(), page.clone());
-    let tabs = controls::group()
-        .child(
-            controls::chip(
-                "tasks-mine",
-                format!("Mine{}", count(counts.map(|c| c.0))),
-                mine,
-            )
-            .tip("Your issues  ⌃⇥")
-            .on_click(move |_, _, cx| m1.update(cx, |p, cx| p.set_mine(true, cx))),
-        )
-        .child(
-            controls::chip(
-                "tasks-all",
-                format!("All{}", count(counts.map(|c| c.1))),
-                !mine,
-            )
-            .tip("Everyone’s issues  ⌃⇥")
-            .on_click(move |_, _, cx| m2.update(cx, |p, cx| p.set_mine(false, cx))),
-        );
-    let boards = controls::bar_button("tasks-boards", "", "", false)
-        .w(px(28.))
-        .px_0()
-        .justify_center()
-        // Stacked, not a board's glyph: that one is List · Board's beside it.
-        .child(
-            icons::icon("layers")
-                .size(px(14.))
-                .text_color(theme::text()),
-        )
-        .tip("All boards")
-        .on_click(move |_, _, cx| b1.update(cx, |p, cx| p.open_boards(cx)));
+    let count = p.work_count(cx).map(crate::slices::grouped);
+    let picker = page.update(cx, |p, cx| p.board_pill(cx));
     let faces = page.update(cx, |p, cx| p.faces(cx));
     let view = div()
         .flex()
         .items_center()
         .gap(px(10.))
-        .child(tabs)
+        .child(picker)
         .children(faces)
         .into_any_element();
     let (by_state, columns) = (page.read(cx).work_by_state, page.read(cx).work_columns);
@@ -494,7 +390,7 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
             .on_click(move |e, _, cx| g.update(cx, |p, cx| p.group_menu(Some(e.position()), cx)))
     };
     let mut parts = BarParts {
-        path: Some(path(Vec::new(), "Tasks", None)),
+        path: Some(path(Vec::new(), "Tasks", count)),
         view: Some(view),
         filter: Some("Filter issues"),
         ..Default::default()
@@ -510,13 +406,6 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
                 })
                 .key("V"),
             )
-            .fold_order(1),
-    );
-    parts.actions.push(
-        BarAction::new("tasks-boards", boards)
-            .folds(MenuItem::new("All boards", move |_, cx| {
-                b2.update(cx, |p, cx| p.open_boards(cx))
-            }))
             .fold_order(1),
     );
     parts.more = Page::more_items(page, cx);

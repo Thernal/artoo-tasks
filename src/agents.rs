@@ -40,17 +40,6 @@ pub fn board_route(id: &model::BoardId) -> Route {
     }
 }
 
-/// Every board the project's trackers hold, a page of the space's own: Tasks' own page lists the open work
-/// (Design round 78, A1b).
-pub const BOARDS: &str = "tasks.boards";
-
-pub fn boards_route() -> Route {
-    Route {
-        kind: BOARDS.into(),
-        args: String::new(),
-    }
-}
-
 pub fn drafts_route() -> Route {
     Route {
         kind: DRAFTS.into(),
@@ -362,7 +351,10 @@ pub fn board_place(board: &model::BoardId, name: &str, mine: bool, count: Option
 
 /// A board's place in words: `Payments · Mine · 3 issues`.
 pub fn board_words(name: &str, mine: bool, count: Option<usize>) -> String {
-    let mut words = format!("{name} · {}", if mine { "Mine" } else { "All" });
+    let mut words = name.to_owned();
+    if mine {
+        words.push_str(" · Mine");
+    }
     if let Some(n) = count {
         words.push_str(&format!(
             " · {n} {}",
@@ -514,9 +506,9 @@ mod tests {
         );
         assert_eq!(
             board_words("Payments", false, Some(1)),
-            "Payments · All · 1 issue"
+            "Payments · 1 issue"
         );
-        assert_eq!(board_words("Payments", false, None), "Payments · All");
+        assert_eq!(board_words("Payments", false, None), "Payments");
         let place: Value = serde_json::from_str(&board_place(
             &("jira.example.com".into(), "7".into()),
             "Payments",

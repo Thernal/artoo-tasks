@@ -11,23 +11,23 @@ tracker another plugin adds.
 ### Your work
 
 `⌃⌘5` opens the space's own page: the open issues on every board of the project, grouped by board in the boards'
-order. **Mine · All** switches between yours and everyone's; the issue picked is previewed beside the list.
+order. Your face in the bar leaves yours alone; the issue picked is previewed beside the list.
 
 ### Boards
 
-- **Boards** (the board glyph in the bar) lists yours — those with an issue assigned to you, and those you opened
-  lately — or all of them (Yours · All), under each site, filtered by name or key (`⌘P`), with Drafts at the foot. A
-  board opens as a page of its own, under Tasks in the menu.
+- **No board ▾**, first in the bar, picks one (`⌘P`): yours lead — those with an issue assigned to you, and those you
+  opened lately —, then the rest under each site; typing finds any by its name or key. The board opens as a page of its
+  own, under Tasks in the menu, its sprint beside its name; **No board** goes back to your work.
 - **List or columns** (`V`), grouped by state, story or epic (`G`). On the columns, a lane runs across for each story
   or epic, folding as the list's groups do.
-- **Mine · All** with the people's faces, and a filter (`⌘F`).
+- **The people's faces** in the bar, each leaving only that person's issues, and a filter (`⌘F`).
 - **Move** an issue from its state chip (`⌥S`, the workflow's states in order; typing finds one).
 - **Assign** from its face (`A`, or `I` for yourself). A toast says from whom to whom, with Undo (`⌘Z`).
 - An issue's key opens it in the browser with `⌘`-click (`Ctrl` elsewhere).
 
 ### Sprints and the backlog (Jira)
 
-- The sprint name in the facts line picks what the board shows (`S`): an active or future sprint, all active sprints
+- The sprint beside the board's name picks what the board shows (`S`): an active or future sprint, all active sprints
   (`A`, a group each), the Backlog (`B`, in Jira's rank, 50 issues at a time) or a past sprint, read only.
 - A sprint's head shows its dates, days left, goal and progress (`24 / 78`). A board without sprints is shown whole.
 - Move issues to a sprint or the Backlog (or its top) with `M`, the row's `⋯`, a right click or the preview's Sprint
@@ -95,7 +95,7 @@ Through Artoo's MCP server, while Artoo runs. Nothing an agent writes goes out w
 | Keys | Where | What |
 |---|---|---|
 | `⌃⌘5` | anywhere | Your work |
-| `⌘P` | Tasks | Find a board |
+| `⌘P` | Tasks | Pick a board |
 | `V` · `G` | a board | List or columns · group by state, story or epic |
 | `⌘F` | a board | Filter |
 | `⌥S` | an issue | Move to a state |
@@ -123,8 +123,9 @@ that makes one.
 | Jira Server / Data Center | `jira.example.com` | a personal access token |
 | Trello | `trello.com` | your API key and a token made for it (trello.com/power-ups/admin) |
 
-An account is kept once and every project picks the ones it reads. `+` in the boards' bar connects another;
-Settings → Accounts → Trackers tests, changes and removes them.
+An account is kept once and every project picks the ones it reads. **Connect a tracker…** in the
+board picker or in `⋯` connects another, and `⋯` stops reading one; Settings → Accounts → Trackers tests, changes and
+removes them.
 
 ### Where accounts are kept
 

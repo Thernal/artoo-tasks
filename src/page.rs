@@ -3,7 +3,7 @@
 //! is filtered, in the app's composer. Drawn in `board.rs`, `issue.rs`, `pop.rs`, `sheet.rs`; the boards and the
 //! page bar in `side.rs` and `bar.rs`.
 
-use crate::agents::{self as places_of, BOARD, BOARDS, DRAFTS, ISSUE};
+use crate::agents::{self as places_of, BOARD, DRAFTS, ISSUE};
 use crate::board::row_line;
 use crate::keep::{Group, View};
 use crate::lines::Lines;
@@ -17,7 +17,7 @@ use artoo_plugin_sdk::core::route::Route;
 use artoo_plugin_sdk::core::textedit::TextEdit;
 use artoo_plugin_sdk::gpui::{
     self, AnyElement, App, ClipboardItem, Context, Entity, KeyDownEvent, Keystroke, ListAlignment,
-    ListState, Pixels, Point, ScrollHandle, Window, div, prelude::*,
+    ListState, Pixels, Point, Window, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::composer::{
     Audience, Compose, ComposeAct, FootEvent, FootLook, Look, OnFoot, Room, Short, Target,
@@ -46,11 +46,9 @@ pub const INPUT_DESC: &str = "tasks.description";
 pub const INPUT_SUB: &str = "tasks.subtask";
 /// The summary being edited.
 pub const INPUT_TITLE: &str = "tasks.title";
-/// The boards' filter.
-pub const INPUT_BOARDS: &str = "tasks.boards";
 
 /// Where a popover hangs: a row of the board, the preview, the issue page's facts, a sub-task, a detail, the
-/// people beside Mine · All.
+/// people of the bar's faces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Anchor {
     Row(String),
@@ -63,8 +61,10 @@ pub enum Anchor {
     Sheet(String),
     /// The bar's Start with an agent.
     Bar,
-    /// The facts line's sprint picker.
+    /// The bar's sprint picker.
     Picker,
+    /// The bar's board picker.
+    Boards,
     /// The selection bar's Move to.
     Selection,
 }
@@ -81,6 +81,7 @@ impl Anchor {
             Anchor::Faces => "faces".into(),
             Anchor::Sheet(f) => format!("sheet-{f}"),
             Anchor::Picker => "picker".into(),
+            Anchor::Boards => "boards".into(),
             Anchor::Selection => "selection".into(),
         }
     }
@@ -94,7 +95,7 @@ pub enum PopKind {
     Ask,
     Assign,
     Epic,
-    /// Everyone on the board, beside Mine · All.
+    /// Everyone on the board, of the bar's faces.
     People,
     /// A field's values, by its id: priority, sprint, labels, components.
     Field(String),
@@ -102,6 +103,8 @@ pub enum PopKind {
     Sheet(String),
     /// The board's slices: its sprints, the Backlog, Past sprints.
     Sprints,
+    /// The project's boards, the way back to none.
+    Boards,
     /// Which chat starts on the issue, and its move.
     Start,
     /// Move to a sprint or the Backlog: of the issue it is about, else of the issues selected.
@@ -194,16 +197,9 @@ pub struct Page {
     /// The groups folded; Done's column is folded until it is in `unfolded`.
     pub folded_ids: HashSet<String>,
     pub unfolded: HashSet<String>,
-    /// What the boards' filter has typed in it (⌘P).
-    pub boards_filter: String,
-    /// Every board listed rather than yours (Yours · All).
-    pub boards_all: bool,
-    pub boards_filter_edit: TextEdit,
     /// The input that has the keyboard, as the page last drew it: what the tab draws of the page (the side panel,
     /// the bar's faces and their popover) runs inside the tab's update, so it may not ask the tab (`Frame::typing`).
     pub typing: Option<&'static str>,
-    /// Where the boards are scrolled to: back at the top for the filter (⌘P).
-    pub boards_scroll: ScrollHandle,
     /// Start with an agent moves the issue too.
     pub start_moves: bool,
     /// The connect card shows every way in, not the easiest alone.
@@ -226,8 +222,6 @@ pub struct Page {
     pub work_by_state: bool,
     /// Tasks' own page as columns of cards, To do, In progress, Done (List · Board there, Design round 78, A1b).
     pub work_columns: bool,
-    /// The board picked in the boards, the space's own page, with ↑ ↓.
-    pub board_pick: Option<crate::model::BoardId>,
     pub draft_pick: Option<u64>,
     /// The list's lines, the swimlanes' and each column's cards (by the column's name), each drawn as far as seen.
     pub list_lines: Lines,
@@ -305,11 +299,7 @@ impl Page {
             pick: None,
             folded_ids: HashSet::new(),
             unfolded: HashSet::new(),
-            boards_filter: String::new(),
-            boards_all: false,
-            boards_filter_edit: TextEdit::new(String::new()),
             typing: None,
-            boards_scroll: ScrollHandle::new(),
             start_moves: true,
             connect_ways: false,
             motion: motion::Marks::default(),
@@ -323,7 +313,6 @@ impl Page {
             drafts: false,
             work_by_state: false,
             work_columns: false,
-            board_pick: None,
             draft_pick: None,
             list_lines: Lines::default(),
             lane_lines: Lines::default(),
@@ -412,16 +401,6 @@ impl Page {
     /// Whether a board's page is on screen.
     pub fn on_board(&self) -> bool {
         self.route.as_ref().is_some_and(|r| r.kind == BOARD)
-    }
-
-    /// Whether the boards, the space's own page, are on screen.
-    pub fn on_boards(&self) -> bool {
-        self.route.as_ref().is_some_and(|r| r.kind == BOARDS)
-    }
-
-    /// Every board of the project's trackers, a page of its own.
-    pub fn open_boards(&mut self, cx: &mut Context<Self>) {
-        self.frame.open(places_of::boards_route(), cx);
     }
 
     /// Board `id`'s page opened, as a request's is: it stays open under the space.
@@ -580,16 +559,6 @@ impl Page {
 
     /// ↵ on the board: the picked issue opened.
     pub fn open_picked(&mut self, cx: &mut Context<Self>) {
-        if self.on_boards() {
-            let id = self
-                .board_pick
-                .clone()
-                .or_else(|| crate::side::first_board(self, cx));
-            if let Some(id) = id {
-                self.open_board(&id, cx);
-            }
-            return;
-        }
         if self.drafts {
             if let Some(id) = self.draft_pick {
                 self.open_draft(id, cx);
@@ -802,15 +771,7 @@ impl Page {
         self.frame.menu(at, vec![items], cx);
     }
 
-    /// Mine or All.
-    pub fn set_mine(&mut self, mine: bool, cx: &mut Context<Self>) {
-        self.store.update(cx, |s, cx| {
-            s.mine = mine;
-            cx.notify();
-        });
-    }
-
-    /// A face beside Mine · All picked, or let go.
+    /// A face of the bar's faces picked, or let go.
     pub fn toggle_face(&mut self, id: &str, cx: &mut Context<Self>) {
         let id = id.to_owned();
         self.store.update(cx, |s, cx| {
@@ -845,7 +806,7 @@ impl Page {
         let spot = Spot::Board {
             board: board.key(),
             name: board.name.clone(),
-            mine: s.mine,
+            mine: s.only_mine(),
             count,
         };
         self.open_note(spot, cx);
@@ -875,6 +836,29 @@ impl Page {
                     })
                     .key("C"),
                 ]
+            }
+            // Tasks' own page: no board to write on, the accounts the project reads.
+            None if p.on_work() => {
+                let project = p.project().to_owned();
+                let mut items = Vec::new();
+                let w = weak.clone();
+                items.push(MenuItem::new("Drafts", move |_, cx| {
+                    w.update(cx, |p, cx| p.open_drafts(cx)).ok();
+                }));
+                items.push(MenuItem::new("Connect a tracker…", move |_, cx| {
+                    weak.update(cx, |p, cx| p.connect(cx)).ok();
+                }));
+                for site in s.sites_in(&project) {
+                    let (store, project) = (p.store.clone(), project.clone());
+                    let host = site.key().to_owned();
+                    let words = format!("Stop reading {host} in this project");
+                    items.push(MenuItem::new(words, move |_, cx| {
+                        store
+                            .update(cx, |s, cx| s.link(&project, &host, false, cx))
+                            .ok();
+                    }));
+                }
+                items
             }
             None => {
                 let link = (s.picked())
@@ -1270,7 +1254,7 @@ impl Page {
         // The board picked is another project's, in a window behind: this one's is picked once it is in front.
         let elsewhere = (s.board.as_ref()).is_some_and(|b| !sites.iter().any(|x| x.key() == b.0));
         if let Some(Read::Failed(why)) = boards {
-            return (self.page_frame_own())
+            let list = (self.list_frame())
                 .child(look::not_read(
                     "tasks-boards-again",
                     "Can’t read the boards".into(),
@@ -1280,11 +1264,13 @@ impl Page {
                     }),
                 ))
                 .into_any_element();
+            return self.beside_none(list, cx);
         }
-        if elsewhere && !self.on_boards() && !self.on_work() {
-            return (self.page_frame_own())
+        if elsewhere && !self.on_work() {
+            let list = (self.list_frame())
                 .child(crate::board::skeleton_in_page("tasks-board-elsewhere", 6))
                 .into_any_element();
+            return self.beside_none(list, cx);
         }
         // No board the token can read: where to fix it (Design round 78, B4); New task is off in the bar.
         if matches!(&boards, Some(Read::Done(b)) if b.is_empty()) {
@@ -1308,7 +1294,7 @@ impl Page {
                         .open_settings(artoo_plugin_sdk::hosts::connect::SETTINGS, cx)
                 }))
                 .into_any_element();
-            return (self.page_frame_own())
+            let list = (self.list_frame())
                 .child(controls::empty_state(
                     "triangle-alert",
                     "No board this token can read".into(),
@@ -1319,9 +1305,7 @@ impl Page {
                     Some(settings),
                 ))
                 .into_any_element();
-        }
-        if self.on_boards() {
-            return self.boards_page(cx);
+            return self.beside_none(list, cx);
         }
         if self.on_work() {
             return self.work_page(cx);
@@ -1488,7 +1472,7 @@ mod tests {
         let sources = [
             ("page.rs", include_str!("page.rs")),
             ("bar.rs", include_str!("bar.rs")),
-            ("side.rs", include_str!("side.rs")),
+            ("boards.rs", include_str!("boards.rs")),
             ("board.rs", include_str!("board.rs")),
             ("pop.rs", include_str!("pop.rs")),
             ("issue.rs", include_str!("issue.rs")),

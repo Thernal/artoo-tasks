@@ -1,5 +1,5 @@
-//! A board as the space's own page shows it: which issues it shows (the slice picked, Mine or All, the people
-//! picked, what the filter says), grouped by state, story or epic; drawn as a list beside a preview or as columns of
+//! A board as the space's own page shows it: which issues it shows (the slice picked, the people picked, what
+//! the filter says), grouped by state, story or epic; drawn as a list beside a preview or as columns of
 //! cards, a lane across them for each story or epic. What is drawn here reads plain data (`Shown`); the page's state
 //! and its clicks are the page's (`page.rs`).
 
@@ -68,9 +68,7 @@ fn short_ago(at: &str) -> String {
 /// What the board shows of its issues, as the bar's filters and the board's own say.
 #[derive(Clone, Debug, Default)]
 pub struct Filter {
-    /// Only yours.
-    pub mine: bool,
-    /// The people picked beside Mine · All: their issues alone (`NONE`, Unassigned).
+    /// The people picked by their faces: their issues alone (`NONE`, Unassigned).
     pub faces: Vec<String>,
     /// The filter's words: each must be in the key, the summary or a label; `label:x` a label alone.
     pub words: String,
@@ -123,26 +121,17 @@ pub fn in_play(rows: &[Row]) -> Vec<&Row> {
     rows.iter().filter(|r| r.kind != "Epic").collect()
 }
 
-/// The rows the filter keeps, `me` your id.
-pub fn shown<'a>(rows: &[&'a Row], filter: &Filter, me: Option<&Person>) -> Vec<&'a Row> {
+/// The rows the filter keeps.
+pub fn shown<'a>(rows: &[&'a Row], filter: &Filter) -> Vec<&'a Row> {
     (rows.iter().copied())
-        .filter(|r| {
-            !filter.mine || me.is_some_and(|me| r.assignee.as_ref().is_some_and(|p| p.id == me.id))
-        })
         .filter(|r| filter.faces.is_empty() || picked(r, &filter.faces))
         .filter(|r| matches(r, &filter.words))
         .collect()
 }
 
 /// The list's groups of `rows` (those in play), as `group` says; the rows `filter` keeps under each.
-pub fn shelves(
-    rows: &[&Row],
-    info: &BoardInfo,
-    group: Group,
-    filter: &Filter,
-    me: Option<&Person>,
-) -> Vec<Shelf> {
-    let keep = shown(rows, filter, me);
+pub fn shelves(rows: &[&Row], info: &BoardInfo, group: Group, filter: &Filter) -> Vec<Shelf> {
+    let keep = shown(rows, filter);
     let col = |r: &Row| info.column_of(&r.state);
     let by_state = |mut v: Vec<Row>| {
         v.sort_by_key(|r| col(r));
@@ -303,18 +292,12 @@ pub fn part_id(id: u64) -> String {
 
 /// All active sprints as the board lists them, each with its issues as read and its groups as `group` says, the
 /// rows `filter` keeps under each; a group's id is under its sprint's (`sprint:34/state:To do`).
-pub fn parts(
-    info: &BoardInfo,
-    slices: &Slices,
-    group: Group,
-    filter: &Filter,
-    me: Option<&Person>,
-) -> Vec<Part> {
+pub fn parts(info: &BoardInfo, slices: &Slices, group: Group, filter: &Filter) -> Vec<Part> {
     slices::active(info)
         .map(|sprint| {
             let read = slices.reads.get(&SliceId::Sprint(sprint.id));
             let rows = read.map(|r| in_play(&r.rows)).unwrap_or_default();
-            let mut groups = shelves(&rows, info, group, filter, me);
+            let mut groups = shelves(&rows, info, group, filter);
             for g in &mut groups {
                 g.id = format!("{}/{}", part_id(sprint.id), g.id);
             }
@@ -342,7 +325,7 @@ pub fn span_words(start: Option<&str>, end: &str) -> String {
     }
 }
 
-/// What leads the bar after Mine · All: the slice shown as the sprint picker, or the board's own name (a board without
+/// What follows the board in the bar: the slice shown as the sprint picker, or the board's own name (a board without
 /// sprints: No sprints in the picker's place).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Lead {
@@ -372,8 +355,6 @@ pub enum Empty {
     Nothing,
     /// The filter's words or the people picked keep none: they are named.
     Hidden { words: String, people: Vec<String> },
-    /// Mine keeps none of what the slice holds, so many as counted: Show all.
-    NotYours(Option<usize>),
 }
 
 /// What a slice shows in place of its issues, if anything: as it is read (`read`), the sprint it is (`sprint`), the
@@ -386,13 +367,11 @@ pub fn empty_of(
     kept: usize,
     filter: &Filter,
     asked: bool,
-    count: Option<usize>,
 ) -> Option<Empty> {
     if kept > 0 {
         return None;
     }
-    let named = !filter.words.is_empty() || !filter.faces.is_empty();
-    let filtered = named || filter.mine;
+    let filtered = !filter.words.is_empty() || !filter.faces.is_empty();
     if all == 0 && !(asked && filtered) || all == 0 && matches!(read, None | Some(Read::Reading)) {
         return Some(match read {
             None | Some(Read::Reading) => Empty::Reading,
@@ -403,13 +382,9 @@ pub fn empty_of(
             },
         });
     }
-    Some(if named {
-        Empty::Hidden {
-            words: filter.words.clone(),
-            people: filter.faces.clone(),
-        }
-    } else {
-        Empty::NotYours(count)
+    Some(Empty::Hidden {
+        words: filter.words.clone(),
+        people: filter.faces.clone(),
     })
 }
 
@@ -464,7 +439,7 @@ pub fn team(rows: &[&Row], me: Option<&Person>) -> Vec<(Option<Person>, usize)> 
     out
 }
 
-/// Which of `all` (the people by how many issues) stand as faces beside Mine · All, by their place in it: everyone up
+/// Which of `all` (the people by how many issues) stand as faces in the bar, by their place in it: everyone up
 /// to five; past five, you when you lead, then three more, those picked before the rest. The others are behind `+N`,
 /// its menu theirs (The Design's 168), as `Page::faces` draws them.
 pub fn shown_faces(
@@ -497,7 +472,7 @@ pub fn shown_faces(
     (0..start).chain(chosen).collect()
 }
 
-/// The people beside Mine · All (`Page::people`): each with how many issues, you first; your own self on the site
+/// The people in the bar (`Page::people`): each with how many issues, you first; your own self on the site
 /// read; the site, for its word for an issue; where they are, for the tooltip.
 pub struct People {
     pub all: Vec<(Option<Person>, usize)>,
@@ -779,7 +754,6 @@ impl Page {
         let play = in_play(rows);
         let asked = slice.as_ref().is_some_and(|sl| sl.id == SliceId::Backlog);
         let filter = Filter {
-            mine: s.mine,
             faces: s.faces.clone(),
             words: self.frame.filter(cx),
         };
@@ -792,31 +766,15 @@ impl Page {
             },
             ..filter.clone()
         };
-        let kept = shown(&play, &local, me.as_ref());
+        let kept = shown(&play, &local);
         let all = play.iter().filter(|r| r.parent.is_none()).count();
         let shown_n = kept.iter().filter(|r| r.parent.is_none()).count();
         let empty = match &slice {
             Some(sl) => {
                 let sprint = sl.sprint.as_ref().map(|s| s.name.as_str());
-                empty_of(
-                    sl.state.as_ref(),
-                    sprint,
-                    all,
-                    shown_n,
-                    &filter,
-                    asked,
-                    sl.count,
-                )
+                empty_of(sl.state.as_ref(), sprint, all, shown_n, &filter, asked)
             }
-            None => empty_of(
-                Some(&Read::Done(())),
-                None,
-                all,
-                shown_n,
-                &filter,
-                false,
-                Some(all),
-            ),
+            None => empty_of(Some(&Read::Done(())), None, all, shown_n, &filter, false),
         };
         let ranked = asked.then(|| {
             (kept.iter())
@@ -840,7 +798,7 @@ impl Page {
         };
         let mut parts = match (slices, &slice) {
             (Some(sl), Some(shown)) if shown.id == SliceId::All => {
-                parts(&info, sl, view.group, &local, me.as_ref())
+                parts(&info, sl, view.group, &local)
             }
             _ => Vec::new(),
         };
@@ -854,7 +812,7 @@ impl Page {
             ranked,
             empty,
             board_name: board.name.clone(),
-            shelves: displayed(shelves(&play, &info, view.group, &local, me.as_ref())),
+            shelves: displayed(shelves(&play, &info, view.group, &local)),
             count: kept.iter().filter(|r| r.parent.is_none()).count(),
             subtasks: kept.iter().filter(|r| r.parent.is_some()).count(),
             all: play.iter().map(|r| (*r).clone()).collect(),
@@ -1417,12 +1375,13 @@ impl Page {
             }
             let body = self.empty_body(&empty, &shown, cx);
             // The empty state says the count itself: no facts line over it (Design 125, 141).
-            return (self.page_frame())
+            let list = (self.list_frame())
                 .relative()
                 .children(banner)
                 .child(body)
                 .child(self.fresh.hairline(cx))
                 .into_any_element();
+            return self.beside_none(list, cx);
         }
         // One sprint shown: its head over its issues. All active sprints: each sprint's over its part.
         let head = (shown.slice.as_ref())
@@ -1556,7 +1515,7 @@ impl Page {
         )
     }
 
-    /// What the slice shown asks of the tracker as the page stands: the Backlog's filter (its words, Mine, its
+    /// What the slice shown asks of the tracker as the page stands: the Backlog's filter (its words, yours, its
     /// epic), each epic's whole count while grouped by epic, and a moment's `Read 78 of 78` once a read is whole.
     fn ask_slice(&mut self, shown: &Shown, cx: &mut Context<Self>) {
         let Some(slice) = &shown.slice else {
@@ -1570,7 +1529,7 @@ impl Page {
             let epic = s.board_slices().and_then(|sl| sl.filter.epic.clone());
             let filter = slices::Filter {
                 words: self.frame.filter(cx),
-                mine: s.mine,
+                mine: s.only_mine(),
                 epic,
             };
             self.store
@@ -1844,35 +1803,6 @@ impl Page {
                     act,
                 )
             }
-            Empty::NotYours(count) => (
-                // A task ticked, as The Design's 125 draws it: not a person.
-                crate::glyphs::SQUARE_CHECK,
-                format!("Nothing of yours {here}"),
-                // A board's says where they are (The Design's 125: `6 cards are on this board, …`), a sprint's not (141).
-                count
-                    .map(|n| {
-                        let many = artoo_plugin_sdk::kit::format::plural(n, unit);
-                        match shown.slice {
-                            None => format!(
-                                "{many} {} on this board, none of them yours.",
-                                if n == 1 { "is" } else { "are" }
-                            ),
-                            Some(_) => format!("{many}, none of them yours."),
-                        }
-                    })
-                    .unwrap_or_default(),
-                Some(
-                    action(
-                        "tasks-all",
-                        match count {
-                            Some(n) => format!("Show all {}", slices::grouped(*n)),
-                            None => "Show all".into(),
-                        },
-                    )
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.set_mine(false, cx)))
-                    .into_any_element(),
-                ),
-            ),
         };
         controls::empty_state(icon, line, why, act).into_any_element()
     }
@@ -3332,14 +3262,7 @@ impl Page {
             .and_then(|k| shown.all.iter().find(|r| &r.key == k))
             .cloned()
         else {
-            return frame()
-                .child(controls::empty_state(
-                    look::TASKS_ICON,
-                    "No issue picked".into(),
-                    String::new(),
-                    None,
-                ))
-                .into_any_element();
+            return none_picked();
         };
         let s = self.store.read(cx);
         let issue: Option<Issue> = s.issue(&r.key).cloned();
@@ -3732,7 +3655,7 @@ impl Page {
         })
     }
 
-    /// The people beside Mine · All: you and the board's people by how many issues, five fitting, past five you and
+    /// The people in the bar: you and the board's people by how many issues, five fitting, past five you and
     /// three more and `+N` holding everyone; a face picks that person's issues, several add up.
     pub fn faces(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let People { all, me, host, on } = self.people(cx)?;
@@ -3906,7 +3829,7 @@ impl Page {
     /// why where the issues would be, Try again; the slot says `Can't read the list ↻`.
     fn cant_read(&mut self, facts: Option<Div>, why: String, cx: &mut Context<Self>) -> AnyElement {
         let retry = self.retry_button(cx);
-        (self.page_frame())
+        let list = (self.list_frame())
             .relative()
             .children(facts)
             .child(fresh::message(
@@ -3915,7 +3838,14 @@ impl Page {
                 Some(retry),
             ))
             .child(self.fresh.hairline(cx))
-            .into_any_element()
+            .into_any_element();
+        self.beside_none(list, cx)
+    }
+
+    /// `list` beside the selected issue's panel with no issue in it: a page of the space keeps its two panes whatever
+    /// its list says (the owner, 2026-12-29: no full-screen page before a board is picked).
+    pub(crate) fn beside_none(&self, list: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+        self.frame.list_page(list, none_picked(), cx)
     }
 
     fn page_frame(&self) -> Div {
@@ -3928,6 +3858,24 @@ impl Page {
             .overflow_hidden()
             .bg(theme::editor())
     }
+}
+
+/// The selected issue's panel with none selected.
+fn none_picked() -> AnyElement {
+    artoo_plugin_sdk::kit::island()
+        .size_full()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .bg(theme::editor())
+        .child(controls::empty_state(
+            look::TASKS_ICON,
+            "No issue picked".into(),
+            String::new(),
+            None,
+        ))
+        .into_any_element()
 }
 
 /// Rows being read, inside the page's padding as its rows' text is, never against its edges.
@@ -4038,7 +3986,7 @@ mod tests {
             id: "you".into(),
             name: "You".into(),
         };
-        let all = shelves(&play, &info(), Group::State, &Filter::default(), Some(&me));
+        let all = shelves(&play, &info(), Group::State, &Filter::default());
         let keys: Vec<Vec<&str>> = all
             .iter()
             .map(|s| s.rows.iter().map(|r| r.key.as_str()).collect())
@@ -4048,15 +3996,15 @@ mod tests {
             vec![vec!["PAY-418"], vec!["PAY-412"], vec!["PAY-395"]]
         );
         let mine = Filter {
-            mine: true,
+            faces: vec![me.id.clone()],
             ..Default::default()
         };
-        let keys: Vec<usize> = shelves(&play, &info(), Group::State, &mine, Some(&me))
+        let keys: Vec<usize> = shelves(&play, &info(), Group::State, &mine)
             .iter()
             .map(|s| s.rows.len())
             .collect();
         assert_eq!(keys, vec![0, 1, 0]);
-        let story = shelves(&play, &info(), Group::Story, &Filter::default(), Some(&me));
+        let story = shelves(&play, &info(), Group::Story, &Filter::default());
         assert_eq!(
             story[0].head,
             Head::Story {
@@ -4100,7 +4048,7 @@ mod tests {
         b.epic = a.epic.clone();
         let rows = [a, b, row("PAY-401", "todo", "new", None)];
         let play: Vec<&Row> = rows.iter().collect();
-        let all = shelves(&play, &info(), Group::Epic, &Filter::default(), None);
+        let all = shelves(&play, &info(), Group::Epic, &Filter::default());
         assert_eq!(all.len(), 2);
         assert!(
             matches!(&all[0].head, Head::Epic { epic: Some(e), done: 1, all: 2 } if e.key == "PAY-400")
@@ -4133,7 +4081,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            shown(&play, &f, None)
+            shown(&play, &f)
                 .iter()
                 .map(|r| r.key.as_str())
                 .collect::<Vec<_>>(),
@@ -4189,7 +4137,7 @@ mod tests {
             id: "you".into(),
             name: "You".into(),
         };
-        let parts = parts(&info, &slices, Group::State, &Filter::default(), Some(&you));
+        let parts = parts(&info, &slices, Group::State, &Filter::default());
         let ids: Vec<u64> = parts.iter().map(|p| p.sprint.id).collect();
         assert_eq!(ids, [34, 36], "the active sprints, as the board lists them");
         let keys = |p: &Part| -> Vec<String> { p.rows.iter().map(|r| r.key.clone()).collect() };
@@ -4209,10 +4157,10 @@ mod tests {
         );
         assert!(done_group("sprint:34/state:Done") && !done_group("sprint:34/state:To do"));
         let mine = Filter {
-            mine: true,
+            faces: vec![you.id.clone()],
             ..Default::default()
         };
-        let parts = super::parts(&info, &slices, Group::State, &mine, Some(&you));
+        let parts = super::parts(&info, &slices, Group::State, &mine);
         let shown: usize = parts[1].shelves.iter().map(|g| g.rows.len()).sum();
         assert_eq!(shown, 0, "the filters keep rows per part");
         assert_eq!(
@@ -4226,29 +4174,19 @@ mod tests {
     fn each_empty_slice_says_why_in_one_line() {
         let done = Read::Done(());
         let none = Filter::default();
-        let mine = Filter {
-            mine: true,
-            ..Default::default()
-        };
         let hidden = Filter {
             words: "payments".into(),
             faces: vec!["kestrel".into()],
-            ..Default::default()
         };
         let sprint = Some("Sprint 35");
         // a. an empty sprint
         assert_eq!(
-            empty_of(Some(&done), sprint, 0, 0, &none, false, Some(0)),
+            empty_of(Some(&done), sprint, 0, 0, &none, false),
             Some(Empty::Unplanned("Sprint 35".into()))
-        );
-        // b. Mine empty in a busy sprint
-        assert_eq!(
-            empty_of(Some(&done), sprint, 78, 0, &mine, false, Some(78)),
-            Some(Empty::NotYours(Some(78)))
         );
         // c. a filter and a person hiding everything
         assert_eq!(
-            empty_of(Some(&done), sprint, 78, 0, &hidden, false, Some(78)),
+            empty_of(Some(&done), sprint, 78, 0, &hidden, false),
             Some(Empty::Hidden {
                 words: "payments".into(),
                 people: vec!["kestrel".into()]
@@ -4256,7 +4194,7 @@ mod tests {
         );
         // c. in the Backlog, whose rows are what Jira found for the words
         assert_eq!(
-            empty_of(Some(&done), None, 0, 0, &hidden, true, Some(300)),
+            empty_of(Some(&done), None, 0, 0, &hidden, true),
             Some(Empty::Hidden {
                 words: "payments".into(),
                 people: vec!["kestrel".into()]
@@ -4265,26 +4203,23 @@ mod tests {
         // e. being read, none yet; then some shown
         let reading = Read::Reading;
         assert_eq!(
-            empty_of(Some(&reading), sprint, 0, 0, &none, false, Some(78)),
+            empty_of(Some(&reading), sprint, 0, 0, &none, false),
             Some(Empty::Reading)
         );
         assert_eq!(
-            empty_of(Some(&reading), None, 0, 0, &hidden, true, None),
+            empty_of(Some(&reading), None, 0, 0, &hidden, true),
             Some(Empty::Reading)
         );
-        assert_eq!(
-            empty_of(Some(&reading), sprint, 31, 31, &none, false, Some(78)),
-            None
-        );
+        assert_eq!(empty_of(Some(&reading), sprint, 31, 31, &none, false), None);
         // f. not read, none read before
         let failed = Read::Failed("Jira answered 504".into());
         assert_eq!(
-            empty_of(Some(&failed), sprint, 0, 0, &none, false, None),
+            empty_of(Some(&failed), sprint, 0, 0, &none, false),
             Some(Empty::Failed("Jira answered 504".into()))
         );
         // An empty Backlog or board
         assert_eq!(
-            empty_of(Some(&done), None, 0, 0, &none, true, Some(0)),
+            empty_of(Some(&done), None, 0, 0, &none, true),
             Some(Empty::Nothing)
         );
     }
@@ -4352,7 +4287,7 @@ mod tests {
             ranked: None,
             empty: None,
             board_name: String::new(),
-            shelves: shelves(&play, &info, Group::State, &Filter::default(), None),
+            shelves: shelves(&play, &info, Group::State, &Filter::default()),
             info,
             all: rows.to_vec(),
             me: None,

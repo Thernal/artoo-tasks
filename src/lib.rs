@@ -12,6 +12,7 @@ mod accounts;
 mod agents;
 mod bar;
 mod board;
+mod boards;
 mod cache;
 mod connect;
 mod flights;
@@ -31,7 +32,6 @@ mod page;
 mod pop;
 mod search;
 mod sheet;
-mod side;
 mod slices;
 mod start;
 mod store;
@@ -79,7 +79,7 @@ gpui::actions!(
         OpenKey,
         SearchTasks,
         UndoAssign,
-        FilterBoards,
+        PickBoard,
         PickSprint,
         MoveToSprint,
         SprintField,
@@ -269,13 +269,13 @@ fn commands() -> Vec<Action> {
         }
         .words("Copy a branch name for the issue")
         .order(52),
-        // ⌘P is the tab's Search files: in the Tasks space, its boards beside, it filters them; else it goes on to
+        // ⌘P is the tab's Search files: in the Tasks space it picks a board; else it goes on to
         // Search files.
         Action {
-            act: Box::new(FilterBoards),
+            act: Box::new(PickBoard),
             ..Action::new("tasks.filter-boards", GoToTasks)
         }
-        .words("Filter boards")
+        .words("Pick a board")
         .key("cmd-p", SPACE_KEYS)
         .order(53),
     ]
@@ -432,12 +432,12 @@ fn install(cx: &mut App) {
             (Box::new(Reply), on(Page::key_reply)),
             (Box::new(CopyBranch), on(Page::copy_branch)),
             (Box::new(UndoAssign), on(Page::undo_assign)),
-            // ⌘P with no boards to filter goes on to whatever the app binds to the key (Search files), whichever key a
+            // ⌘P with no board to pick goes on to whatever the app binds to the key (Search files), whichever key a
             // preset gives it.
-            (Box::new(FilterBoards), {
+            (Box::new(PickBoard), {
                 let page = view.clone();
                 Rc::new(move |_, cx| {
-                    if !page.update(cx, |p, cx| p.filter_boards(cx)) {
+                    if !page.update(cx, |p, cx| p.pick_board(cx)) {
                         cx.propagate();
                     }
                 })
@@ -482,7 +482,6 @@ fn install(cx: &mut App) {
                 cx,
             ),
             input(page::INPUT_SUB, |_| true, Page::sub_key, false, cx),
-            input(page::INPUT_BOARDS, |_| true, Page::boards_key, false, cx),
             input(
                 page::INPUT_TITLE,
                 |p| p.issue.title.is_some(),
@@ -512,7 +511,7 @@ fn install(cx: &mut App) {
                         .read(cx)
                         .board
                         .clone()
-                        .or_else(|| side::first_board(p, cx));
+                        .or_else(|| boards::first_board(p, cx));
                     if let Some(id) = id {
                         p.open_board(&id, cx);
                     }
@@ -567,7 +566,9 @@ fn install(cx: &mut App) {
                 });
             }
             if arg == "boards" {
-                snap_view.update(cx, |p, cx| p.open_boards(cx));
+                snap_view.update(cx, |p, cx| {
+                    p.pick_board(cx);
+                });
             }
             // `tasks:new` New task's sheet over the board.
             if arg == "new" {
@@ -607,9 +608,9 @@ fn install(cx: &mut App) {
                 .detach();
             }
             // `tasks:board=<host>/<id>&…` that board picked, then, once read, as the parts after it say: `past` (its
-            // past sprints read), `slice=<kept slice>` (`sprint:36`, `backlog`, `all`), `mine`, `columns`,
+            // past sprints read), `slice=<kept slice>` (`sprint:36`, `backlog`, `all`), `columns`,
             // `group=epic|story`, `sel=<key>` (that issue picked), `new=<epic>` (New task, in that epic when one is
-            // named), `people` (the people beside Mine · All), `pick` (the sprint picker open), `move=<key>` (its Move to open on its row),
+            // named), `people` (the people of the bar's faces), `pick` (the sprint picker open), `move=<key>` (its Move to open on its row),
             // `select=<key>+<key>` (checked, the bar's Move to open), `moved=<key>+<key>>slice` (moved there, its toast
             // shown), `fresh=<state>` (a state of round 41's `tasks.html?s=`, `Store::force_fresh`). Each step waits
             // 1.5 s for the reads before it: the window is saved later than that only with
@@ -647,7 +648,6 @@ fn install(cx: &mut App) {
                     view.update(cx, |p, cx| {
                         for part in &parts {
                             match part.split_once('=').unwrap_or((part, "")) {
-                                ("mine", _) => p.set_mine(true, cx),
                                 ("columns", _) => p.set_columns(true, cx),
                                 ("group", "epic") => p.set_group(crate::keep::Group::Epic, cx),
                                 ("group", "story") => p.set_group(crate::keep::Group::Story, cx),
@@ -734,34 +734,16 @@ fn install(cx: &mut App) {
             searches: vec![search::scope(store.clone(), view.clone())],
             pages: Some(Pages {
                 space: page::SPACE,
-                kinds: &[agents::ISSUE, agents::BOARD, agents::DRAFTS, agents::BOARDS],
+                kinds: &[agents::ISSUE, agents::BOARD, agents::DRAFTS],
                 // An issue's page is one down from the board shown last; a board's and the drafts' from the boards.
                 parent: |route| match route.kind.as_str() {
                     agents::ISSUE => agents::last_board(),
                     _ => None,
                 },
-                // A board stays open under the space as a request does, and an issue; the drafts and the boards do not.
-                item: |route| {
-                    (route.kind != agents::DRAFTS && route.kind != agents::BOARDS)
-                        .then(|| route.clone())
-                },
+                // A board stays open under the space as a request does, and an issue; the drafts do not.
+                item: |route| (route.kind != agents::DRAFTS).then(|| route.clone()),
                 path: Rc::new(move |route: &Route, _, cx: &App| {
                     let s = path_store.read(cx);
-                    if route.kind == agents::BOARDS {
-                        let n = match s.boards_in(s.here.as_deref().unwrap_or_default()) {
-                            Some(store::Read::Done(b)) => Some(b.len().to_string()),
-                            _ => None,
-                        };
-                        return Some(PagePath {
-                            lead: None,
-                            up: vec![PathUp::new("Tasks", None)],
-                            name: "Boards".into(),
-                            mono: false,
-                            hover: None,
-                            count: n,
-                            title: None,
-                        });
-                    }
                     if route.kind == agents::DRAFTS {
                         return Some(PagePath {
                             lead: None,
@@ -884,8 +866,7 @@ fn install(cx: &mut App) {
                     Ok(Link { url, what: key })
                 }),
                 view: view.clone().into(),
-                // No panel beside: the boards are the space's own page, a board a page of its own (the owner,
-                // 2026-12-03).
+                // No panel beside: the board is picked in the bar (the owner, 2026-12-29).
                 side: None,
                 show: Rc::new(move |route: Option<&Route>, fresh: bool, cx: &mut App| {
                     shows.update(cx, |p, cx| p.show(route, fresh, cx))
@@ -940,11 +921,9 @@ fn here_of(page: &Entity<Page>, route: Option<&Route>, cx: &App) -> Vec<&'static
 }
 
 impl Page {
-    /// ↑ ↓ on the space's pages that are lists: the boards, a board's rows, or the drafts.
+    /// ↑ ↓ on the space's pages that are lists: a board's rows, or the drafts.
     fn list_step(&mut self, down: bool, cx: &mut Context<Self>) {
-        if self.on_boards() {
-            self.step_board(down, cx)
-        } else if self.drafts {
+        if self.drafts {
             self.step_draft(down, cx)
         } else {
             self.step(down, cx)

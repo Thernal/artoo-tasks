@@ -1,4 +1,4 @@
-//! The connect card, in the space: what a project reading no tracker shows, and what `+` beside Boards opens for
+//! The connect card, in the space: what a project reading no tracker shows, and what the board picker's Connect opens for
 //! another (Design round 97, B1 to B6). One way in, the easiest this Mac knows: an account it keeps — the one whose
 //! issues this project's branches name first —, else the site the project's requests link to, else a site typed. Every
 //! other under Other ways: the accounts kept, then a kind to add one of. An account is everyone's; Continue and an

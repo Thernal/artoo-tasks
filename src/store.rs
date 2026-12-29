@@ -104,7 +104,7 @@ pub struct Store {
     pub me: HashMap<String, Person>,
     /// Sites whose user was asked for alone, once (`read_who`).
     asked_who: HashSet<String>,
-    /// What each board holds, counted for Boards this session, and the boards asked for it.
+    /// What each board holds, counted for the board picker this session, and the boards asked for it.
     pub holds: HashMap<BoardId, keep::KeptSlice>,
     holds_asked: HashSet<BoardId>,
     /// Every site's boards; failed only when no site's were read.
@@ -113,9 +113,7 @@ pub struct Store {
     pub unread: Vec<(String, String)>,
     /// The board picked.
     pub board: Option<BoardId>,
-    /// Only the issues assigned to you.
-    pub mine: bool,
-    /// The people picked beside Mine · All: their issues alone.
+    /// The people picked by their faces in the bar: their issues alone.
     pub faces: Vec<String>,
     /// The open issues on each project's boards, by project, each with its site's host: Tasks' own page (Design round
     /// 78, A1b).
@@ -250,7 +248,6 @@ impl Store {
             boards: None,
             unread: Vec::new(),
             board: kept.last_board.clone(),
-            mine: false,
             faces: Vec::new(),
             info: HashMap::new(),
             rows: HashMap::new(),
@@ -491,6 +488,12 @@ impl Store {
     /// Whether board `id` is yours: it holds an issue of yours, or you opened it lately.
     pub fn is_mine(&self, id: &BoardId) -> bool {
         self.kept.mine.contains(id) || self.kept.recent.contains(id)
+    }
+
+    /// Whether your face alone is picked on the board: only your issues are shown.
+    pub fn only_mine(&self) -> bool {
+        let me = self.board.as_ref().and_then(|b| self.me.get(&b.0));
+        matches!((self.faces.as_slice(), me), ([one], Some(me)) if *one == me.id)
     }
 
     /// The boards of a site not reached that the Mac keeps, listed with the others'.

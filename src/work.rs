@@ -1,21 +1,16 @@
-//! Tasks' own page (Design round 78, A1b): the open work on every board of the project, yours or everyone's as Mine ·
-//! All says, a group a board, its head opening the board, the issue picked previewed beside it as a board's is. The
-//! boards themselves are a page of their own (`tasks.boards`), opened from here.
+//! Tasks' own page (Design round 78, A1b): the open work on every board of the project, a group a board, its head
+//! opening the board, the issue picked previewed beside it as a board's is. No board is picked here: the bar's
+//! `No board ▾` picks one (`boards.rs`).
 
 use crate::board::{Head, Shelf, Shown};
 use crate::keep::Group;
 use crate::look;
 use crate::model::{Board, Row};
 use crate::page::Page;
-use crate::store::{Read, Store};
-use artoo_plugin_sdk::gpui::{AnyElement, App, ClickEvent, Context, IntoElement, div, prelude::*};
+use crate::store::Read;
+use artoo_plugin_sdk::gpui::{AnyElement, App, Context, IntoElement, div, prelude::*};
 use artoo_plugin_sdk::kit::controls;
 use std::rc::Rc;
-
-/// Whether row `r` of site `host` is the token's own.
-fn yours(s: &Store, host: &str, r: &Row) -> bool {
-    (s.me.get(host)).is_some_and(|me| r.assignee.as_ref().is_some_and(|p| p.id == me.id))
-}
 
 /// The board of `boards` row `r` of site `host` is on: its project's on Jira, its board's own on Trello.
 fn home<'a>(boards: &'a [Board], host: &str, r: &Row) -> Option<&'a Board> {
@@ -115,16 +110,13 @@ impl Page {
         self.route.is_none() && !self.drafts
     }
 
-    /// Mine and All on Tasks' own page: how many open issues are yours and how many in all. Read from the store alone,
-    /// as the bar is drawn while the window is. `None` until they are read.
-    pub fn work_counts(&self, cx: &App) -> Option<(usize, usize)> {
-        let s = self.store.read(cx);
-        let rows = s.work.get(self.project())?.done()?;
-        let mine = rows.iter().filter(|(h, r)| yours(s, h, r)).count();
-        Some((mine, rows.len()))
+    /// How many issues are open on Tasks' own page's boards. Read from the store alone, as the bar is drawn while the
+    /// window is. `None` until they are read.
+    pub fn work_count(&self, cx: &App) -> Option<usize> {
+        Some((self.store.read(cx).work.get(self.project())?.done()?).len())
     }
 
-    /// The open work as Tasks' own page shows it: the issues Mine · All and the filter keep, grouped by board. `None`
+    /// The open work as Tasks' own page shows it: the issues the faces and the filter keep, grouped by board. `None`
     /// until it is read.
     pub(crate) fn work_shown(&self, cx: &App) -> Option<Shown> {
         let s = self.store.read(cx);
@@ -134,11 +126,10 @@ impl Page {
         };
         let rows = s.work.get(project)?.done()?;
         let words = self.frame.filter(cx);
-        // Mine · All, the faces picked and the filter's words, as on a board.
+        // The faces picked and the filter's words, as on a board.
         let kept: Vec<(String, Row)> = (rows.iter())
-            .filter(|(h, r)| {
-                (!s.mine || yours(s, h, r))
-                    && (s.faces.is_empty() || crate::board::picked(r, &s.faces))
+            .filter(|(_, r)| {
+                (s.faces.is_empty() || crate::board::picked(r, &s.faces))
                     && (words.is_empty() || r.matches(&words))
             })
             .cloned()
@@ -189,7 +180,7 @@ impl Page {
         }
         let shown = match read {
             Some(Err(why)) => {
-                return (self.page_frame_own())
+                let list = (self.list_frame())
                     .child(look::not_read(
                         "tasks-work-again",
                         "Can’t read the open work".into(),
@@ -199,47 +190,32 @@ impl Page {
                         }),
                     ))
                     .into_any_element();
+                return self.beside_none(list, cx);
             }
             Some(Ok(true)) => self.work_shown(cx),
             _ => None,
         };
         let Some(shown) = shown else {
-            return (self.page_frame_own())
+            let list = (self.list_frame())
                 .child(crate::board::skeleton_in_page("tasks-work", 6))
                 .into_any_element();
+            return self.beside_none(list, cx);
         };
-        let (mine, all) = self.work_counts(cx).unwrap_or_default();
         if shown.shelves.iter().all(|s| s.rows.is_empty()) {
-            let mine_only = self.store.read(cx).mine && mine == 0 && all > 0;
-            let (title, words, action) = match (all, mine_only) {
-                (0, _) => (
-                    "Nothing open on the boards",
-                    "Every issue on them is done".to_owned(),
-                    self.boards_link(cx),
-                ),
-                (_, true) => (
-                    "Nothing of yours on a board",
-                    format!("{all} open, someone else’s or no one’s"),
-                    controls::row_button("tasks-work-all", format!("Show all {all}"))
-                        .on_click(
-                            cx.listener(|this, _: &ClickEvent, _, cx| this.set_mine(false, cx)),
-                        )
-                        .into_any_element(),
-                ),
+            let (title, words) = match self.work_count(cx).unwrap_or_default() {
+                0 => ("Nothing open on the boards", "Every issue on them is done"),
                 _ => (
                     "No issue matches",
-                    "Nothing open has these words".to_owned(),
-                    self.boards_link(cx),
+                    "Nothing open has these words, or is these people’s",
                 ),
             };
-            return (self.page_frame_own())
-                .child(controls::empty_state(
-                    crate::look::TASKS_ICON,
-                    title.into(),
-                    words,
-                    Some(action),
-                ))
-                .into_any_element();
+            let list = (self.list_frame()).child(controls::empty_state(
+                crate::look::TASKS_ICON,
+                title.into(),
+                words.to_owned(),
+                None,
+            ));
+            return self.beside_none(list.into_any_element(), cx);
         }
         // As columns: To do, In progress and Done side by side, grouped by board a lane for each; no card moves
         // between them here, its board's columns being its own.
@@ -273,13 +249,6 @@ impl Page {
             .into_any_element();
         let preview = self.preview(&shown, cx);
         self.frame.list_page(list, preview, cx)
-    }
-
-    /// The boards' page, from where Tasks' own page has nothing to list.
-    fn boards_link(&self, cx: &mut Context<Self>) -> AnyElement {
-        controls::row_button("tasks-work-boards", "All boards")
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_boards(cx)))
-            .into_any_element()
     }
 }
 
