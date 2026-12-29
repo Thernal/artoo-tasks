@@ -803,7 +803,7 @@ fn install(cx: &mut App) {
                             false => format!("{name} Board"),
                         };
                         return Some(ItemRow {
-                            icon: crate::look::board_glyph_in(17., theme::muted())
+                            icon: crate::look::board_glyph_in(24., theme::muted())
                                 .into_any_element(),
                             label,
                             mono: false,
@@ -818,7 +818,7 @@ fn install(cx: &mut App) {
                         .unwrap_or_default();
                     Some(ItemRow {
                         icon: icons::icon(crate::look::TASKS_ICON)
-                            .size(px(17.))
+                            .size(px(24.))
                             .text_color(theme::muted())
                             .into_any_element(),
                         label: format!("{key} {summary}"),
