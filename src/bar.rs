@@ -298,7 +298,8 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     });
     // The sprint shown a pill after Mine · All (Design round 80, A1).
     let lead = page.update(cx, |p, cx| p.bar_lead(cx));
-    let group = page.update(cx, |p, cx| p.bar_group(cx));
+    let group = page.update(cx, |p, cx| p.bar_group(false, cx));
+    let short_group = page.update(cx, |p, cx| p.bar_group(true, cx));
     let view = div()
         .flex()
         .items_center()
@@ -327,14 +328,13 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     let mut parts = BarParts {
         path: Some(path(vec!["Tasks".into()], &board.name, None)),
         view: Some(view),
-        // The Backlog's words are asked of Jira, which finds by more than a row shows.
+        // The field stands in the bar (the owner, 2026-12-29: a glyph that turned into one surprised). The Backlog's
+        // words are asked of Jira, which finds by more than a row shows.
         filter: Some(if backlog {
             "Filter in Jira"
         } else {
             "Filter issues"
         }),
-        // ⌘F opens it; no field standing in the bar (the owner, 2026-11-26).
-        filter_on_keys: true,
         ..Default::default()
     };
     // How current the board is, at the bar's right as the requests' list has it (the owner, 2026-11-26).
@@ -344,21 +344,43 @@ pub fn bar(page: &Entity<Page>, route: Option<&Route>, cx: &mut App) -> Option<B
     // Group ▾ before List · Board, as Linear's bar has it (Design round 80, A1), and Display after it (The Design's
     // 165: the filter, Group, Display, List · Board, New task).
     if let Some(group) = group {
-        parts.actions.push(BarAction::new("tasks-group", group));
-        let d = page.clone();
-        parts.actions.push(BarAction::new(
-            "tasks-display",
-            artoo_plugin_sdk::kit::components::icon_button(
-                "tasks-display",
-                "sliders",
-                artoo_plugin_sdk::kit::components::Size::Bar,
+        let g = page.clone();
+        // The last to go: a list's head with a sprint, faces and the filter has room for no more.
+        let mut action = BarAction::new("tasks-group", group)
+            .folds(
+                MenuItem::new("Group…", move |window, cx| {
+                    let at = window.mouse_position();
+                    g.update(cx, |p, cx| p.group_menu(Some(at), cx))
+                })
+                .key("G"),
             )
-            .tip("Display")
-            .on_click(move |e: &gpui::ClickEvent, _, cx| {
-                d.update(cx, |p, cx| p.display_menu(e.position(), cx))
-            })
-            .into_any_element(),
-        ));
+            .fold_order(2);
+        if let Some(short) = short_group {
+            action = action.short(short);
+        }
+        parts.actions.push(action);
+        let d = page.clone();
+        let folded = page.clone();
+        parts.actions.push(
+            BarAction::new(
+                "tasks-display",
+                artoo_plugin_sdk::kit::components::icon_button(
+                    "tasks-display",
+                    "sliders",
+                    artoo_plugin_sdk::kit::components::Size::Bar,
+                )
+                .tip("Display")
+                .on_click(move |e: &gpui::ClickEvent, _, cx| {
+                    d.update(cx, |p, cx| p.display_menu(e.position(), cx))
+                })
+                .into_any_element(),
+            )
+            // Beside a filter that stands as a field, a list's head has no room for it.
+            .folds(MenuItem::new("Display…", move |window, cx| {
+                let at = window.mouse_position();
+                folded.update(cx, |p, cx| p.display_menu(at, cx))
+            })),
+        );
     }
     parts.actions.push(
         BarAction::new("tasks-layout", layout)
@@ -452,31 +474,34 @@ fn work_bar(page: &Entity<Page>, cx: &mut App) -> BarParts {
                 .tip("Board  V")
                 .on_click(move |_, _, cx| v2.update(cx, |p, cx| p.set_columns(true, cx))),
         );
-    let g = page.clone();
-    let group = look::small_button("tasks-group", "")
-        .h(px(28.))
-        .child("Group:")
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme::text())
-                .child(if by_state { "State" } else { "Board" }),
-        )
-        .child(
-            icons::icon("chevron")
-                .size(px(12.))
-                .text_color(theme::muted()),
-        )
-        .tip("Group by board or state  G")
-        .on_click(move |e, _, cx| g.update(cx, |p, cx| p.group_menu(Some(e.position()), cx)));
+    let group = |short: bool| {
+        let g = page.clone();
+        look::small_button("tasks-group", "")
+            .h(px(28.))
+            .children((!short).then_some("Group:"))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme::text())
+                    .child(if by_state { "State" } else { "Board" }),
+            )
+            .child(
+                icons::icon("chevron")
+                    .size(px(12.))
+                    .text_color(theme::muted()),
+            )
+            .tip("Group by board or state  G")
+            .on_click(move |e, _, cx| g.update(cx, |p, cx| p.group_menu(Some(e.position()), cx)))
+    };
     let mut parts = BarParts {
         path: Some(path(Vec::new(), "Tasks", None)),
         view: Some(view),
         filter: Some("Filter issues"),
-        filter_on_keys: true,
         ..Default::default()
     };
-    parts.actions.push(BarAction::new("tasks-group", group));
+    parts
+        .actions
+        .push(BarAction::new("tasks-group", group(false)).short(group(true)));
     parts.actions.push(
         BarAction::new("tasks-layout", layout)
             .folds(

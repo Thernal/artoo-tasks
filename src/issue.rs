@@ -19,13 +19,12 @@ use artoo_plugin_sdk::core::route::Place;
 use artoo_plugin_sdk::core::textedit::TextEdit;
 use artoo_plugin_sdk::gpui::{
     self, AnyElement, App, Bounds, ClickEvent, Context, Div, ExternalPaths, FontWeight,
-    KeyDownEvent, ObjectFit, Pixels, Rgba, SharedString, Window, canvas, div, img, point,
-    prelude::*,
+    KeyDownEvent, ObjectFit, Pixels, Rgba, SharedString, Window, canvas, div, img, prelude::*,
 };
 use artoo_plugin_sdk::images::{Image, Picture, Viewer};
 use artoo_plugin_sdk::kit::composer::{Compose, ComposeAct, Look, Target, Typed as Written};
 use artoo_plugin_sdk::kit::hover::Hover;
-use artoo_plugin_sdk::kit::{controls, icons, input, markdown, px, theme};
+use artoo_plugin_sdk::kit::{components, controls, icons, input, markdown, px, theme};
 use artoo_plugin_sdk::requests::{RequestRoute, Requests};
 use artoo_plugin_sdk::serde_json::{Value, json};
 use artoo_plugin_sdk::shell::{MenuItem, Typed};
@@ -72,6 +71,53 @@ pub struct IssueState {
     /// wherever the page was scrolled.
     pub link_spot: Rc<Cell<Option<Bounds<Pixels>>>>,
     pub to_link: u8,
+    /// The page's foot shows Activity rather than Comments.
+    pub activity: bool,
+    /// What the page was drawn of last, for its list's rows.
+    drawn: Option<Rc<Drawn>>,
+}
+
+/// A row of an issue's page: the page is a list, so a scroll lays out what is in view alone and each row by itself.
+/// Whole, in one column of nested boxes, every step of the wheel measured every comment over and over: a task of
+/// sixty comments took seconds a frame (the owner, 2026-12-29: the page froze).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Part {
+    Changed,
+    Head,
+    Refused,
+    Description,
+    /// A text of many lines the edit screen holds, by its place among them.
+    Long(usize),
+    Subtasks,
+    Links,
+    Attachments,
+    /// Comments · Activity, over what the chosen one holds.
+    Tabs,
+    Comment(usize),
+    Pending(usize),
+    Composer,
+    /// A change, the latest first; the last is who made the issue.
+    Change(usize),
+}
+
+/// An issue as its page draws it now, read once a drawing.
+struct Drawn {
+    issue: Issue,
+    parts: Vec<Part>,
+    /// Who a mention on it names.
+    people: Named,
+    long: Vec<(Field, String)>,
+    pending: Vec<Pending>,
+}
+
+/// Where `old` and `new` differ, as a list's splice takes it: the rows of `old` replaced, and by how many.
+fn spliced(old: &[Part], new: &[Part]) -> (std::ops::Range<usize>, usize) {
+    let head = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let tail = (old[head..].iter().rev())
+        .zip(new[head..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    (head..old.len() - tail, new.len() - tail - head)
 }
 
 pub struct LinkPick {
@@ -290,16 +336,6 @@ impl Page {
                 .overflow_hidden()
                 .bg(theme::editor())
         };
-        if self.issue.to_foot > 0 {
-            self.issue.to_foot -= 1;
-            self.issue_scroll.scroll_to_bottom();
-            cx.notify();
-        }
-        if self.issue.to_link > 0 {
-            self.issue.to_link -= 1;
-            self.link_into_view();
-            cx.notify();
-        }
         let read = self.store.read(cx).issues.get(&key).cloned();
         let issue = match read {
             None | Some(Read::Reading) => {
@@ -328,40 +364,29 @@ impl Page {
             }
             Some(Read::Done(issue)) => issue,
         };
-        let changed = self.changed_line(&issue, cx);
-        let head = self.issue_head(&issue, cx);
-        let refused = self.refused_band(&issue, cx);
         // A tracker without sub-tasks (Trello) shows none.
         let caps = (self.store.read(cx).site_of(&issue.site))
             .map(|x| x.caps())
             .unwrap_or(Caps::ALL);
-        let main = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(22.))
-            // Its parts run up to the side panel, 40 short of it as from the page's edge, short of a very wide window
-            // (the owner, 2026-12-22: The Design's 760 left a meaningless room before the panel, as on a request).
-            .max_w(px(1040.))
-            .children(changed)
-            .child(head)
-            .children(refused)
-            .child(self.description(&issue, cx))
-            .children(self.long_texts(&issue, cx))
-            .when(caps.subtasks, |d| d.child(self.subtasks(&issue, cx)))
-            // A tracker that has them shows them while the issue has none too, with their Add.
-            .when(
-                caps.links || !issue.links.is_empty() || self.issue.link.is_some(),
-                |d| d.child(self.links(&issue, cx)),
-            )
-            .when(caps.attachments || !issue.attachments.is_empty(), |d| {
-                d.child(self.attachments(&issue, cx))
-            })
-            .child(self.comments(&issue, cx));
-        let details = self.details(&issue, cx);
-        let development = self.development(&issue, cx);
-        let activity = self.activity(&issue, cx);
+        // The composer opened at the comments' foot is there alone.
+        if self.issue.to_foot > 0 {
+            self.issue.activity = false;
+        }
+        let drawn = Rc::new(self.drawn_of(issue, caps, cx));
+        self.lay_out(&key, &drawn);
+        if self.issue.to_foot > 0 {
+            self.issue.to_foot -= 1;
+            self.issue_list.scroll_to_end();
+            cx.notify();
+        }
+        if self.issue.to_link > 0 {
+            self.issue.to_link -= 1;
+            self.link_into_view(&drawn.parts);
+            cx.notify();
+        }
+        let issue = &drawn.issue;
+        let details = self.details(issue, cx);
+        let development = self.development(issue, cx);
         let attaches = caps.attachments;
         frame()
             // A file dropped on the page is attached to the issue; on a composer, to what is written there.
@@ -380,19 +405,17 @@ impl Page {
                     .flex_1()
                     .min_h_0()
                     .child(
-                        div()
-                            .id("tasks-issue")
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_y_scroll()
-                            .track_scroll(&self.issue_scroll)
-                            .child(div().px(px(40.)).pt(px(28.)).pb(px(28.)).child(main)),
+                        div().id("tasks-issue").flex_1().min_w_0().h_full().child(
+                            gpui::list(
+                                self.issue_list.clone(),
+                                cx.processor(|this, ix, _, cx| this.issue_part(ix, cx)),
+                            )
+                            .size_full(),
+                        ),
                     )
                     .child({
-                        let side: Vec<AnyElement> = std::iter::once(details)
-                            .chain(development)
-                            .chain(activity)
-                            .collect();
+                        let side: Vec<AnyElement> =
+                            std::iter::once(details).chain(development).collect();
                         let count = side.len();
                         div()
                             .id("tasks-issue-side")
@@ -411,6 +434,151 @@ impl Page {
                                 }),
                             ))
                     }),
+            )
+            .into_any_element()
+    }
+
+    /// What issue `issue`'s page shows now, its rows in order; `caps` what its tracker has.
+    fn drawn_of(&self, issue: Issue, caps: Caps, cx: &Context<Self>) -> Drawn {
+        let s = self.store.read(cx);
+        let key = &issue.row.key;
+        let long = match s.screens.get(key) {
+            Some(Read::Done(screen)) => long_texts(screen, &issue.fields),
+            _ => Vec::new(),
+        };
+        let pending: Vec<Pending> = (s.kept.pending.iter())
+            .filter(|p| p.key == *key)
+            .cloned()
+            .collect();
+        let mut parts = Vec::new();
+        parts.extend(s.changed.contains_key(key).then_some(Part::Changed));
+        parts.push(Part::Head);
+        parts.extend(
+            self.refused_here(key, cx)
+                .is_some()
+                .then_some(Part::Refused),
+        );
+        parts.push(Part::Description);
+        parts.extend((0..long.len()).map(Part::Long));
+        parts.extend(caps.subtasks.then_some(Part::Subtasks));
+        // A tracker that has them shows them while the issue has none too, with their Add.
+        let links = caps.links || !issue.links.is_empty() || self.issue.link.is_some();
+        parts.extend(links.then_some(Part::Links));
+        let files = caps.attachments || !issue.attachments.is_empty();
+        parts.extend(files.then_some(Part::Attachments));
+        parts.push(Part::Tabs);
+        if self.issue.activity {
+            parts.extend((0..=issue.history.len()).map(Part::Change));
+        } else {
+            parts.extend((0..issue.comments.len()).map(Part::Comment));
+            parts.extend((0..pending.len()).map(Part::Pending));
+            parts.extend(self.issue.editing.is_none().then_some(Part::Composer));
+        }
+        Drawn {
+            people: self.people_of(&issue, cx),
+            issue,
+            parts,
+            long,
+            pending,
+        }
+    }
+
+    /// The list told which rows came and went since the page was drawn last; another issue's starts at its top.
+    fn lay_out(&mut self, key: &str, now: &Rc<Drawn>) {
+        match &self.issue.drawn {
+            Some(before) if before.issue.row.key == key => {
+                let (old, new) = spliced(&before.parts, &now.parts);
+                if !old.is_empty() || new > 0 {
+                    self.issue_list.splice(old, new);
+                }
+            }
+            _ => self.issue_list.reset(now.parts.len()),
+        }
+        self.issue.drawn = Some(now.clone());
+    }
+
+    /// Row `ix` of the page.
+    fn issue_part(&mut self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(drawn) = self.issue.drawn.clone() else {
+            return div().into_any_element();
+        };
+        let Some(part) = drawn.parts.get(ix).copied() else {
+            return div().into_any_element();
+        };
+        let issue = &drawn.issue;
+        let body = match part {
+            Part::Changed => self.changed_line(issue, cx),
+            Part::Head => Some(self.issue_head(issue, cx)),
+            Part::Refused => self.refused_band(issue, cx),
+            Part::Description => Some(self.description(&drawn, cx)),
+            Part::Long(n) => {
+                (drawn.long.get(n)).map(|(f, text)| self.long_text(&drawn, f, text, cx))
+            }
+            Part::Subtasks => Some(self.subtasks(issue, cx)),
+            Part::Links => Some(self.links(issue, cx)),
+            Part::Attachments => Some(self.attachments(issue, cx)),
+            Part::Tabs => Some(self.foot_tabs(issue, cx)),
+            Part::Comment(n) => (issue.comments.get(n)).map(|c| {
+                match self.issue.editing.as_deref() == Some(&c.id) {
+                    true => self.comment_composer(issue, cx),
+                    false => self.comment(&drawn, c, cx),
+                }
+            }),
+            Part::Pending(n) => (drawn.pending.get(n)).map(|p| self.pending(p, cx)),
+            Part::Composer => Some(self.comment_composer(issue, cx)),
+            Part::Change(n) => Some(self.change_row(issue, n, cx)),
+        };
+        // The room over a row: the page's top, a section's, a comment's, a change's.
+        let over = match part {
+            _ if ix == 0 => 28.,
+            Part::Comment(_) | Part::Pending(_) | Part::Composer => 14.,
+            Part::Change(_) => 10.,
+            _ => 22.,
+        };
+        div()
+            .w_full()
+            .px(px(40.))
+            .pt(px(over))
+            .when(ix + 1 == drawn.parts.len(), |d| d.pb(px(28.)))
+            // Its parts run up to the side panel, 40 short of it as from the page's edge, short of a very wide window
+            // (the owner, 2026-12-22: The Design's 760 left a meaningless room before the panel, as on a request).
+            .child(div().w_full().max_w(px(1040.)).children(body))
+            .into_any_element()
+    }
+
+    /// Comments · Activity over the page's foot (the owner, 2026-12-29: Activity was a section of the panel beside).
+    fn foot_tabs(&self, issue: &Issue, cx: &mut Context<Self>) -> AnyElement {
+        let activity = self.issue.activity;
+        let tab = |id: &'static str,
+                   name: &'static str,
+                   n: Option<usize>,
+                   on: bool,
+                   cx: &mut Context<Self>| {
+            components::tab(id, on)
+                .child(components::tab_words(name, n))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.issue.activity = id == "tasks-foot-activity";
+                    cx.notify();
+                }))
+        };
+        // A pending note says so on its own card: the count is of what is posted (The Design's 170).
+        let comments = Some(issue.comments.len()).filter(|n| *n > 0);
+        div()
+            .pb(px(6.))
+            .border_b_1()
+            .border_color(theme::island_border())
+            .child(
+                components::tabs()
+                    // The chosen one's words at the column's edge.
+                    .ml(px(-8.))
+                    .child(tab(
+                        "tasks-foot-comments",
+                        "Comments",
+                        comments,
+                        !activity,
+                        cx,
+                    ))
+                    .child(tab("tasks-foot-activity", "Activity", None, activity, cx)),
             )
             .into_any_element()
     }
@@ -980,9 +1148,13 @@ impl Page {
     /// The people a mention on issue `key` names: its reporter, assignee and commenters, the board's assignees, you.
     fn mentionable(&self, key: &str, cx: &App) -> Named {
         let s = self.store.read(cx);
-        let Some(issue) = s.issue(key) else {
-            return Vec::new();
-        };
+        s.issue(key)
+            .map_or_else(Vec::new, |i| self.people_of(i, cx))
+    }
+
+    /// The people a mention on `issue` names, by the tracker's id.
+    fn people_of(&self, issue: &Issue, cx: &App) -> Named {
+        let s = self.store.read(cx);
         let cloud = s.site_of(&issue.site).is_some_and(|x| x.cloud());
         let rows = s.board_rows().into_iter().flatten();
         let people = (issue.reporter.iter())
@@ -991,7 +1163,12 @@ impl Page {
             .chain(rows.filter_map(|r| r.assignee.as_ref()))
             .chain(s.me.get(&issue.site));
         let mut out: Named = Vec::new();
+        // A board's hundreds of issues name the same few people: each is looked at once.
+        let mut seen = std::collections::HashSet::new();
         for p in people {
+            if !seen.insert(p.id.as_str()) {
+                continue;
+            }
             let tracker = if cloud {
                 format!("accountid:{}", p.id)
             } else {
@@ -1016,7 +1193,8 @@ impl Page {
         wiki::from_markdown(&unnamed(text, &self.mentionable(key, cx)))
     }
 
-    fn description(&mut self, issue: &Issue, cx: &mut Context<Self>) -> AnyElement {
+    fn description(&mut self, drawn: &Drawn, cx: &mut Context<Self>) -> AnyElement {
+        let issue = &drawn.issue;
         if self.issue.desc.is_some() {
             return self.description_editor(issue, cx);
         }
@@ -1043,9 +1221,8 @@ impl Page {
                     .tip_two("Edit the description  E", "Or a double-click in it")
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.edit_description(cx))),
             );
-        let people = self.mentionable(&issue.row.key, cx);
         let paras: Vec<String> = (model::paragraphs(&issue.description).iter())
-            .map(|p| named(p, &people))
+            .map(|p| named(p, &drawn.people))
             .collect();
         let mut body = div()
             .flex()
@@ -1113,7 +1290,8 @@ impl Page {
                             .child(
                                 icons::icon("plus")
                                     .size(px(12.))
-                                    .text_color(theme::on_accent()),
+                                    // As the diff's: the page's ground on the agent's colour (the owner, 2026-12-29).
+                                    .text_color(theme::base()),
                             )
                             .tip("Note for an agent on this paragraph  C")
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -1143,23 +1321,21 @@ impl Page {
             .into_any_element()
     }
 
-    /// The edit screen's texts of many lines that hold words, each a section after the description, read as it is.
-    fn long_texts(&mut self, issue: &Issue, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let screen = match self.store.read(cx).screens.get(&issue.row.key) {
-            Some(Read::Done(f)) => f.clone(),
-            _ => return Vec::new(),
-        };
-        let people = self.mentionable(&issue.row.key, cx);
-        let mut out = Vec::new();
-        for (field, text) in long_texts(&screen, &issue.fields) {
-            let mut body = div().flex().flex_col().gap(px(10.));
-            for (ix, para) in model::paragraphs(&text).iter().enumerate() {
-                let id = format!("tasks-long-{}-{ix}", field.id);
-                body = body.child(self.drawn(&named(para, &people), &issue.attachments, id, cx));
-            }
-            out.push(text_section(&field.name).child(body).into_any_element());
+    /// A text of many lines the edit screen holds: a section after the description, read as it is.
+    fn long_text(
+        &mut self,
+        drawn: &Drawn,
+        field: &Field,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut body = div().flex().flex_col().gap(px(10.));
+        for (ix, para) in model::paragraphs(text).iter().enumerate() {
+            let id = format!("tasks-long-{}-{ix}", field.id);
+            let words = named(para, &drawn.people);
+            body = body.child(self.drawn(&words, &drawn.issue.attachments, id, cx));
         }
-        out
+        text_section(&field.name).child(body).into_any_element()
     }
 
     /// E: the description in the composer's editor; kept on this Mac while it is open.
@@ -1984,23 +2160,26 @@ impl Page {
         section_with(head).child(body.pb(px(6.))).into_any_element()
     }
 
-    /// L: the Link popover.
-    /// The Link button scrolled near the page's top when it is out of view or its card has no room under it.
-    fn link_into_view(&self) {
-        let Some(b) = self.issue.link_spot.get() else {
+    /// The Link button brought near the page's top when it is out of view or its card has no room under it.
+    fn link_into_view(&self, parts: &[Part]) {
+        let list = &self.issue_list;
+        let Some(ix) = parts.iter().position(|p| *p == Part::Links) else {
             return;
         };
-        let view = self.issue_scroll.bounds();
-        if b.top() >= view.top() && b.bottom() + px(280.) <= view.bottom() {
-            return;
+        let spot = (list.bounds_for_item(ix)).and_then(|_| self.issue.link_spot.get());
+        let Some(b) = spot else {
+            return list.scroll_to(gpui::ListOffset {
+                item_ix: ix,
+                offset_in_item: px(0.),
+            });
+        };
+        let view = list.viewport_bounds();
+        if b.top() < view.top() || b.bottom() + px(280.) > view.bottom() {
+            list.scroll_by(b.top() - view.top() - px(16.));
         }
-        let off = self.issue_scroll.offset();
-        let y = (off.y - (b.top() - view.top() - px(16.)))
-            .min(px(0.))
-            .max(-self.issue_scroll.max_offset().y);
-        self.issue_scroll.set_offset(point(off.x, y));
     }
 
+    /// L: the Link popover.
     pub fn open_link(&mut self, cx: &mut Context<Self>) {
         if self.issue.link.take().is_some() {
             self.frame.leave_keyboard(crate::page::INPUT_POP, cx);
@@ -2624,42 +2803,9 @@ impl Page {
         .detach();
     }
 
-    /// Comments: each with who and when, yours with Edit and Delete, others' with Reply; an agent's waiting for
-    /// Post; the composer last, to everyone or (⇥) to the agent.
-    fn comments(&mut self, issue: &Issue, cx: &mut Context<Self>) -> AnyElement {
-        let pending: Vec<Pending> = self
-            .store
-            .read(cx)
-            .kept
-            .pending
-            .iter()
-            .filter(|p| p.key == issue.row.key)
-            .cloned()
-            .collect();
-        let head = div()
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Comments"))
-            .children(held(issue.comments.len()));
-        // A pending note says so on its own card, Waiting for you: the head counts what is posted (The Design's 170).
-        // The comments and the composer from the column's edge to its rule's end, as The Design's (`.iz-cms`, 160).
-        let mut list = div().flex().flex_col().gap(px(14.)).px(px(8.)).py(px(12.));
-        for c in &issue.comments {
-            let editing = self.issue.editing.as_deref() == Some(&c.id);
-            if editing {
-                list = list.child(self.comment_composer(issue, cx));
-                continue;
-            }
-            list = list.child(self.comment(issue, c, cx));
-        }
-        for p in pending {
-            list = list.child(self.pending(&p, cx));
-        }
-        if self.issue.editing.is_none() {
-            list = list.child(self.comment_composer(issue, cx));
-        }
-        section_with(head).child(list).into_any_element()
-    }
-
-    fn comment(&mut self, issue: &Issue, c: &Comment, cx: &mut Context<Self>) -> AnyElement {
+    /// A comment with who and when, yours with Edit and Delete, others' with Reply.
+    fn comment(&mut self, drawn: &Drawn, c: &Comment, cx: &mut Context<Self>) -> AnyElement {
+        let issue = &drawn.issue;
         let s = self.store.read(cx);
         let mine = s.is_me(&issue.site, c.author.as_ref());
         let who = c
@@ -2667,7 +2813,7 @@ impl Page {
             .as_ref()
             .map_or("Someone".to_owned(), |p| p.name.clone());
         let edited = !c.updated.is_empty() && c.updated != c.created;
-        let body = self.readable(&issue.row.key, &wiki::to_markdown(c.body.trim()), cx);
+        let body = named(&wiki::to_markdown(c.body.trim()), &drawn.people);
         let (id, id2) = (c.id.clone(), c.id.clone());
         let mention = c.author.clone();
         let acts = if mine {
@@ -3722,58 +3868,60 @@ impl Page {
         Some(side_section("Development").child(body).into_any_element())
     }
 
-    /// Activity, under Details (Design round 75, A1): who did what to the issue lately, the newest first, and who made
-    /// it; none when the tracker gives no history.
-    fn activity(&mut self, issue: &Issue, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if issue.history.is_empty() {
-            return None;
-        }
+    /// A row of Activity: who did what to the issue and when, the newest first (`n` from it), past the last who made
+    /// it.
+    fn change_row(&self, issue: &Issue, n: usize, cx: &App) -> AnyElement {
         let s = self.store.read(cx);
         let site = issue.site.as_str();
-        let who_words = |p: Option<&Person>| match p {
-            Some(p) if s.is_me(site, Some(p)) => ("You".to_owned(), true, p.name.clone()),
-            Some(p) => (p.first().to_owned(), false, p.name.clone()),
-            None => ("Someone".to_owned(), false, String::new()),
-        };
-        let mut lines: Vec<(String, bool, String, String, String)> = Vec::new();
-        for c in issue.history.iter().rev().take(ACTIVITY) {
-            let to_me = s.is_me(
-                site,
-                Some(&Person {
+        let (by, what, at) = match issue.history.iter().rev().nth(n) {
+            Some(c) => {
+                let to = Person {
                     id: c.to_id.clone(),
                     name: c.to.clone(),
-                }),
-            );
-            let (who, me, name) = who_words(c.who.as_ref());
-            lines.push((who, me, name, change_words(c, to_me), short_when(&c.at)));
-        }
-        let (who, me, name) = who_words(issue.reporter.as_ref());
-        lines.push((who, me, name, "made it".into(), short_when(&issue.created)));
-        let mut body = div().flex().flex_col().gap(px(10.));
-        for (who, me, name, what, when) in lines {
-            body = body.child(
+                };
+                let to_me = s.is_me(site, Some(&to));
+                (c.who.as_ref(), change_words(c, to_me), c.at.as_str())
+            }
+            None => (
+                issue.reporter.as_ref(),
+                "made it".into(),
+                issue.created.as_str(),
+            ),
+        };
+        let me = s.is_me(site, by);
+        let name = by.map_or_else(String::new, |p| p.name.clone());
+        let who = match by {
+            Some(_) if me => "You".to_owned(),
+            Some(p) => p.name.clone(),
+            None => "Someone".to_owned(),
+        };
+        let lead = who.len();
+        div()
+            .flex()
+            .items_start()
+            .gap(px(10.))
+            .text_size(px(13.))
+            .line_height(px(20.))
+            .child(div().pt(px(1.)).child(look::face(&name, me, 18.)))
+            // Who in the text's colour, what they did after it, as The Design's Activity (156).
+            .child(div().flex_1().min_w_0().text_color(theme::muted()).child(
+                gpui::StyledText::new(format!("{who} {what}")).with_highlights([(
+                    0..lead,
+                    gpui::HighlightStyle {
+                        color: Some(theme::text().into()),
+                        font_weight: Some(FontWeight::MEDIUM),
+                        ..Default::default()
+                    },
+                )]),
+            ))
+            .child(
                 div()
-                    .flex()
-                    .items_start()
-                    .gap(px(8.))
+                    .flex_none()
                     .text_size(px(12.))
-                    .child(div().pt(px(1.)).child(look::face(&name, me, 16.)))
-                    // Who in the text's colour, what they did after it, as The Design's Activity (156).
-                    .child(div().flex_1().min_w_0().text_color(theme::muted()).child({
-                        let lead = who.len();
-                        gpui::StyledText::new(format!("{who} {what}")).with_highlights([(
-                            0..lead,
-                            gpui::HighlightStyle {
-                                color: Some(theme::text().into()),
-                                font_weight: Some(FontWeight::MEDIUM),
-                                ..Default::default()
-                            },
-                        )])
-                    }))
-                    .child(div().flex_none().text_color(theme::faint()).child(when)),
-            );
-        }
-        Some(side_section("Activity").child(body).into_any_element())
+                    .text_color(theme::faint())
+                    .child(short_when(at)),
+            )
+            .into_any_element()
     }
 
     /// An issue's workflow over the page: the board's states in order, the one it is in ringed, the moves from it
@@ -4525,9 +4673,6 @@ fn attached_markdown(answer: &Value, sent: &str) -> String {
     }
 }
 
-/// How many changes Activity says, the newest.
-const ACTIVITY: usize = 5;
-
 /// Whether `text` names issue `key`: `PAY-412` in `fix/PAY-412-rounding` or `Closes pay-412`, not in `PAY-4121`.
 fn names(text: &str, key: &str) -> bool {
     let (text, key) = (text.to_lowercase(), key.to_lowercase());
@@ -4857,5 +5002,23 @@ mod attached_tests {
             0
         );
         assert_eq!(super::reporter_at(&[]), 0);
+    }
+
+    #[test]
+    fn a_pages_rows_that_come_and_go_are_spliced_where_they_are() {
+        use super::{Part, spliced};
+        let old = [Part::Head, Part::Tabs, Part::Comment(0), Part::Composer];
+        assert_eq!(spliced(&old, &old), (4..4, 0));
+        let more = [
+            Part::Head,
+            Part::Tabs,
+            Part::Comment(0),
+            Part::Comment(1),
+            Part::Composer,
+        ];
+        assert_eq!(spliced(&old, &more), (3..3, 1));
+        let activity = [Part::Head, Part::Tabs, Part::Change(0)];
+        assert_eq!(spliced(&old, &activity), (2..4, 1));
+        assert_eq!(spliced(&old, &old[1..]), (0..1, 0));
     }
 }

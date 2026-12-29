@@ -446,6 +446,7 @@ impl Store {
                 });
                 this.unread = unread;
                 this.read_board(Ask::Show, cx);
+                this.read_mine(cx);
                 // Who you are is known now: what others did on your issues.
                 if this.news_on {
                     this.read_news(cx);
@@ -455,6 +456,41 @@ impl Store {
             .ok();
         })
         .detach();
+    }
+
+    /// Which of the boards read are yours, a site at a time, kept on the Mac for the next start; a site that does not
+    /// say keeps what it said last.
+    fn read_mine(&mut self, cx: &mut Context<Self>) {
+        let Some(Read::Done(boards)) = &self.boards else {
+            return;
+        };
+        for site in self.sites.clone() {
+            let host = site.key().to_owned();
+            let on: Vec<Board> = (boards.iter())
+                .filter(|b| b.site == host)
+                .cloned()
+                .collect();
+            if on.is_empty() {
+                continue;
+            }
+            spawn_read(
+                cx,
+                move || model::mine(&site, &on),
+                move |this, read, _| {
+                    if let Ok(yours) = read {
+                        let mine = &mut this.kept.mine;
+                        mine.retain(|(h, _)| *h != host);
+                        mine.extend(yours);
+                        this.kept.write();
+                    }
+                },
+            );
+        }
+    }
+
+    /// Whether board `id` is yours: it holds an issue of yours, or you opened it lately.
+    pub fn is_mine(&self, id: &BoardId) -> bool {
+        self.kept.mine.contains(id) || self.kept.recent.contains(id)
     }
 
     /// The boards of a site not reached that the Mac keeps, listed with the others'.

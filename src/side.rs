@@ -13,7 +13,7 @@ use artoo_plugin_sdk::gpui::{
     self, AnyElement, App, Context, FontWeight, KeyDownEvent, SharedString, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::hover::Hover;
-use artoo_plugin_sdk::kit::{controls, icons, input, keys, px, theme};
+use artoo_plugin_sdk::kit::{components, controls, icons, input, keys, px, theme};
 use artoo_plugin_sdk::shell::{MenuItem, Typed};
 
 impl Page {
@@ -30,11 +30,12 @@ impl Page {
         let unread = s.unread_in(&project);
         let picked = self.board_pick.clone().or_else(|| s.board.clone());
         let mut body = div().flex().flex_col();
+        let yours = only_yours(s, &project, &typed, self.boards_all);
+        let switch = switch_of(s, &project, yours, &this);
         match s.boards_in(&project) {
-            Some(Read::Done(boards)) => {
+            Some(Read::Done(_)) => {
                 // As the tracker lists them (the owner, 2026-11-26).
-                let boards: Vec<Board> =
-                    boards.into_iter().filter(|b| matches(b, &typed)).collect();
+                let boards = shown_boards(s, &project, &typed, self.boards_all);
                 if boards.is_empty() && !typed.trim().is_empty() {
                     body = body.child(
                         div()
@@ -60,8 +61,8 @@ impl Page {
                         .map(artoo_plugin_sdk::kit::format::clock);
                     let unreached = bad.is_some() || since.is_some();
                     let mine: Vec<_> = boards.iter().filter(|b| b.site == host).collect();
-                    // Filtered, a site none of whose boards is left is left out.
-                    if mine.is_empty() && !typed.trim().is_empty() {
+                    // Filtered, or yours alone, a site none of whose boards is left is left out.
+                    if mine.is_empty() && (yours || !typed.trim().is_empty()) {
                         continue;
                     }
                     body = body.child(site_head(
@@ -155,7 +156,11 @@ impl Page {
                     .px(px(8.))
                     .pt(px(8.))
                     .pb(px(6.))
-                    .child(filter),
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(div().flex_1().min_w_0().child(filter))
+                    .children(switch),
             )
             .child(
                 div()
@@ -183,10 +188,15 @@ impl Page {
     /// ↑ ↓ on the boards: the next board picked.
     pub fn step_board(&mut self, down: bool, cx: &mut Context<Self>) {
         let project = self.project().to_owned();
-        let order: Vec<BoardId> = shown_boards(self.store.read(cx), &project, &self.boards_filter)
-            .iter()
-            .map(Board::key)
-            .collect();
+        let order: Vec<BoardId> = shown_boards(
+            self.store.read(cx),
+            &project,
+            &self.boards_filter,
+            self.boards_all,
+        )
+        .iter()
+        .map(Board::key)
+        .collect();
         let now = self
             .board_pick
             .clone()
@@ -207,9 +217,14 @@ impl Page {
 /// The first board the boards show, for ↵ with none picked.
 pub fn first_board(page: &Page, cx: &App) -> Option<BoardId> {
     let project = page.project().to_owned();
-    shown_boards(page.store.read(cx), &project, &page.boards_filter)
-        .first()
-        .map(Board::key)
+    shown_boards(
+        page.store.read(cx),
+        &project,
+        &page.boards_filter,
+        page.boards_all,
+    )
+    .first()
+    .map(Board::key)
 }
 
 /// A host's head over its boards: its name, how many, whether it was reached; its right click leaves it.
@@ -454,16 +469,72 @@ fn left_on(kept: &KeptSlice, kind: &str) -> Option<Left> {
 }
 
 /// The boards the boards' page shows for project `project` with `typed` in its filter, in its order: by site, as the
-/// sites are kept, each site's as the tracker lists them.
-fn shown_boards(s: &Store, project: &str, typed: &str) -> Vec<Board> {
+/// sites are kept, each site's as the tracker lists them; yours alone unless `all`.
+fn shown_boards(s: &Store, project: &str, typed: &str, all: bool) -> Vec<Board> {
     let Some(Read::Done(boards)) = s.boards_in(project) else {
         return Vec::new();
     };
-    let boards: Vec<Board> = boards.into_iter().filter(|b| matches(b, typed)).collect();
+    let yours = only_yours(s, project, typed, all);
+    let boards: Vec<Board> = (boards.into_iter())
+        .filter(|b| matches(b, typed) && (!yours || s.is_mine(&b.key())))
+        .collect();
     (s.sites_in(project).iter())
         .flat_map(|site| (boards.iter()).filter(move |b| b.site == site.key()))
         .cloned()
         .collect()
+}
+
+/// Whether the boards listed are yours alone (the owner, 2026-12-29: a big Jira's hundreds hid them): until All is
+/// chosen, and while some are; what is typed is looked for in every board.
+fn only_yours(s: &Store, project: &str, typed: &str, all: bool) -> bool {
+    !all && typed.trim().is_empty() && counts(s, project).0 > 0
+}
+
+/// How many of project `project`'s boards are yours, and how many there are.
+fn counts(s: &Store, project: &str) -> (usize, usize) {
+    match s.boards_in(project) {
+        Some(Read::Done(boards)) => (
+            boards.iter().filter(|b| s.is_mine(&b.key())).count(),
+            boards.len(),
+        ),
+        _ => (0, 0),
+    }
+}
+
+/// Yours · All beside the filter; none where it would change nothing.
+fn switch_of(
+    s: &Store,
+    project: &str,
+    yours: bool,
+    page: &gpui::Entity<Page>,
+) -> Option<AnyElement> {
+    let (mine, all) = counts(s, project);
+    if mine == 0 || mine == all {
+        return None;
+    }
+    let half = |id: &'static str, name: &'static str, n: usize, on: bool| {
+        components::segment(id, on)
+            .child(components::tab_words(name, Some(n)))
+            .on_click({
+                let page = page.clone();
+                move |_, _, cx| {
+                    page.update(cx, |p, cx| {
+                        p.boards_all = id == "tasks-boards-all";
+                        p.board_pick = None;
+                        cx.notify();
+                    })
+                }
+            })
+    };
+    Some(
+        components::segments()
+            .child(
+                half("tasks-boards-yours", "Yours", mine, yours)
+                    .tip_two("Boards with your issues", "And those you opened lately"),
+            )
+            .child(half("tasks-boards-all", "All", all, !yours))
+            .into_any_element(),
+    )
 }
 
 impl Page {
@@ -504,7 +575,12 @@ impl Page {
             input::Edit::Escape => None,
             input::Edit::Enter { .. } => {
                 let project = self.project().to_owned();
-                let shown = shown_boards(self.store.read(cx), &project, &self.boards_filter);
+                let shown = shown_boards(
+                    self.store.read(cx),
+                    &project,
+                    &self.boards_filter,
+                    self.boards_all,
+                );
                 (self.board_pick.clone())
                     .filter(|id| shown.iter().any(|b| b.key() == *id))
                     .or_else(|| shown.first().map(Board::key))

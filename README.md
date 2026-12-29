@@ -15,8 +15,9 @@ order. **Mine · All** switches between yours and everyone's; the issue picked i
 
 ### Boards
 
-- **Boards** (the board glyph in the bar) lists the boards under each site, filtered by name or key (`⌘P`), with
-  Drafts at the foot. A board opens as a page of its own, under Tasks in the menu.
+- **Boards** (the board glyph in the bar) lists yours — those with an issue assigned to you, and those you opened
+  lately — or all of them (Yours · All), under each site, filtered by name or key (`⌘P`), with Drafts at the foot. A
+  board opens as a page of its own, under Tasks in the menu.
 - **List or columns** (`V`), grouped by state, story or epic (`G`). On the columns, a lane runs across for each story
   or epic, folding as the list's groups do.
 - **Mine · All** with the people's faces, and a filter (`⌘F`).
@@ -40,7 +41,8 @@ order. **Mine · All** switches between yours and everyone's; the issue picked i
   meantime is compared before yours goes.
 - **Around it:** sub-tasks (`N`), linked issues (`L`), attachments (drop a file on the page), pictures where they stand
   (a click opens one in Artoo's viewer), details from the edit screen.
-- **Development:** the branches and merge requests that name the issue's key. **Activity:** Jira's changelog.
+- **Development:** the branches and merge requests that name the issue's key.
+- **Comments · Activity** at the page's foot: what was said, or Jira's changelog.
 - **Comments:** write, edit, delete, reply to the last writer (`R`), mention people (`@Juniper.Hale`). `⇥` sends the
   comment to your agent instead. Every composer has Artoo's emoji picker (☺, or `⌃⌘E`).
 - The key and title are selected to copy (`⌘C`); the branch name and the link are in `⋯`.

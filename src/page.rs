@@ -16,8 +16,8 @@ use artoo_plugin_sdk::core::markdown::Helper;
 use artoo_plugin_sdk::core::route::Route;
 use artoo_plugin_sdk::core::textedit::TextEdit;
 use artoo_plugin_sdk::gpui::{
-    self, AnyElement, App, ClipboardItem, Context, Entity, KeyDownEvent, Keystroke, Pixels, Point,
-    ScrollHandle, Window, div, prelude::*,
+    self, AnyElement, App, ClipboardItem, Context, Entity, KeyDownEvent, Keystroke, ListAlignment,
+    ListState, Pixels, Point, ScrollHandle, Window, div, prelude::*,
 };
 use artoo_plugin_sdk::kit::composer::{
     Audience, Compose, ComposeAct, FootEvent, FootLook, Look, OnFoot, Room, Short, Target,
@@ -196,6 +196,8 @@ pub struct Page {
     pub unfolded: HashSet<String>,
     /// What the boards' filter has typed in it (⌘P).
     pub boards_filter: String,
+    /// Every board listed rather than yours (Yours · All).
+    pub boards_all: bool,
     pub boards_filter_edit: TextEdit,
     /// The input that has the keyboard, as the page last drew it: what the tab draws of the page (the side panel,
     /// the bar's faces and their popover) runs inside the tab's update, so it may not ask the tab (`Frame::typing`).
@@ -231,7 +233,7 @@ pub struct Page {
     pub list_lines: Lines,
     pub lane_lines: Lines,
     pub column_lines: HashMap<String, Lines>,
-    pub issue_scroll: ScrollHandle,
+    pub issue_list: ListState,
     /// The issue page's composers and fields.
     pub issue: crate::issue::IssueState,
     /// The New task sheet, when open.
@@ -304,6 +306,7 @@ impl Page {
             folded_ids: HashSet::new(),
             unfolded: HashSet::new(),
             boards_filter: String::new(),
+            boards_all: false,
             boards_filter_edit: TextEdit::new(String::new()),
             typing: None,
             boards_scroll: ScrollHandle::new(),
@@ -325,7 +328,8 @@ impl Page {
             list_lines: Lines::default(),
             lane_lines: Lines::default(),
             column_lines: HashMap::new(),
-            issue_scroll: ScrollHandle::new(),
+            // What is under the edge is laid out before it comes in, about a page of it.
+            issue_list: ListState::new(0, ListAlignment::Top, px(600.)),
             issue: Default::default(),
             sheet: None,
             arriving: None,

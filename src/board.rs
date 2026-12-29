@@ -925,7 +925,8 @@ impl Page {
     }
 
     /// Group ▾ in the bar (Design round 80, A1), or the Backlog's Epic ▾ where Group stands.
-    pub fn bar_group(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// `short`, its value alone.
+    pub fn bar_group(&mut self, short: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (slice, info) = self.bar_slice(cx)?;
         if let Some(epic) = self.backlog_epic(slice.as_ref(), &info, cx) {
             return Some(epic);
@@ -935,7 +936,7 @@ impl Page {
         Some(
             look::small_button("tasks-group", "")
                 .h(px(28.))
-                .child("Group:")
+                .children((!short).then_some("Group:"))
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)

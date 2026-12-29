@@ -3,12 +3,13 @@
 
 use super as jira;
 use crate::model::{
-    Ask, Attachment, Board, BoardInfo, Brief, Change, Column, Comment, Epic, Field, Issue, Kind,
-    Link, Move, News, Page, Person, Row, Site, Sprint, State, Told, Tracker, Write, stamp,
+    Ask, Attachment, Board, BoardId, BoardInfo, Brief, Change, Column, Comment, Epic, Field, Issue,
+    Kind, Link, Move, News, Page, Person, Row, Site, Sprint, State, Told, Tracker, Write, stamp,
 };
 use crate::trackers::SiteExt;
 use crate::wiki;
 use artoo_plugin_sdk::serde_json::{Value, json};
+use std::collections::HashSet;
 
 fn text(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
@@ -270,6 +271,55 @@ fn values(read: Read, path: &str) -> Result<Vec<Value>, jira::Refused> {
 /// Whether a page of `got` values (`v`), `read` so far, leaves more to read: only when it says it is not the last.
 fn more_values(v: &Value, got: usize, read: usize) -> bool {
     v["isLast"] == Value::Bool(false) && got > 0 && read < VALUES_MAX
+}
+
+/// What makes an issue yours, for the boards that are: assigned to you and not left for half a year.
+const YOURS: &str = "assignee = currentUser() AND updated >= -180d";
+
+/// How many boards are asked whether they hold an issue of yours, and how many side by side.
+const MOST_ASKED: usize = 60;
+const ASKED_AT_ONCE: usize = 6;
+
+/// Those of `boards` with an issue of yours on them: of the projects your issues are in, a project's only board as it
+/// is, one of several once it says it holds one (a team's boards of one project each filter their own).
+pub fn mine(site: &Site, boards: &[Board]) -> Result<Vec<BoardId>, String> {
+    let rows = search_for(site, &format!("{YOURS} ORDER BY updated DESC"), 100, "mine")?;
+    let projects: HashSet<&str> = (rows.iter())
+        .filter_map(|r| r.key.rsplit_once('-'))
+        .map(|(project, _)| project)
+        .collect();
+    let (only, several): (Vec<&Board>, Vec<&Board>) = (boards.iter())
+        .filter(|b| b.project.as_deref().is_some_and(|p| projects.contains(p)))
+        .partition(|b| boards.iter().filter(|x| x.project == b.project).count() == 1);
+    let asked = &several[..several.len().min(MOST_ASKED)];
+    let holds = |b: &Board| {
+        let path = format!(
+            "/rest/agile/1.0/board/{}/issue?maxResults=1&fields=key&jql={}",
+            b.id,
+            jira::encode(YOURS)
+        );
+        // One that does not answer is left out; All has it.
+        jira::get_for(site, &path, "mine").is_ok_and(|v| {
+            v["issues"]
+                .as_array()
+                .is_some_and(|found| !found.is_empty())
+        })
+    };
+    let mut yours: HashSet<BoardId> = only.iter().map(|b| b.key()).collect();
+    for some in asked.chunks(ASKED_AT_ONCE) {
+        let found: Vec<BoardId> = std::thread::scope(|scope| {
+            let asks: Vec<_> = (some.iter())
+                .map(|b| scope.spawn(|| holds(b).then(|| b.key())))
+                .collect();
+            (asks.into_iter())
+                .filter_map(|ask| ask.join().ok().flatten())
+                .collect()
+        });
+        yours.extend(found);
+    }
+    Ok((boards.iter().map(Board::key))
+        .filter(|id| yours.contains(id))
+        .collect())
 }
 
 /// The boards of `site`, every page of them, oldest first as Jira lists them.

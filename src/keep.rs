@@ -94,6 +94,8 @@ pub struct KeptSlice {
 pub struct Kept {
     pub last_board: Option<BoardId>,
     pub recent: Vec<BoardId>,
+    /// The boards that hold issues of yours, as last read.
+    pub mine: Vec<BoardId>,
     /// The board each project's space was last on, by the project's folder: two projects reading one account
     /// each keep their own.
     pub boards: HashMap<String, BoardId>,
@@ -144,6 +146,7 @@ impl Kept {
         Kept {
             last_board: board_id(&v["last_board"]),
             recent: list("recent").iter().filter_map(board_id).collect(),
+            mine: list("mine").iter().filter_map(board_id).collect(),
             boards: (list("projects").iter())
                 .filter_map(|x| Some((x["project"].as_str()?.to_owned(), board_id(x)?)))
                 .collect(),
@@ -206,6 +209,7 @@ impl Kept {
         json!({
             "last_board": self.last_board.as_ref().map(board_json),
             "recent": self.recent.iter().map(board_json).collect::<Vec<_>>(),
+            "mine": self.mine.iter().map(board_json).collect::<Vec<_>>(),
             "projects": self.boards.iter().map(|(p, b)| {
                 let mut x = board_json(b);
                 x["project"] = json!(p);
@@ -352,7 +356,9 @@ mod tests {
             count: None,
         };
         kept.remember_slice(("acme.atlassian.net".into(), "11".into()), backlog.clone());
+        kept.mine = vec![payments.clone()];
         let back = Kept::from_json(&kept.to_json());
+        assert_eq!(back.mine, kept.mine);
         assert_eq!(back.slices, kept.slices);
         assert_eq!(back.recent, kept.recent);
         assert_eq!(back.last_board, kept.last_board);

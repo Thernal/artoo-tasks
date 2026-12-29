@@ -113,6 +113,15 @@ pub fn work(site: &Site, boards: &[Board]) -> Result<Vec<Row>, String> {
     Ok(rows)
 }
 
+/// Which of `boards`, all of `site`, hold issues of yours: every one on a tracker whose boards are those you are on
+/// (Trello); on Jira, whose boards are everyone's, those an issue assigned to you lately is on.
+pub fn mine(site: &Site, boards: &[Board]) -> Result<Vec<BoardId>, String> {
+    if site.kind == trackers::JIRA {
+        return crate::jira::tracker::mine(site, boards);
+    }
+    Ok(boards.iter().map(Board::key).collect())
+}
+
 /// The issues `words` find, by key or words, at most `max`: a link's picker.
 pub fn find(site: &Site, words: &str, max: usize) -> Result<Vec<Row>, String> {
     tracker(site).find(words, max)
