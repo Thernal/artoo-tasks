@@ -23,7 +23,7 @@ rustup component add --toolchain "$rust" rustfmt clippy >/dev/null 2>&1
 # build.sh's flags: the SDK given to rustc as std is, its identity among them.
 us=$(printf '\037')
 CARGO_ENCODED_RUSTFLAGS="-L${us}dependency=$sdk/deps${us}-L${us}native=$sdk/deps${us}--extern${us}artoo_plugin_sdk=$sdk/deps/$lib${us}--cfg${us}artoo_sdk_build=\"$build\"${us}--check-cfg${us}cfg(artoo_sdk_build,values(any()))"
-# The next SDK, not released yet, takes a little of the source its own way; `artoo_sdk_7` goes when it is the first.
+# SDK 7 (Artoo 2.5.0) takes a little of the source its own way; `artoo_sdk_7` goes when 2.4.0 is no longer built for.
 CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS${us}--check-cfg${us}cfg(artoo_sdk_7)"
 if [ "$(sed -n 's/^sdk=\([0-9]*\).*/\1/p' "$sdk/sdk.txt")" = 7 ]; then
   CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS${us}--cfg${us}artoo_sdk_7"
