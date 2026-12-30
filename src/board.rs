@@ -1001,12 +1001,15 @@ impl Page {
         let unit = item_word(&shown.host);
         let of = slice.count.unwrap_or(slice.read).max(slice.read);
         match &slice.state {
-            // Nothing shown yet, the slot says `Reading…` over the tints; a big slice read page by page says how far.
+            // Nothing shown yet, the slot turns over the tints; a big slice read page by page says how far in its tooltip.
             Some(Read::Reading) if slice.read > 0 && slice.count.is_some() => {
-                Some(div().text_color(theme::accent()).child(format!(
-                    "Reading {} of {} {unit}s…",
-                    slices::grouped(slice.read),
-                    slices::grouped(of)
+                Some(div().child(look::busy(
+                    "tasks-reading",
+                    format!(
+                        "Reading {} of {} {unit}s…",
+                        slices::grouped(slice.read),
+                        slices::grouped(of)
+                    ),
                 )))
             }
             _ => None,
@@ -1256,11 +1259,7 @@ impl Page {
         let goal = sprint.goal.trim().to_owned();
         let title = line()
             .children(fold.map(|folded| {
-                look::chevron(
-                    SharedString::from(format!("sprint-turn-{id}")),
-                    !folded,
-                    12.,
-                )
+                look::chevron(SharedString::from(format!("sprint-turn-{id}")), !folded)
             }))
             .child(
                 div()
@@ -1318,6 +1317,16 @@ impl Page {
         let fold_id = part_id(id);
         // As light as the design's head, not the list's darkest (the owner, 2026-11-26).
         head.bg(theme::panel())
+            // Folded, on the ground every folded head has, its words where they stood.
+            .when(fold == Some(true), |d| {
+                d.mx(px(8.))
+                    .my(px(4.))
+                    .px(px(8.))
+                    .py(px(4.))
+                    .rounded(px(artoo_plugin_sdk::kit::tokens::RADIUS_SM))
+                    .border_b_0()
+                    .bg(theme::overlay(3))
+            })
             .cursor_pointer()
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.fold(&fold_id, cx)))
             .into_any_element()
@@ -1937,22 +1946,25 @@ impl Page {
 
     fn shelf_head(&mut self, shelf: &Shelf, folded: bool, cx: &mut Context<Self>) -> AnyElement {
         let id = shelf.id.clone();
-        let head = div()
+        // The head every fold has (the owner, 2026-12-30), in its row's room.
+        let head = look::fold_ground(SharedString::from(format!("shelf-ground-{id}")), folded)
             .id(SharedString::from(format!("shelf-{id}")))
             .group("shelf")
-            .flex_none()
-            .flex()
-            .items_center()
+            .flex_1()
             .gap(px(8.))
-            // A board's group head on its own colour, 35 high over its rule (Design round 78, A1; the theme's
-            // `--background-06`).
-            .h(px(36.))
-            .px(px(14.))
-            .bg(theme::dialog())
-            .border_b_1()
-            .border_color(theme::border())
             .text_size(px(12.))
-            .cursor_pointer();
+            .cursor_pointer()
+            .hover(|s| s.bg(theme::hover()));
+        let placed = |head: gpui::Stateful<Div>| {
+            div()
+                .flex_none()
+                .h(px(36.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .child(head)
+                .into_any_element()
+        };
         let count = |n: String| div().text_size(px(11.)).text_color(theme::muted()).child(n);
         // New task in the group: a column's state, an epic.
         let add =
@@ -1971,12 +1983,12 @@ impl Page {
                     }
                 }))
             };
-        let chevron = look::chevron(SharedString::from(format!("shelf-turn-{id}")), !folded, 12.);
+        let chevron = look::chevron(SharedString::from(format!("shelf-turn-{id}")), !folded);
         let head = match &shelf.head {
             // A board's head opens the board, its chevron saying so; its issues never fold.
             Head::Board { board } => {
                 let open = board.key();
-                return head
+                let head = head
                     .child(look::board_glyph(14.))
                     .child(
                         div()
@@ -1994,11 +2006,12 @@ impl Page {
                     .tip(format!("Open {}", board.name))
                     .on_click(
                         cx.listener(move |this, _: &ClickEvent, _, cx| this.open_board(&open, cx)),
-                    )
-                    .into_any_element();
+                    );
+                return placed(head);
             }
-            // As Design's group head: its glyph, its name and how many, then + at the end; a click on it folds it.
+            // As Design's group head: its chevron, its glyph, its name and how many, then + at the end; a click on it folds it.
             Head::State { name, state } => head
+                .child(chevron)
                 .child(look::state_mark(state, 14.))
                 .child(
                     div()
@@ -2019,8 +2032,17 @@ impl Page {
                 let key = row.key.clone();
                 let picked = self.pick.as_deref() == Some(&row.key);
                 let fold_id = id.clone();
-                return head
+                let head = head
                     .when(picked, |d| d.bg(theme::selected()))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("fold-{id}")))
+                            .child(chevron)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.fold(&fold_id, cx)
+                            })),
+                    )
                     .child(look::kind_mark(&row.kind, row.subtask))
                     .child(self.issue_link("head", &row.key, look::key(&row.key), cx))
                     .child(
@@ -2034,33 +2056,24 @@ impl Page {
                     )
                     .child(look::count_chip(format!("{done} of {all}")))
                     .child(self.state_control(row, Anchor::Row(row.key.clone()), true, cx))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("fold-{id}")))
-                            .child(chevron)
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                cx.stop_propagation();
-                                this.fold(&fold_id, cx)
-                            })),
-                    )
                     .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
                         this.pick_row(&key, cx);
                         if e.click_count() > 1 {
                             this.open_issue(&key, cx);
                         }
-                    }))
-                    .into_any_element();
+                    }));
+                return placed(head);
             }
             Head::Other => head
+                .child(chevron)
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(theme::text())
                         .child("Other issues"),
                 )
-                .child(div().flex_1())
                 .child(count(shelf.rows.len().to_string()))
-                .child(chevron),
+                .child(div().flex_1()),
             Head::Epic {
                 epic: Some(e),
                 done,
@@ -2102,7 +2115,8 @@ impl Page {
                     );
                 // How many open issues it holds here, its sub-tasks under them not counted (The Design's 121).
                 let open = shelf.rows.iter().filter(|r| r.parent.is_none()).count();
-                head.child(look::epic_lozenge(&e))
+                head.child(chevron)
+                    .child(look::epic_lozenge(&e))
                     .child(count(open.to_string()))
                     .child(bar)
                     .child(
@@ -2111,7 +2125,7 @@ impl Page {
                             .child(format!("{done} of {all} done")),
                     )
                     .child(div().flex_1())
-                    // Where else it has issues, New task in it and its fold, under the pointer alone: at rest the
+                    // Where else it has issues, New task in it, under the pointer alone: at rest the
                     // head is its chip, its count and its bar (The Design's 121).
                     .child(
                         div()
@@ -2130,14 +2144,14 @@ impl Page {
                                     )
                                     .tip(where_else),
                             )
-                            .child(add(cx, e.name.clone(), Some(e.key.clone()), None))
-                            .child(chevron),
+                            .child(add(cx, e.name.clone(), Some(e.key.clone()), None)),
                     )
             }
             // No epic a chip of its own, its dot hollow, its count beside it, as The Design's 121.
             Head::Epic {
                 epic: None, all, ..
             } => head
+                .child(chevron)
                 .child(
                     div()
                         .flex_none()
@@ -2161,16 +2175,9 @@ impl Page {
                         .child("No epic"),
                 )
                 .child(count(all.to_string()))
-                .child(div().flex_1())
-                .child(
-                    div()
-                        .opacity(0.)
-                        .group_hover("shelf", |s| s.opacity(1.))
-                        .child(chevron),
-                ),
+                .child(div().flex_1()),
         };
-        head.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.fold(&id, cx)))
-            .into_any_element()
+        placed(head.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.fold(&id, cx))))
     }
 
     /// A row: who has it first (a dashed person for no one), then its title with its state and ⋯ always there, and
@@ -2951,19 +2958,17 @@ impl Page {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = shelf.id.clone();
-        let head = div()
+        let head = look::fold_ground(SharedString::from(format!("lane-ground-{id}")), folded)
             .id(SharedString::from(format!("lane-{id}")))
             .flex_none()
-            .flex()
-            .items_center()
+            .my(px(3.))
             .gap(px(8.))
-            .h(px(34.))
-            .px(px(4.))
+            .hover(|s| s.bg(theme::hover()))
             .text_size(px(12.))
             .text_color(theme::muted())
             .whitespace_nowrap()
             .cursor_pointer();
-        let chevron = look::chevron(SharedString::from(format!("lane-turn-{id}")), !folded, 12.);
+        let chevron = look::chevron(SharedString::from(format!("lane-turn-{id}")), !folded);
         let faint = |words: String| div().flex_none().text_color(theme::faint()).child(words);
         let title = |words: String| {
             div()
@@ -2981,7 +2986,6 @@ impl Page {
                     .is_some_and(|me| row.assignee.as_ref().is_some_and(|p| p.id == me.id));
                 let fold_id = id.clone();
                 return head
-                    .rounded(px(6.))
                     .when(picked, |d| d.bg(theme::selected()))
                     .child(
                         div()

@@ -860,7 +860,8 @@ impl Accounts {
                     )
                 }
                 Some(Read::Failed(why)) => (false, why.clone()),
-                _ => (true, "Reading…".into()),
+                // Empty while it is read: a ring in the words' place.
+                _ => (true, String::new()),
             });
         let label = |t: &str| {
             div()
@@ -943,6 +944,10 @@ impl Accounts {
                     .into_any_element(),
             ))
             .children(reaches.map(|(ok, words)| {
+                if words.is_empty() {
+                    let reads = crate::look::busy("tracker-reaches", "Reading…");
+                    return line(label("Reaches"), reads);
+                }
                 line(
                     label("Reaches"),
                     div()
@@ -966,12 +971,7 @@ impl Accounts {
                     .text_color(theme::removed())
                     .child(w)
             }))
-            .children(reached.then(|| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme::faint())
-                    .child("Reading the site…")
-            }))
+            .children(reached.then(|| crate::look::busy("tracker-reading", "Reading the site…")))
             .child(
                 div()
                     .flex()

@@ -2311,9 +2311,7 @@ impl Page {
                     div()
                         .px(px(8.))
                         .py(px(6.))
-                        .text_size(px(12.))
-                        .text_color(theme::faint())
-                        .child("Searching…"),
+                        .child(look::busy("link-searching", "Searching…")),
                 )
             }
             Read::Failed(why) => {

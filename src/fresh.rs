@@ -1,5 +1,5 @@
 //! The board's loading without a jump (round 41, `design/explore/stability/tasks.html`), on the kit's three pieces:
-//! the freshness slot in the bar (`Updated 14:35`, `Refreshing…`, `1 moved ↑`, `Can't reach · from 14:35 ↻`), the
+//! the freshness slot in the bar (a glyph, its words the tooltip: `Refreshing…`, `Can't reach · from 14:35`), the
 //! hairline while a read takes long, and still tints where the board's issues will be. The store says what is
 //! the case (`Store::slot`, `Store::reading_shown`); this keeps what moves between frames: the slot's cross-fade,
 //! the hairline's clock and when the first read began.

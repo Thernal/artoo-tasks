@@ -7,7 +7,7 @@ use artoo_plugin_sdk::gpui::{
 };
 use artoo_plugin_sdk::kit::components::{self, Kind, Size};
 use artoo_plugin_sdk::kit::hover::{self, Hover};
-use artoo_plugin_sdk::kit::{controls, discussion, icons, motion, px, theme, tokens};
+use artoo_plugin_sdk::kit::{controls, discussion, icons, px, theme, tokens};
 
 /// Tasks' glyph, its tab's and its notices' in the Inbox: the design's square with a check (the owner, 2026-11-27).
 pub const TASKS_ICON: &str = crate::glyphs::SQUARE_CHECK;
@@ -444,22 +444,69 @@ pub fn wide(
     button.w_full().h(px(32.)).justify_center()
 }
 
-/// A fold's chevron: down while open, turning a quarter to the right as it folds (#56, 1), as the app's sections'.
-pub fn chevron(id: impl Into<gpui::ElementId>, open: bool, size: f32) -> impl IntoElement {
-    motion::toward(
+/// A fold's chevron: down while open, turning a quarter to the right as it folds (#56, 1), the app's own.
+#[cfg(artoo_sdk_7)]
+pub fn chevron(id: impl Into<gpui::ElementId>, open: bool) -> impl IntoElement {
+    artoo_plugin_sdk::kit::fold::chevron(id, open)
+}
+
+#[cfg(not(artoo_sdk_7))]
+pub fn chevron(id: impl Into<gpui::ElementId>, open: bool) -> impl IntoElement {
+    artoo_plugin_sdk::kit::motion::toward(
         icons::icon("chevron")
-            .size(px(size))
-            .text_color(theme::muted()),
+            .size(px(14.))
+            .text_color(theme::faint()),
         id,
         open,
         false,
-        motion::FAST,
+        artoo_plugin_sdk::kit::motion::FAST,
         |c, v| {
             c.with_transformation(gpui::Transformation::rotate(gpui::radians(
                 -std::f32::consts::FRAC_PI_2 * (1. - v),
             )))
         },
     )
+}
+
+/// A folding head's band, rounded and on its ground while `folded`, the app's own (the owner, 2026-12-30: every fold
+/// one component); the caller adds its chevron and words.
+#[cfg(artoo_sdk_7)]
+pub fn fold_ground(id: impl Into<gpui::ElementId>, folded: bool) -> Div {
+    artoo_plugin_sdk::kit::fold::ground(id, folded)
+}
+
+#[cfg(not(artoo_sdk_7))]
+pub fn fold_ground(_: impl Into<gpui::ElementId>, folded: bool) -> Div {
+    div()
+        .min_w_0()
+        .h(px(28.))
+        .pl(px(6.))
+        .pr(px(4.))
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .rounded(px(tokens::RADIUS_SM))
+        .when(folded, |d| d.bg(theme::overlay(3)))
+}
+
+/// Something being read or looked for: a turning ring, `words` its tooltip (the owner, 2026-12-30: a status is a glyph).
+#[cfg(artoo_sdk_7)]
+pub fn busy(id: impl Into<gpui::ElementId>, words: impl Into<SharedString>) -> AnyElement {
+    artoo_plugin_sdk::kit::fresh::busy(id, words).into_any_element()
+}
+
+#[cfg(not(artoo_sdk_7))]
+pub fn busy(id: impl Into<gpui::ElementId>, words: impl Into<SharedString>) -> AnyElement {
+    div()
+        .id(id.into())
+        .flex_none()
+        .child(
+            icons::icon("loader")
+                .size(px(14.))
+                .text_color(theme::muted()),
+        )
+        .tip(words)
+        .into_any_element()
 }
 
 /// A time as the design's lists say it, short: `now`, `2m`, `1h`, `1d`, then the date.

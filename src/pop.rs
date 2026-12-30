@@ -1109,8 +1109,7 @@ impl Page {
                 div()
                     .px(px(12.))
                     .py(px(8.))
-                    .text_color(theme::faint())
-                    .child("Reading…"),
+                    .child(crate::look::busy("tasks-pop-reading", "Reading…")),
             );
         }
         // The picked one's check at the row's end, as Design's menus (the owner, 2026-12-13; it was at the left from
@@ -1332,16 +1331,7 @@ impl Page {
                             )
                             .child(h)
                     }))
-                    .children(r.more.map(|open| {
-                        icons::icon(if open {
-                            "chevron-down"
-                        } else {
-                            "chevron-right"
-                        })
-                        .flex_none()
-                        .size(px(12.))
-                        .text_color(theme::muted())
-                    }))
+                    .children(r.more.map(|open| crate::look::chevron("pop-more", open)))
                     .when(marks, |d| {
                         d.child(div().flex_none().w(px(13.)).when(r.checked, |d| {
                             d.child(icons::icon("check").size(px(13.)).text_color(theme::text()))
@@ -2210,7 +2200,10 @@ fn sprint_rows(s: &Store, pop: &Pop) -> Body {
     r.more = Some(open);
     r.hint = match &sl.past {
         Some(Read::Done(past)) => Some(past.len().to_string()),
-        Some(Read::Reading) => Some("Reading…".into()),
+        Some(Read::Reading) => {
+            r.hint_glyph = Some("loader");
+            Some(String::new())
+        }
         Some(Read::Failed(_)) => Some("Not read".into()),
         None => None,
     };
