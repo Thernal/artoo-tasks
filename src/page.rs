@@ -694,38 +694,43 @@ impl Page {
     /// Display ▾ (The Design's board bar, `sliders`): the list with its sub-tasks or without, its empty groups or
     /// without, kept for the board.
     pub fn display_menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let now = {
-            let s = self.store.read(cx);
-            s.board.as_ref().map(|b| s.kept.view(b)).unwrap_or_default()
-        };
         let page = cx.entity().downgrade();
-        let toggle = |words: &'static str, on: bool, flip: fn(View) -> View| {
-            let page = page.clone();
-            MenuItem::new(words, move |_, cx| {
-                page.update(cx, |p, cx| {
-                    p.store.update(cx, |s, cx| {
-                        if let Some(b) = s.board.clone() {
-                            let v = s.kept.view(&b);
-                            s.kept.set_view(b, flip(v));
-                        }
-                        cx.notify();
-                    })
+        let items = move |cx: &App| {
+            let now = page
+                .upgrade()
+                .map(|p| {
+                    let s = p.read(cx).store.read(cx);
+                    s.board.as_ref().map(|b| s.kept.view(b)).unwrap_or_default()
                 })
-                .ok();
-            })
-            .checked(on)
+                .unwrap_or_default();
+            let toggle = |words: &'static str, on: bool, flip: fn(View) -> View| {
+                let page = page.clone();
+                MenuItem::new(words, move |_, cx| {
+                    page.update(cx, |p, cx| {
+                        p.store.update(cx, |s, cx| {
+                            if let Some(b) = s.board.clone() {
+                                let v = s.kept.view(&b);
+                                s.kept.set_view(b, flip(v));
+                            }
+                            cx.notify();
+                        })
+                    })
+                    .ok();
+                })
+                .checked(on)
+            };
+            vec![vec![
+                toggle("Sub-tasks", !now.hide_subtasks, |v| View {
+                    hide_subtasks: !v.hide_subtasks,
+                    ..v
+                }),
+                toggle("Empty groups", !now.hide_empty, |v| View {
+                    hide_empty: !v.hide_empty,
+                    ..v
+                }),
+            ]]
         };
-        let items = vec![
-            toggle("Sub-tasks", !now.hide_subtasks, |v| View {
-                hide_subtasks: !v.hide_subtasks,
-                ..v
-            }),
-            toggle("Empty groups", !now.hide_empty, |v| View {
-                hide_empty: !v.hide_empty,
-                ..v
-            }),
-        ];
-        self.frame.menu(at, vec![items], cx);
+        live_menu(&self.frame, at, items, cx);
     }
 
     /// G, or Group ▾: State, Story, Epic.
@@ -734,41 +739,48 @@ impl Page {
         // Tasks' own page: by board or by state.
         if self.on_work() {
             let page = cx.entity().downgrade();
-            let items = [("Board", false), ("State", true)]
-                .into_iter()
-                .map(|(word, by_state)| {
-                    let page = page.clone();
-                    MenuItem::new(word, move |_, cx| {
-                        page.update(cx, |p, cx| {
-                            p.work_by_state = by_state;
-                            cx.notify();
+            let items = move |cx: &App| {
+                let now = page.upgrade().is_some_and(|p| p.read(cx).work_by_state);
+                let items = [("Board", false), ("State", true)]
+                    .into_iter()
+                    .map(|(word, by_state)| {
+                        let page = page.clone();
+                        MenuItem::new(word, move |_, cx| {
+                            page.update(cx, |p, cx| {
+                                p.work_by_state = by_state;
+                                cx.notify();
+                            })
+                            .ok();
                         })
-                        .ok();
+                        .checked(now == by_state)
                     })
-                    .checked(self.work_by_state == by_state)
+                    .collect();
+                vec![items]
+            };
+            return live_menu(&self.frame, at, items, cx);
+        }
+        let page = cx.entity().downgrade();
+        let items = move |cx: &App| {
+            let now = page
+                .upgrade()
+                .and_then(|p| {
+                    let s = p.read(cx).store.read(cx);
+                    s.board.as_ref().map(|b| s.kept.view(b).group)
+                })
+                .unwrap_or_default();
+            let items = [Group::State, Group::Story, Group::Epic]
+                .into_iter()
+                .map(|g| {
+                    let page = page.clone();
+                    MenuItem::new(g.word(), move |_, cx| {
+                        page.update(cx, |p, cx| p.set_group(g, cx)).ok();
+                    })
+                    .checked(g == now)
                 })
                 .collect();
-            return self.frame.menu(at, vec![items], cx);
-        }
-        let now = {
-            let s = self.store.read(cx);
-            s.board
-                .as_ref()
-                .map(|b| s.kept.view(b).group)
-                .unwrap_or_default()
+            vec![items]
         };
-        let page = cx.entity().downgrade();
-        let items = [Group::State, Group::Story, Group::Epic]
-            .into_iter()
-            .map(|g| {
-                let page = page.clone();
-                MenuItem::new(g.word(), move |_, cx| {
-                    page.update(cx, |p, cx| p.set_group(g, cx)).ok();
-                })
-                .checked(g == now)
-            })
-            .collect();
-        self.frame.menu(at, vec![items], cx);
+        live_menu(&self.frame, at, items, cx);
     }
 
     /// A face of the bar's faces picked, or let go.
@@ -1449,6 +1461,32 @@ impl Render for Page {
             .child(page)
             .children(workflow)
     }
+}
+
+/// A menu of choices at `at` that stays open while they are made, the app's own (the owner, 2026-12-30): Group, Display,
+/// Epic. `items` reads what is in force; the released app's menu closes on a pick.
+#[cfg(artoo_sdk_7)]
+pub fn live_menu(
+    frame: &Rc<dyn Frame>,
+    at: Point<Pixels>,
+    items: impl Fn(&App) -> Vec<Vec<MenuItem>> + 'static,
+    cx: &mut App,
+) {
+    frame.live_menu(at, Rc::new(items), cx);
+}
+#[cfg(not(artoo_sdk_7))]
+pub fn live_menu(
+    frame: &Rc<dyn Frame>,
+    at: Point<Pixels>,
+    items: impl Fn(&App) -> Vec<Vec<MenuItem>> + 'static,
+    cx: &mut App,
+) {
+    // Once the page's own update is over: `items` reads the page.
+    let frame = frame.clone();
+    cx.defer(move |cx| {
+        let items = items(cx);
+        frame.menu(at, items, cx)
+    });
 }
 
 #[cfg(test)]

@@ -1060,12 +1060,10 @@ impl Page {
 
     /// Epic ▾ of the Backlog: All, or one of the board's epics.
     fn backlog_epic_menu(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
-        let s = self.store.read(cx);
-        let Some(board) = s.board.clone() else {
+        let Some(board) = self.store.read(cx).board.clone() else {
             return;
         };
-        let now = s.board_slices().and_then(|sl| sl.filter.epic.clone());
-        let epics = s.board_info().map(|i| i.epics.clone()).unwrap_or_default();
+        let store = self.store.clone();
         let page = cx.entity().downgrade();
         let pick = move |epic: Option<String>| {
             let (page, board) = (page.clone(), board.clone());
@@ -1083,12 +1081,18 @@ impl Page {
                 .ok();
             }
         };
-        let mut items = vec![MenuItem::new("All", pick(None)).checked(now.is_none())];
-        for e in epics.iter().filter(|e| !e.done) {
-            let on = now.as_deref() == Some(e.key.as_str());
-            items.push(MenuItem::new(e.name.clone(), pick(Some(e.key.clone()))).checked(on));
-        }
-        self.frame.menu(at, vec![items], cx);
+        let items = move |cx: &App| {
+            let s = store.read(cx);
+            let now = s.board_slices().and_then(|sl| sl.filter.epic.clone());
+            let epics = s.board_info().map(|i| i.epics.clone()).unwrap_or_default();
+            let mut items = vec![MenuItem::new("All", pick(None)).checked(now.is_none())];
+            for e in epics.iter().filter(|e| !e.done) {
+                let on = now.as_deref() == Some(e.key.as_str());
+                items.push(MenuItem::new(e.name.clone(), pick(Some(e.key.clone()))).checked(on));
+            }
+            vec![items]
+        };
+        crate::page::live_menu(&self.frame, at, items, cx);
     }
 
     /// Where the slice shown is, as an epic's tooltip says it: `in this sprint`, `in the Backlog`.
