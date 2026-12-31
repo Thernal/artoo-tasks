@@ -1,10 +1,27 @@
 # Tasks
 
-Your tracker's boards and issues inside [Artoo](https://github.com/Thernal/artoo), as the Tasks space beside Inbox,
-Code, Branches and Merge requests. Reads and writes **Jira** (Cloud, Server and Data Center) and **Trello**, and any
-tracker another plugin adds.
+**Jira and Trello inside [Artoo](https://github.com/Thernal/artoo)**: your boards, sprints and issues beside the code,
+the branches and the merge requests they are about.
 
-![A Jira board in Tasks: Sprint 34 grouped by state, the issue picked previewed beside the list](https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/tasks.png)
+[![Latest release](https://img.shields.io/github/v/release/Thernal/artoo-tasks?label=latest&color=4c8bf5)](https://github.com/Thernal/artoo-tasks/releases/latest)
+[![Check](https://github.com/Thernal/artoo-tasks/actions/workflows/check.yml/badge.svg)](https://github.com/Thernal/artoo-tasks/actions/workflows/check.yml)
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/board-light.png">
+  <img src="https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/board-dark.png" alt="A Jira board in Tasks: Sprint 34 grouped by state, the issue picked previewed beside the list">
+</picture>
+
+- **Jira** (Cloud, Server and Data Center) and **Trello**, read and written, and any tracker another plugin adds
+- **Boards as a list or columns**, by state, story or epic; sprints and the backlog
+- **An issue whole on one page**: edited in place, its sub-tasks, links, comments, branches and merge requests
+- **Your agent on it**: start one with the issue, or note a paragraph; it reads issues and drafts new ones, and nothing
+  it writes goes out without you
+
+## Install
+
+In Artoo: Plugins → Discover → Tasks → Install. Then open Tasks in the menu and connect your tracker
+([how](#connect-a-tracker)). It needs Artoo 2.4.0 or later. It is used on macOS every day; the builds for Windows and
+Linux are not tried there yet.
 
 ## What it does
 
@@ -14,6 +31,11 @@ tracker another plugin adds.
 order. Your face in the bar leaves yours alone; the issue picked is previewed beside the list.
 
 ### Boards
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/columns-light.png">
+  <img src="https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/columns-dark.png" alt="The same sprint in columns: To do, In progress, In review and Done">
+</picture>
 
 - **No board ▾**, first in the bar, picks one (`⌘P`): yours lead — those with an issue assigned to you, and those you
   opened lately —, then the rest under each site; typing finds any by its name or key. The board opens as a page of its
@@ -35,6 +57,11 @@ order. Your face in the bar leaves yours alone; the issue picked is previewed be
 - A move Jira refuses leaves the row as it was, and a toast gives Jira's reason.
 
 ### An issue's page
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/issue-light.png">
+  <img src="https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/issue-dark.png" alt="An issue's page: its facts, description, sub-tasks and linked issues, its branch and merge request at the right">
+</picture>
 
 - **Facts as controls:** state (by the workflow), the fields a move asks for, assignee, priority, type, epic, sprint.
 - **Edited in place:** the title and the description, kept on this Mac until saved. A change someone else saved in the
@@ -62,7 +89,7 @@ new issue lands in that column's state.
 | **Inbox** | An issue assigned to you (also a toast), a mention of you, a change on an issue of yours. Each one can be switched off in Settings → Notifications. |
 | **⌘K** | Issues by key or words, boards by name. A key not read yet (`PAY-427`) is fetched and comes first. |
 | **Issue keys** | A key Tasks holds becomes a link in descriptions, branch names and Artoo's other texts, with a card: kind, state, assignee, sub-tasks, epic. |
-| **Notes for your agent** | `+` on a paragraph of the description (`C`), or Note for an agent in a board's `⋯`. The agent gets its place, e.g. `PAY-412 · description · ¶4`. |
+| **Notes for your agent** | `+` on a paragraph of the description (`C`), or Note for an agent in a board's `⋯`. The agent gets its place, e.g. `PAY-412 · description · ¶4`; a click on the note goes back to that paragraph, or to the board. |
 
 ### Staying current
 
