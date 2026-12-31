@@ -71,6 +71,11 @@ pub struct IssueState {
     /// wherever the page was scrolled.
     pub link_spot: Rc<Cell<Option<Bounds<Pixels>>>>,
     pub to_link: u8,
+    /// The paragraph a note or a link asked for (`agents::paragraph_route`): lit, and brought into view while the
+    /// frames beside it last, since its place is known once it is drawn.
+    pub at_para: Option<usize>,
+    pub to_para: u8,
+    pub para_spot: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// The page's foot shows Activity rather than Comments.
     pub activity: bool,
     /// What the page was drawn of last, for its list's rows.
@@ -377,6 +382,11 @@ impl Page {
         if self.issue.to_foot > 0 {
             self.issue.to_foot -= 1;
             self.issue_list.scroll_to_end();
+            cx.notify();
+        }
+        if self.issue.to_para > 0 {
+            self.issue.to_para -= 1;
+            self.para_into_view(&drawn.parts);
             cx.notify();
         }
         if self.issue.to_link > 0 {
@@ -1259,7 +1269,17 @@ impl Page {
                     .pl(px(28.))
                     .pr(px(6.))
                     .py(px(2.))
-                    .when(on, |d| d.bg(theme::agent_bg()))
+                    .when(on || self.issue.at_para == Some(n), |d| {
+                        d.bg(theme::agent_bg())
+                    })
+                    .when(self.issue.at_para == Some(n), |d| {
+                        let spot = self.issue.para_spot.clone();
+                        d.child(
+                            canvas(move |b, _, _| spot.set(Some(b)), |_, _, _, _| {})
+                                .absolute()
+                                .size_full(),
+                        )
+                    })
                     .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                         if *hovered {
                             this.issue.hovered_para = Some(n);
@@ -2158,6 +2178,26 @@ impl Page {
             );
         }
         section_with(head).child(body.pb(px(6.))).into_any_element()
+    }
+
+    /// The paragraph asked for brought near the page's top.
+    fn para_into_view(&self, parts: &[Part]) {
+        let list = &self.issue_list;
+        let Some(ix) = parts.iter().position(|p| *p == Part::Description) else {
+            return;
+        };
+        match (list.bounds_for_item(ix)).and_then(|_| self.issue.para_spot.get()) {
+            Some(b) => {
+                let view = list.viewport_bounds();
+                if b.top() < view.top() || b.bottom() > view.bottom() {
+                    list.scroll_by(b.top() - view.top() - px(16.));
+                }
+            }
+            None => list.scroll_to(gpui::ListOffset {
+                item_ix: ix,
+                offset_in_item: px(0.),
+            }),
+        }
     }
 
     /// The Link button brought near the page's top when it is out of view or its card has no room under it.

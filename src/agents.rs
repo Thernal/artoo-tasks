@@ -26,6 +26,36 @@ pub fn issue_route(key: &str, site: Option<&str>) -> Route {
     }
 }
 
+/// `issue_route` at paragraph `para` of its description, brought into view as the page opens.
+pub fn paragraph_route(key: &str, site: Option<&str>, para: u64) -> Route {
+    let mut route = issue_route(key, site);
+    let mut args: Value = serde_json::from_str(&route.args).unwrap_or_default();
+    args["para"] = json!(para);
+    route.args = args.to_string();
+    route
+}
+
+/// The paragraph an issue's route is at, from 1.
+pub fn para_of(route: &Route) -> Option<usize> {
+    if route.kind != ISSUE {
+        return None;
+    }
+    let v: Value = serde_json::from_str(&route.args).ok()?;
+    v["para"].as_u64().filter(|n| *n > 0).map(|n| n as usize)
+}
+
+/// What stays open under the space of `route`: the issue whatever paragraph of it was asked for, a board; none for
+/// the drafts.
+pub fn item_of(route: &Route) -> Option<Route> {
+    match route.kind.as_str() {
+        DRAFTS => None,
+        ISSUE if para_of(route).is_some() => {
+            Some(issue_route(&key_of(route)?, site_of(route).as_deref()))
+        }
+        _ => Some(route.clone()),
+    }
+}
+
 /// A board's page: `tasks.board`, its site's host and its id. It opens from the boards, the space's own page, and
 /// stays open under the space as a request does (the owner, 2026-12-03: inside a board, no boards again).
 pub const BOARD: &str = "tasks.board";
@@ -364,6 +394,24 @@ pub fn board_words(name: &str, mine: bool, count: Option<usize>) -> String {
     words
 }
 
+/// The page a note on an issue, or on a paragraph of it, opens (`paragraph_place`).
+fn paragraph_of_place(data: &str) -> Option<Route> {
+    let v: Value = serde_json::from_str(data).ok()?;
+    let (key, site) = (v["key"].as_str()?, v["site"].as_str());
+    Some(match v["para"].as_u64() {
+        Some(para) => paragraph_route(key, site, para),
+        None => issue_route(key, site),
+    })
+}
+
+/// The page a note on a board opens (`board_place`); one written when a board was its number alone too.
+fn board_of_place(data: &str) -> Option<Route> {
+    let v: Value = serde_json::from_str(data).ok()?;
+    let board = (v["board"].as_str().map(str::to_owned))
+        .or_else(|| v["board"].as_u64().map(|n| n.to_string()))?;
+    Some(board_route(&(v["site"].as_str()?.to_owned(), board)))
+}
+
 /// `jira.issue`: an issue, or a paragraph of its description; `jira.board`: a board as it is filtered.
 pub fn add_places(cx: &mut App) {
     let issue = Kind {
@@ -397,10 +445,7 @@ pub fn add_places(cx: &mut App) {
             }
         }),
         tool: Some("jira.issue"),
-        route: Rc::new(|data: &str| {
-            let v: Value = serde_json::from_str(data).ok()?;
-            Some(issue_route(v["key"].as_str()?, v["site"].as_str()))
-        }),
+        route: Rc::new(paragraph_of_place),
     };
     let board = Kind {
         kind: "jira.board",
@@ -452,7 +497,7 @@ pub fn add_places(cx: &mut App) {
             }
         }),
         tool: Some("jira.search"),
-        route: Rc::new(|_: &str| None),
+        route: Rc::new(board_of_place),
     };
     for kind in [issue, board] {
         if let Err(why) = places::add(cx, kind) {
@@ -464,6 +509,27 @@ pub fn add_places(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_notes_place_opens_its_paragraph_and_its_board() {
+        let at = paragraph_route("PAY-412", Some("jira.example.com"), 4);
+        assert_eq!(para_of(&at), Some(4));
+        assert_eq!(key_of(&at).as_deref(), Some("PAY-412"));
+        // The issue is one page whatever paragraph was asked for.
+        let whole = issue_route("PAY-412", Some("jira.example.com"));
+        assert_eq!(item_of(&at), Some(whole.clone()));
+        assert_eq!((item_of(&whole), para_of(&whole)), (Some(whole), None));
+        let board = board_route(&("jira.example.com".into(), "7".into()));
+        assert_eq!(item_of(&board), Some(board));
+        assert_eq!(item_of(&drafts_route()), None);
+        let data = paragraph_place("PAY-412", "jira.example.com", 4);
+        assert_eq!(paragraph_of_place(&data), Some(at));
+        let id = ("jira.example.com".to_owned(), "7".to_owned());
+        let data = board_place(&id, "Payments", true, Some(3));
+        assert_eq!(board_of_place(&data), Some(board_route(&id)));
+        let old = r#"{"site":"jira.example.com","board":7}"#;
+        assert_eq!(board_of_place(old), Some(board_route(&id)));
+    }
 
     #[test]
     fn an_issue_wears_the_notes_dot_while_a_note_on_it_is_not_sent() {

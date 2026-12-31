@@ -487,6 +487,11 @@ impl Page {
         {
             self.arriving = None;
         }
+        // A paragraph asked for as the page opens; coming back to the page leaves it as it was.
+        let para = route.filter(|_| fresh).and_then(places_of::para_of);
+        self.issue.at_para = para;
+        self.issue.to_para = if para.is_some() { 6 } else { 0 };
+        self.issue.para_spot.set(None);
         let site = route.and_then(places_of::site_of);
         let project = self.here.clone();
         if !project.is_empty() {

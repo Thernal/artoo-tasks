@@ -741,7 +741,7 @@ fn install(cx: &mut App) {
                     _ => None,
                 },
                 // A board stays open under the space as a request does, and an issue; the drafts do not.
-                item: |route| (route.kind != agents::DRAFTS).then(|| route.clone()),
+                item: agents::item_of,
                 path: Rc::new(move |route: &Route, _, cx: &App| {
                     let s = path_store.read(cx);
                     if route.kind == agents::DRAFTS {
