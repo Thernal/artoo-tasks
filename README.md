@@ -5,6 +5,7 @@ the branches and the merge requests they are about.
 
 [![Latest release](https://img.shields.io/github/v/release/Thernal/artoo-tasks?label=latest&color=4c8bf5)](https://github.com/Thernal/artoo-tasks/releases/latest)
 [![Check](https://github.com/Thernal/artoo-tasks/actions/workflows/check.yml/badge.svg)](https://github.com/Thernal/artoo-tasks/actions/workflows/check.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2da44e)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Thernal/artoo-tasks/main/docs/board-light.png">
@@ -235,3 +236,7 @@ The script puts the SDK and Rust's `std` on the library path, which Cargo does n
 
 CI runs the same on every push (`.github/workflows/check.yml`); a `v*` tag builds the release for each Artoo release
 listed (`.github/workflows/release.yml`).
+
+## License
+
+MIT.

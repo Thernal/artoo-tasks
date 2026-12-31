@@ -4,6 +4,7 @@
 name = "artoo-tasks-api"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 repository = "https://github.com/Thernal/artoo-tasks"
 
 # Compiled into each plugin that uses it. The SDK is no dependency here either: the build gives it to rustc

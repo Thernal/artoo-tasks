@@ -1,8 +1,9 @@
 # Task management for Artoo: a tracker's boards and issues as a space — Jira, Trello, or one another plugin adds.
 [package]
 name = "artoo-tasks"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
+license = "MIT"
 repository = "https://github.com/Thernal/artoo-tasks"
 
 # A shared library Artoo loads. The SDK is no dependency here: `scripts/build.sh` gives it to rustc, as std is given.
