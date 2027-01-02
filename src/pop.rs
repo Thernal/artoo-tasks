@@ -29,8 +29,9 @@ pub enum Lead {
     NoOne,
     Kind(String),
     Epic(Epic),
+    /// No glyph, and a check at the row's end: never at its start (the owner, 2027-01-02).
     Check(bool),
-    /// A check and the person's face, or nobody's ring: People of the bar's faces, as the design draws them.
+    /// The person's face, or nobody's ring, with a check: People of the bar's faces.
     CheckFace(bool, Option<(String, bool)>),
     Icon(&'static str),
     /// A board's glyph.
@@ -1114,7 +1115,12 @@ impl Page {
         }
         // The picked one's check at the row's end, as Design's menus (the owner, 2026-12-13; it was at the left from
         // 2026-11-26): a column of its own while one is picked, so the hints line up.
-        let marks = body.rows.iter().any(|r| r.checked);
+        let boxed = |r: &PopRow| match r.lead {
+            Lead::Check(on) | Lead::CheckFace(on, _) => Some(on),
+            _ => None,
+        };
+        let marks = (body.rows.iter()).any(|r| r.checked || boxed(r).is_some());
+        let leads = (body.rows.iter()).any(|r| !matches!(r.lead, Lead::None | Lead::Check(_)));
         let mut list = div()
             .id("tasks-pop-rows")
             .flex()
@@ -1137,7 +1143,12 @@ impl Page {
             }
             let act = r.act.clone();
             let lead: AnyElement = match &r.lead {
-                Lead::None => div().w(px(14.)).into_any_element(),
+                // The room of a glyph only beside rows that have one.
+                Lead::None | Lead::Check(_) => div()
+                    .flex_none()
+                    .w(px(if leads { 14. } else { 0. }))
+                    .when(!leads, |d| d.mr(px(-8.)))
+                    .into_any_element(),
                 Lead::State(state) => div()
                     .flex_none()
                     .w(px(14.))
@@ -1189,33 +1200,10 @@ impl Page {
                             .border_color(theme::muted()),
                     )
                     .into_any_element(),
-                Lead::CheckFace(on, face) => div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(check_box(*on))
-                    .child(match face {
-                        Some((name, me)) => look::face(name, *me, 16.).into_any_element(),
-                        None => look::nobody(16.).into_any_element(),
-                    })
-                    .into_any_element(),
-                Lead::Check(on) => div()
-                    .size(px(14.))
-                    .rounded(px(3.))
-                    .border_1()
-                    .border_color(if *on { theme::accent() } else { theme::faint() })
-                    .when(*on, |d| d.bg(theme::accent()))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .when(*on, |d| {
-                        d.child(
-                            icons::icon("check")
-                                .size(px(10.))
-                                .text_color(theme::on_accent()),
-                        )
-                    })
-                    .into_any_element(),
+                Lead::CheckFace(_, face) => match face {
+                    Some((name, me)) => look::face(name, *me, 16.).into_any_element(),
+                    None => look::nobody(16.).into_any_element(),
+                },
                 Lead::Board => look::board_glyph_in(14., theme::muted()).into_any_element(),
                 Lead::Icon(name) => icons::icon(name)
                     .size(px(14.))
@@ -1281,66 +1269,70 @@ impl Page {
             let two = r.under.is_some() || !r.facts.is_empty() || r.yours.is_some();
             let tip = r.tip.clone();
             let enabled = !matches!(act, Act::Nothing);
-            list = list.child(
-                div()
-                    .id(SharedString::from(format!("pop-row-{ix}")))
-                    .mx(px(4.))
-                    .when(two, |d| d.py(px(4.)))
-                    .when(!two, |d| d.h(px(28.)))
-                    .px(px(8.))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .rounded(px(5.))
-                    .when_some(tip, |d, tip| d.tip(tip))
-                    // The row the keys are on, the one already chosen too (The Design's 122: To do, ticked).
-                    .when(ix == at && (enabled || r.checked), |d| {
-                        d.bg(theme::selected())
-                    })
-                    .when(enabled, |d| {
-                        d.cursor_pointer().hover(|s| s.bg(theme::hover()))
-                    })
-                    .when(!enabled && !r.checked, |d| d.text_color(theme::faint()))
-                    .child(lead)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.))
-                            .child(text)
-                            .children(
-                                r.sub
-                                    .clone()
-                                    .map(|s| div().text_color(theme::faint()).child(s)),
-                            ),
-                    )
-                    .children(r.hint.clone().map(|h| {
-                        div()
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.))
-                            .text_size(px(12.))
-                            .text_color(theme::muted())
-                            .children(
-                                r.hint_glyph.map(|g| {
+            list =
+                list.child(
+                    div()
+                        .id(SharedString::from(format!("pop-row-{ix}")))
+                        .mx(px(4.))
+                        .when(two, |d| d.py(px(4.)))
+                        .when(!two, |d| d.h(px(28.)))
+                        .px(px(8.))
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .rounded(px(5.))
+                        .when_some(tip, |d, tip| d.tip(tip))
+                        // The row the keys are on, the one already chosen too (The Design's 122: To do, ticked).
+                        .when(ix == at && (enabled || r.checked), |d| {
+                            d.bg(theme::selected())
+                        })
+                        .when(enabled, |d| {
+                            d.cursor_pointer().hover(|s| s.bg(theme::hover()))
+                        })
+                        .when(!enabled && !r.checked, |d| d.text_color(theme::faint()))
+                        .child(lead)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .items_center()
+                                .gap(px(4.))
+                                .child(text)
+                                .children(
+                                    r.sub
+                                        .clone()
+                                        .map(|s| div().text_color(theme::faint()).child(s)),
+                                ),
+                        )
+                        .children(r.hint.clone().map(|h| {
+                            div()
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .gap(px(4.))
+                                .text_size(px(12.))
+                                .text_color(theme::muted())
+                                .children(r.hint_glyph.map(|g| {
                                     icons::icon(g).size(px(12.)).text_color(theme::muted())
-                                }),
-                            )
-                            .child(h)
-                    }))
-                    .children(r.more.map(|open| crate::look::chevron("pop-more", open)))
-                    .when(marks, |d| {
-                        d.child(div().flex_none().w(px(13.)).when(r.checked, |d| {
-                            d.child(icons::icon("check").size(px(13.)).text_color(theme::text()))
+                                }))
+                                .child(h)
                         }))
-                    })
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.pop_pick(act.clone(), cx)
-                    })),
-            );
+                        .children(r.more.map(|open| crate::look::chevron("pop-more", open)))
+                        .when(marks, |d| {
+                            d.child(div().flex_none().w(px(14.)).children(match boxed(&r) {
+                                Some(on) => Some(check_box(on).into_any_element()),
+                                None => r.checked.then(|| {
+                                    (icons::icon("check").size(px(13.)))
+                                        .text_color(theme::text())
+                                        .into_any_element()
+                                }),
+                            }))
+                        })
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.pop_pick(act.clone(), cx)
+                        })),
+                );
         }
         card = card.child(list);
         // A foot holds its link alone: no keys at a menu's foot (the owner, 2026-11-26).
